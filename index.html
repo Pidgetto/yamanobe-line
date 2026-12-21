@@ -337,6 +337,7 @@ details.jank table{margin-top:8px}
       <button class="go" id="mDia" type="button">ダイヤ運転</button>
       <button class="go" id="mFree" type="button">フリー運転</button>
       <button class="go" id="mAuto" type="button">乗客モード<small>自動運転</small></button>
+      <button class="go" id="mTest" type="button">テスト走行<small>停止・40・80 km/h・折り返し・視点だけ</small></button>
       <button class="ghost" id="openSettings" type="button">設定</button>
     </div>
     <p class="credit">遠景の山の地形は、国土地理院の標高タイルを加工して作成しています（出典：国土地理院）。</p>
@@ -17921,9 +17922,24 @@ function freshState(o){
   // (free running takes them too if asked: o.side)
   const band = bandOf(tod), t0 = (T0[tod] || T0.day) + (mode === 'dia' && dir < 0 ? upOffset(band) : 0);
   const cross = mode === 'dia' || o.side ? crossFor(band, dir) : [];
-  return { dir, mode, t0, s:stopOf(start, dir), v:0, notch:-7, clock:t0 - 15, phase:'dwell', doorsOpen:true, doorCloseAt:t0 - DEPART_AFTER,
+  // (V537, ユーザー: 柵などの点検用に、停止・40・80 km/h・折り返し・視点だけのテストモード — ボタンを押した瞬間その速度)
+  // test: a free run, its doors shut and ready to go from the first, its speed testV (km/h) set by the buttons
+  const test = mode === 'free' && !!o.test;
+  return { dir, mode, t0, s:stopOf(start, dir), v:0, notch:test ? 0 : -7, clock:t0 - 15, phase:test ? 'ready' : 'dwell', doorsOpen:!test, doorCloseAt:t0 - DEPART_AFTER,
     dwellAt:start, next:pos + 1, ats:false, atsSig:null, caut:null, atsCount:0, results:[], doneAt:0, cross, startSeen:null, ver:4,
-    auto:mode === 'dia' && !!o.auto };   // (V508: 自動運転)
+    auto:mode === 'dia' && !!o.auto, test, testV:0 };   // (V508: 自動運転)
+}
+// (V537) テスト走行's buttons: the speed set at once and held; from a stop at a station the doors shut at once
+function testSpeed(kmh){
+  if (!running || paused || !st.test || st.phase === 'done') return;
+  if (kmh > 0 && st.phase === 'dwell'){ st.phase = 'ready'; st.doorsOpen = false; }
+  st.testV = kmh;
+}
+// its controls: 力行 / N / ブレーキ become 80 / 40 km/h / 停止; the horn, 非常 and the map put away
+function testControls(on){
+  $('bUp').textContent = on ? '80 km/h' : '力行 ▲'; $('bN').textContent = on ? '40 km/h' : 'N'; $('bDown').textContent = on ? '停止' : 'ブレーキ ▼';
+  for (const id of ['bEB', 'bHorn', 'bMap']) $(id).style.display = on ? 'none' : '';
+  $('bN').style.display = on ? 'block' : '';   // (N is shown only on a phone held sideways otherwise)
 }
 st = freshState();
 // ---- (V354) 中断・保存: a dia run (not the tutorial) is saved at each station it stops at, the doors open, in one slot
@@ -18079,11 +18095,15 @@ function update(dt){
     if (fresh){ const W = WHEEL[sl.kind]; st.wheelDv = sl.kind === 'pow' ? Math.min(W.max, W.base + W.k * st.v) * (0.8 + 0.4 * Math.random())
       : -Math.min(st.v, W.max, W.k * st.v * (0.7 + 0.6 * Math.random())); st.wheelBack = W.back; }
     st.wheelDv = (st.wheelDv || 0) * Math.exp(-dt / (st.wheelBack || 0.1)); }
-  const res = runRes(st.v);
-  const ag = -gradeAt(st.s - dir * TRAIN_LEN / 2) * dir * 9.8 * 3.6;
-  let v = st.v + (acc - res + ag) * dt;
-  v = Math.max(0, v - brake * dt);
-  if (st.doorsOpen) v = 0;
+  let v;
+  if (st.test) v = st.doorsOpen ? 0 : st.testV;   // (V537: テスト走行, the speed as set)
+  else {
+    const res = runRes(st.v);
+    const ag = -gradeAt(st.s - dir * TRAIN_LEN / 2) * dir * 9.8 * 3.6;
+    v = st.v + (acc - res + ag) * dt;
+    v = Math.max(0, v - brake * dt);
+    if (st.doorsOpen) v = 0;
+  }
   st.accNow = dt > 0 ? (v - st.v) / dt : 0;   // (km/h/s, for the pattern's approach warning)
   st.v = v;
   st.s += dir * v / 3.6 * dt;
@@ -18104,7 +18124,8 @@ function update(dt){
   const r = routeOf(dir);
   if (st.phase === 'run' && st.next < r.length){
     const idx = r[st.next], stn = STATIONS[idx], err = (st.s - stopOf(idx, dir)) * dir, last = st.next === r.length - 1;
-    if (free){
+    if (st.test && last && err >= 0){ st.s = stopOf(idx, dir); st.testV = 0; st.v = 0; arrive(0); }   // (V537: stopped at the terminus's stop)
+    else if (free){
       if (st.v < 0.05 && err >= -10 && (err <= 10 || last)) arrive(err);
       else if (!last && err > 10) st.next++;
     } else if (st.v < 0.05 && err >= -5) arrive(err);
@@ -18140,7 +18161,7 @@ function turnAround(){
   for (const L of LOOPS){ const here = st.s > L.ta - TRAIN_LEN && st.s < L.tb + TRAIN_LEN, on = st.cross.includes(L.i), k = cross.indexOf(L.i);
     if (here && on && k < 0) cross.push(L.i); if (here && !on && k >= 0) cross.splice(k, 1); }
   st.cross = cross; st.caut = null;
-  setNotch(Math.min(st.notch, -1));
+  if (!st.test) setNotch(Math.min(st.notch, -1));
   preloadRun().then(() => { jank.last = 0; toast('折り返しました　' + (st.dir > 0 ? '下り 山ノ辺方面' : '上り 汐見中央方面'), 'good', 2200); });
 }
 
@@ -19631,7 +19652,7 @@ function hud(){
   const gr = Math.round(gradeAt(st.s) * dir * 1000);   // (on the limit plate)
   setT($('gradeLine'), '勾配 ' + (gr === 0 ? '-' : (gr > 0 ? '上り ' : '下り ') + Math.abs(gr) + '‰'));
   setHid($('bTurn'), !free || st.v > 0.05);   // (only while stopped)
-  const fb = $('bFF'); setHid(fb, !(running && st.phase === 'dwell' && (ff || st.doorCloseAt - st.clock > FF_STOP + 0.5))); if (fb.classList.contains('on') !== ff) fb.classList.toggle('on', ff);
+  const fb = $('bFF'); setHid(fb, !(running && !st.test && st.phase === 'dwell' && (ff || st.doorCloseAt - st.clock > FF_STOP + 0.5))); if (fb.classList.contains('on') !== ff) fb.classList.toggle('on', ff);
   if (performance.now() - hudT < 90) return; hudT = performance.now();
   setT($('limLbl'), free ? '制限(参考)' : '制限速度');
   setT($('limNum'), String(lim));
@@ -19930,10 +19951,15 @@ window.addEventListener('keydown', e => {
   if (paused){ if ((k === 'p' || k === 'escape') && !e.repeat) setPaused(false); return; }
   if ((k === 'p' || k === 'escape') && !e.repeat){ setPaused(true); return; }
   if (k === 'enter' && !e.repeat){ if (TUT.hold && !$('tutNext').hidden) tutNext(); return; }
-  if (k === 'f' && !e.repeat){ toggleFF(); return; }
-  if (k === 'h'){ if (!e.repeat) setHorn(true); return; }
+  if (k === 'f' && !e.repeat){ if (!st.test) toggleFF(); return; }
+  if (k === 'h'){ if (!e.repeat && !st.test) setHorn(true); return; }
   if (['arrowup','arrowdown',' ','w','s'].includes(k)) e.preventDefault();
   if (e.repeat && now - lastKey < 140) return; lastKey = now;
+  if (st.test){   // (V537: テスト走行 — ↑ 80, N 40, ↓ / space 停止, V 視点, R 折り返し only)
+    if (k === 'arrowup' || k === 'w') testSpeed(80); else if (k === 'n') testSpeed(40); else if (k === 'arrowdown' || k === 's' || k === ' ') testSpeed(0);
+    else if (k === 'v') toggleView(); else if (k === 'r') turnAround();
+    return;
+  }
   if (k === 'arrowup' || k === 'w') userNotch(st.notch === -8 ? -7 : st.notch + 1);
   else if (k === 'arrowdown' || k === 's') userNotch(st.notch - 1);
   else if (k === ' ') userNotch(-8);
@@ -19953,10 +19979,10 @@ function bindHold(id, fn){
   el.addEventListener('pointerdown', e => { e.preventDefault(); if (!running || paused) return; fn(); stop(); t = setInterval(fn, 260); });
   ['pointerup','pointerleave','pointercancel'].forEach(ev => el.addEventListener(ev, stop));
 }
-bindHold('bUp', () => userNotch(st.notch === -8 ? -7 : st.notch + 1));
-bindHold('bDown', () => userNotch(st.notch - 1));
-$('bEB').addEventListener('click', () => running && !paused && userNotch(-8));
-$('bN').addEventListener('click', () => running && !paused && userNotch(0));
+bindHold('bUp', () => st.test ? testSpeed(80) : userNotch(st.notch === -8 ? -7 : st.notch + 1));   // (V537: テスト走行 80 / 40 / 停止)
+bindHold('bDown', () => st.test ? testSpeed(0) : userNotch(st.notch - 1));
+$('bEB').addEventListener('click', () => running && !paused && !st.test && userNotch(-8));
+$('bN').addEventListener('click', () => running && !paused && (st.test ? testSpeed(40) : userNotch(0)));
 // the horn: sounds while the H key or the button is held
 function setHorn(d){ sound.setHorn(d); $('bHorn').classList.toggle('on', d); }
 window.addEventListener('keyup', e => { if (e.key === 'h' || e.key === 'H') setHorn(false); });
@@ -19973,7 +19999,7 @@ function setPaused(p){
   paused = p; ff = false;
   $('pause').hidden = !p; $('help').hidden = true;
   if (p){
-    $('pInfo').textContent = '山ノ辺線　' + (st.dir > 0 ? '下り 山ノ辺行' : '上り 汐見中央行') + '　' + (st.mode === 'free' ? 'フリー走行' : st.auto ? '乗客モード' : 'ダイヤ運転') + '　' + fmtClock(st.clock);
+    $('pInfo').textContent = '山ノ辺線　' + (st.dir > 0 ? '下り 山ノ辺行' : '上り 汐見中央行') + '　' + (st.test ? 'テスト走行' : st.mode === 'free' ? 'フリー走行' : st.auto ? '乗客モード' : 'ダイヤ運転') + '　' + fmtClock(st.clock);
     { const sv = saveable(); $('pSave').hidden = !sv; $('pSub').textContent = '時刻も列車も止まっています。' + (sv ? '' : 'タイトルに戻ると、この運転は終了します。'); }   // (V354)
     { const jk = jankHTML(true); $('pJank').hidden = !SHOW_JANK || !jk; $('pJank').innerHTML = jk; }   // (V135: the run's pauses so far, with where and what was going on)
     $('resume').focus();
@@ -20064,13 +20090,14 @@ const radioVal = name => (document.querySelector('input[name="' + name + '"]:che
 const NOTES = {
   dia:'時刻表どおりに各駅に停車しながら、終点まで運転します。制限速度・信号・ATS があり、停止位置と定刻を守れたかで採点されます。操作が初めての方は、チュートリアルからどうぞ。',
   auto:'列車が自動で運転します。ダイヤどおりに対向列車が走り、各駅に停車して時刻表どおりに発車します。運転の操作と採点はありません。視点を切り替えて、乗客として沿線の眺めを楽しんでください。',
-  free:'制限速度・ATS・時刻表・採点はありません。駅は停車しても通過しても構いません。停止位置の前後10m以内で止まるとドアが開きます。停車中に「折り返し」（R キー）で向きを変えられます。'
+  free:'制限速度・ATS・時刻表・採点はありません。駅は停車しても通過しても構いません。停止位置の前後10m以内で止まるとドアが開きます。停車中に「折り返し」（R キー）で向きを変えられます。',
+  test:'沿線の点検用です。「停止」「40 km/h」「80 km/h」を押すと、その瞬間にその速さになり、そのまま走り続けます。停車中に「折り返し」、「視点」で運転席と外からを切り替えます。終点では停止位置で自動で止まります。'
 };
 // (V347) the title's pages: the menu, the tutorial's parts, the choices for a dia or free run (titleMode)
 let titleMode = 'dia';
 function titlePage(p){
   $('tMenu').hidden = p !== 'menu'; $('tTut').hidden = p !== 'tut'; $('tRun').hidden = p !== 'run';
-  if (p === 'run'){ $('runHead').textContent = titleMode === 'free' ? 'フリー運転' : titleMode === 'auto' ? '乗客モード（自動運転）' : 'ダイヤ運転'; syncTitle(); $('start').focus(); }
+  if (p === 'run'){ $('runHead').textContent = titleMode === 'free' ? 'フリー運転' : titleMode === 'test' ? 'テスト走行' : titleMode === 'auto' ? '乗客モード（自動運転）' : 'ダイヤ運転'; syncTitle(); $('start').focus(); }
   else if (p === 'tut') $('tut1').focus(); else { contMenu(); $(loadSave() ? 'mCont' : 'mTut').focus(); }
 }
 contMenu();
@@ -20079,6 +20106,7 @@ $('mTut').addEventListener('click', () => titlePage('tut'));
 $('mDia').addEventListener('click', () => { titleMode = 'dia'; titlePage('run'); });
 $('mFree').addEventListener('click', () => { titleMode = 'free'; titlePage('run'); });
 $('mAuto').addEventListener('click', () => { titleMode = 'auto'; titlePage('run'); });   // (V508: a dia run, driven by itself)
+$('mTest').addEventListener('click', () => { titleMode = 'test'; titlePage('run'); });   // (V537: a free run at set speeds)
 $('runBack').addEventListener('click', () => titlePage('menu'));
 $('tutBack').addEventListener('click', () => titlePage('menu'));
 // the run's choices as last time (kept for next time)
@@ -20086,8 +20114,8 @@ try { const k = JSON.parse(localStorage.getItem('yamanobe.pick') || '{}');
   for (const [nm, v] of Object.entries(k)){ const r = document.querySelector('input[name="' + nm + '"][value="' + v + '"]'); if (r) r.checked = true; }
   if (WEATHER[radioVal('wx')]) weather = radioVal('wx'); tod = radioVal('tod') || 'day'; } catch (e) {}
 function syncTitle(){
-  const free = titleMode === 'free';
-  $('startPick').hidden = !free; $('sidePick').hidden = !free; $('modeNote').textContent = NOTES[free ? 'free' : titleMode === 'auto' ? 'auto' : 'dia'];
+  const free = titleMode === 'free' || titleMode === 'test';
+  $('startPick').hidden = !free; $('sidePick').hidden = !free; $('modeNote').textContent = NOTES[titleMode === 'test' ? 'test' : free ? 'free' : titleMode === 'auto' ? 'auto' : 'dia'];
   if (free){ // a terminal can only be left one way
     const s = +radioVal('startSt');
     if (s === 0) $('dirDown').checked = true;
@@ -20096,7 +20124,7 @@ function syncTitle(){
 }
 document.querySelectorAll('input[name="startSt"]').forEach(r => r.addEventListener('change', syncTitle));
 document.querySelectorAll('input[name="dir"]').forEach(r => r.addEventListener('change', () => {
-  if (titleMode !== 'free') return;
+  if (titleMode !== 'free' && titleMode !== 'test') return;
   const s = +radioVal('startSt'), d = +radioVal('dir');
   if (s === 0 && d < 0) $('startSt' + LAST).checked = true;
   if (s === LAST && d > 0) $('startSt0').checked = true;
@@ -20112,7 +20140,9 @@ async function beginRun(save){
   await preloadRun();   // (V123: the whole stretch built and sent to the graphics card before the run starts)
   running = true; jankReset();
   $('bView').disabled = !!TUT.part;
+  testControls(!!st.test);   // (V537)
   if (TUT.part) return;   // (V347: the tutorial says it itself)
+  if (st.test){ toast('テスト走行　' + STATIONS[st.dwellAt].name + '　「40 km/h」「80 km/h」で走ります', '', 2600); return; }
   if (save){ toast('続きから　' + STATIONS[st.dwellAt].name + ' 発車まで ' + Math.max(0, Math.round(st.doorCloseAt + DEPART_AFTER - st.clock)) + '秒', '', 2600); return; }
   const ti = st.dwellAt, tt = ttOf(ti, st.dir);
   toast(wx().name + '　' + STATIONS[ti].name + ' 発車まで 15秒' + (st.mode === 'free' ? '　フリー走行' : '　定刻 ' + fmtClock(st.t0 + tt.dep) + ' 発'), '', 2600);
@@ -20123,7 +20153,7 @@ function startRun(){
   weather = radioVal('wx') || 'fair';
   if (weather === 'random'){ let r = Math.random(); const p = WEATHER_PICK.find(([, k]) => (r -= k) < 0); weather = p ? p[0] : 'fair'; }
   applyTOD(tod);
-  runOpts = { dir:+radioVal('dir') || 1, mode:titleMode === 'auto' ? 'dia' : titleMode, start:+radioVal('startSt') || 0, side:radioVal('side') === 'on', auto:titleMode === 'auto' };
+  runOpts = { dir:+radioVal('dir') || 1, mode:titleMode === 'auto' ? 'dia' : titleMode === 'test' ? 'free' : titleMode, start:+radioVal('startSt') || 0, side:radioVal('side') === 'on', auto:titleMode === 'auto', test:titleMode === 'test' };
   try { localStorage.setItem('yamanobe.pick', JSON.stringify({ tod:radioVal('tod'), wx:radioVal('wx'), dir:radioVal('dir') })); } catch (e) {}
   TUT.part = 0;
   sound.wake();
