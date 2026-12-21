@@ -289,6 +289,7 @@ details.jank table{margin-top:8px}
   <button class="small horn" id="bHorn" type="button">警笛</button>
   <button class="small ff" id="bFF" type="button" hidden>早送り ▶▶</button>
   <button class="small turn" id="bTurn" type="button" hidden>折り返し</button>
+  <button class="pw" id="bT120" type="button" style="display:none">120 km/h</button>
   <button class="pw" id="bUp" type="button">力行 ▲</button>
   <button class="nt" id="bN" type="button">N</button>
   <button class="br" id="bDown" type="button">ブレーキ ▼</button>
@@ -337,7 +338,7 @@ details.jank table{margin-top:8px}
       <button class="go" id="mDia" type="button">ダイヤ運転</button>
       <button class="go" id="mFree" type="button">フリー運転</button>
       <button class="go" id="mAuto" type="button">乗客モード<small>自動運転</small></button>
-      <button class="go" id="mTest" type="button">テスト走行<small>停止・40・80 km/h・折り返し・視点だけ</small></button>
+      <button class="go" id="mTest" type="button">テスト走行<small>停止・40・80・120 km/h・折り返し・視点だけ</small></button>
       <button class="ghost" id="openSettings" type="button">設定</button>
     </div>
     <p class="credit">遠景の山の地形は、国土地理院の標高タイルを加工して作成しています（出典：国土地理院）。</p>
@@ -17940,6 +17941,12 @@ function testControls(on){
   $('bUp').textContent = on ? '80 km/h' : '力行 ▲'; $('bN').textContent = on ? '40 km/h' : 'N'; $('bDown').textContent = on ? '停止' : 'ブレーキ ▼';
   for (const id of ['bEB', 'bHorn', 'bMap']) $(id).style.display = on ? 'none' : '';
   $('bN').style.display = on ? 'block' : '';   // (N is shown only on a phone held sideways otherwise)
+  $('bT120').style.display = on ? 'block' : 'none';   // (V538, ユーザー: 120km/h も)
+  // (a phone held sideways: the four speeds in the one column, fastest on top; else as placeControls has them)
+  if ($('bUp').parentNode === $('padStack')){
+    if (on) $('padStack').append($('bT120'), $('bUp'), $('bN'), $('bDown'));
+    else { $('padSide').append($('bHorn'), $('bN'), $('bEB')); $('padStack').append($('bT120'), $('bUp'), $('bDown')); }
+  }
 }
 st = freshState();
 // ---- (V354) 中断・保存: a dia run (not the tutorial) is saved at each station it stops at, the doors open, in one slot
@@ -19955,8 +19962,8 @@ window.addEventListener('keydown', e => {
   if (k === 'h'){ if (!e.repeat && !st.test) setHorn(true); return; }
   if (['arrowup','arrowdown',' ','w','s'].includes(k)) e.preventDefault();
   if (e.repeat && now - lastKey < 140) return; lastKey = now;
-  if (st.test){   // (V537: テスト走行 — ↑ 80, N 40, ↓ / space 停止, V 視点, R 折り返し only)
-    if (k === 'arrowup' || k === 'w') testSpeed(80); else if (k === 'n') testSpeed(40); else if (k === 'arrowdown' || k === 's' || k === ' ') testSpeed(0);
+  if (st.test){   // (V537: テスト走行 — ↑ 80, N 40, ↓ / space 停止, V 視点, R 折り返し only; V538: E 120)
+    if (k === 'arrowup' || k === 'w') testSpeed(80); else if (k === 'n') testSpeed(40); else if (k === 'e') testSpeed(120); else if (k === 'arrowdown' || k === 's' || k === ' ') testSpeed(0);
     else if (k === 'v') toggleView(); else if (k === 'r') turnAround();
     return;
   }
@@ -19983,6 +19990,7 @@ bindHold('bUp', () => st.test ? testSpeed(80) : userNotch(st.notch === -8 ? -7 :
 bindHold('bDown', () => st.test ? testSpeed(0) : userNotch(st.notch - 1));
 $('bEB').addEventListener('click', () => running && !paused && !st.test && userNotch(-8));
 $('bN').addEventListener('click', () => running && !paused && (st.test ? testSpeed(40) : userNotch(0)));
+$('bT120').addEventListener('click', () => running && !paused && testSpeed(120));
 // the horn: sounds while the H key or the button is held
 function setHorn(d){ sound.setHorn(d); $('bHorn').classList.toggle('on', d); }
 window.addEventListener('keyup', e => { if (e.key === 'h' || e.key === 'H') setHorn(false); });
@@ -20091,7 +20099,7 @@ const NOTES = {
   dia:'時刻表どおりに各駅に停車しながら、終点まで運転します。制限速度・信号・ATS があり、停止位置と定刻を守れたかで採点されます。操作が初めての方は、チュートリアルからどうぞ。',
   auto:'列車が自動で運転します。ダイヤどおりに対向列車が走り、各駅に停車して時刻表どおりに発車します。運転の操作と採点はありません。視点を切り替えて、乗客として沿線の眺めを楽しんでください。',
   free:'制限速度・ATS・時刻表・採点はありません。駅は停車しても通過しても構いません。停止位置の前後10m以内で止まるとドアが開きます。停車中に「折り返し」（R キー）で向きを変えられます。',
-  test:'沿線の点検用です。「停止」「40 km/h」「80 km/h」を押すと、その瞬間にその速さになり、そのまま走り続けます。停車中に「折り返し」、「視点」で運転席と外からを切り替えます。終点では停止位置で自動で止まります。'
+  test:'沿線の点検用です。「停止」「40 km/h」「80 km/h」「120 km/h」を押すと、その瞬間にその速さになり、そのまま走り続けます。停車中に「折り返し」、「視点」で運転席と外からを切り替えます。終点では停止位置で自動で止まります。'
 };
 // (V347) the title's pages: the menu, the tutorial's parts, the choices for a dia or free run (titleMode)
 let titleMode = 'dia';
@@ -20232,12 +20240,13 @@ function placeControls(){
   placedLand = land;
   if (land){
     $('console').append($('limitPlate')); $('hudBtns').append($('padRow'));
-    $('padSide').append($('bHorn'), $('bN'), $('bEB')); $('padStack').append($('bUp'), $('bDown'));   // (V225, ユーザー: 左は警笛・N・非常、右は力行・ブレーキ)
+    $('padSide').append($('bHorn'), $('bN'), $('bEB')); $('padStack').append($('bT120'), $('bUp'), $('bDown'));   // (V225, ユーザー: 左は警笛・N・非常、右は力行・ブレーキ)
     $('ledBtns').append($('bFF'), $('bTurn'));
   } else {
     $('hudTop').prepend($('limitPlate')); $('pad').prepend($('padRow'));
-    $('pad').append($('bHorn'), $('bFF'), $('bTurn'), $('bUp'), $('bN'), $('bDown'), $('bEB'));
+    $('pad').append($('bHorn'), $('bFF'), $('bTurn'), $('bT120'), $('bUp'), $('bN'), $('bDown'), $('bEB'));
   }
+  if (st && st.test) testControls(true);   // (V538)
 }
 placeControls();
 if (LAND) LAND.addEventListener ? LAND.addEventListener('change', placeControls) : LAND.addListener(placeControls);
