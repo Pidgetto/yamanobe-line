@@ -17887,11 +17887,12 @@ function playerDoors(){
   if (!st.doorsOpen) return 0;
   return doorsAt(st.clock, st.doorOpenAt != null ? st.doorOpenAt : -1e9, st.phase === 'dwell' ? st.doorCloseAt : null);
 }
-// the trains of the timetable: open from their stop (tr.arrAt) to their time to leave (depAt); at the end of their run
-// open until they go
+// the trains of the timetable: open from their stop (tr.arrAt) until DEPART_AFTER s before their time to leave (depAt), as
+// ours (V541: at it before, so that they moved off the moment the doors met); at the end of their run open until they go
+const tripCloseAt = tr => tr.phase === 'dwell' ? tr.depAt - DEPART_AFTER : null;
 function tripDoors(tr){
   if ((tr.phase !== 'dwell' && tr.phase !== 'end') || tr.arrAt == null) return 0;
-  return doorsAt(st.clock, tr.arrAt, tr.phase === 'dwell' ? tr.depAt : null);
+  return doorsAt(st.clock, tr.arrAt, tripCloseAt(tr));
 }
 // each car of a train standing: the doors on the side of the platform beside it (the nearest within 7 m of its track,
 // the car's middle within it) open by f; the car's +x is on the left of its way (lookAt), −d's side going +s
@@ -18911,9 +18912,16 @@ const sound = (() => {
   // axle beside us on the next track about 6 dB under our leading one. (They once went out with the doors and the
   // bell, master, FX_V: 6 dB under, against the motors brought up with the running sound.) Each pitched by how its
   // axle closes, and as late as the sound takes to come.
-  const OTH_N = 2, OTH_R = 250, OTH_V = 0.8, WIND_KMH = 200, oth = [], pass = { near:0, booms:0, wind:0, motor:0, hits:0 };
+  const OTH_N = 2, OTH_R = 250, OTH_V = 0.8, WIND_KMH = 200, oth = [], pass = { near:0, booms:0, wind:0, motor:0, hits:0, opens:0, closes:0, bells:0, rels:0 };
   const KNOCK_REF = 2.5, OTH_HIT = 0, OTH_NEAR = 20, OTH_FADE = 150;
   const othFall = (d, ref) => Math.min(1, ref / d) * Math.min(1, OTH_NEAR / d);
+  // (V541, ユーザー: 対向列車にもブレーキ緩解音・ドア開閉音・発車ベルを、自分の列車より小さく) At the stations too: its doors
+  // and its platform's bell as ours (the same recordings, the same times before it leaves), and its brake let off — the
+  // whole of it as it starts, some of it (OTH_EASE steps) where it stops slowing for a limit, and a little at each step of
+  // the stop (GUIDE.stop, as our own train is stopped). OTH_STN: each one's share of ours at its loudest, which it has
+  // within OTH_STN_REF m, falling away beyond as the motors do (othFall): so never as loud as our own. OTH_BACK: its doors
+  // opening on the side away from us, behind its own cars: [share, nothing over so many Hz].
+  const OTH_STN = { open:0.5, close:0.5, bell:0.5, rel:0.7 }, OTH_STN_REF = 8, OTH_EASE = 5, OTH_BACK = [0.7, 3000];
   const BOGIES = [], M_CARS = [1, 2]; for (let k = 0; k < NCARS; k++) for (const b of [3.2, 16.8]) BOGIES.push([20 * k + b, M_CARS.includes(k)]);
   let boomBuf, passT = -1;
   const ATS_RATE = 22, ats = { strokes:0, tings:0 };
@@ -18930,7 +18938,8 @@ const sound = (() => {
   let doorOpenBuf, doorCloseBuf, depG, closeKey = null, keySt = null;
   // (V375: the closing sound from the recording, DOOR_CLOSE_PCM: they meet at its last knock, 4.05 s in; the bell
   // ends 0.25 s before the sound starts, as before)
-  const BELL = [8.6, 4.3], DOOR_HIT = 4.05, stn = { bell:false, closes:0, buzzes:0 };
+  // (BELL_V, OPEN_V: how loud the bell and the opening are)
+  const BELL_V = 0.05, OPEN_V = 0.6, BELL = [8.6, 4.3], DOOR_HIT = 4.05, stn = { bell:false, closes:0, buzzes:0 };
   // the guard's buzzer in the cab, once, DEPART_AFTER s after the doors close: a "boo" at 300 Hz, its harmonics in
   // order (BUZZ_H: the 1st, 2nd, 3rd, ... each weaker), a hump about 1.1 kHz, little over 8 kHz, on and off at once,
   // BUZZ_LEN s
@@ -19056,6 +19065,7 @@ const sound = (() => {
         for (const m in MOTOR_TABLES){ const os = ctx.createOscillator(); os.setPeriodicWave(waves[m][1]); os.frequency.value = 1; const g = gn(ohp); os.connect(g); os.start(); o.osc[m] = [os, g]; }
         const rn = ctx.createBufferSource(); rn.buffer = buf; rn.loop = true; rn.start(0, 0.4 + 0.7 * j);
         o.hitLp = bq('lowpass', 3000, runOut); o.hit = ctx.createGain(); o.hit.connect(o.hitLp);   // (its knocks out the way ours go)
+        o.stn = gn(master); o.stnLp = bq('lowpass', 5000, o.stn); o.doorLp = bq('lowpass', 12000, o.stnLp); o.src = [];   // (V541: its doors and its brake)
         o.gust = gn(master); rn.connect(bq('bandpass', 350, bq('lowpass', 1500, o.gust)));
         oth.push(o);
       }
@@ -19120,6 +19130,7 @@ const sound = (() => {
         const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 2600;
         const echo = ctx.createDelay(0.5), fb = ctx.createGain(); echo.delayTime.value = 0.11; fb.gain.value = 0.28;
         o.connect(depG); depG.connect(lp); lp.connect(master); lp.connect(echo); echo.connect(fb); fb.connect(echo); fb.connect(master);
+        for (const q of oth){ q.bell = ctx.createGain(); q.bell.gain.value = 0; o.connect(q.bell); q.bell.connect(lp); }   // (V541: the other trains' platforms')
         o.start(); lfo.start();
       }
       {
@@ -19268,7 +19279,7 @@ const sound = (() => {
     // again from the same station has the same timetable)
     if (rem === null || keySt !== st){ closeKey = null; keySt = st; }
     stn.bell = live && rem !== null && rem <= BELL[0] && rem > BELL[1];
-    depG.gain.setTargetAtTime(stn.bell ? 0.05 : 0, now, 0.02);
+    depG.gain.setTargetAtTime(stn.bell ? BELL_V : 0, now, 0.02);
     if (live && rem !== null && rem <= DOOR_HIT && closeKey !== st.doorCloseAt){ closeKey = st.doorCloseAt; stn.closes++; play(doorCloseBuf, 1.0, DOOR_HIT - rem); }
     // the guard's buzzer: the time to leave (rung even if the train has already moved off)
     if (buzzSt !== st){ buzzSt = st; buzzKey = null; }
@@ -19378,6 +19389,40 @@ const sound = (() => {
     const x = p - me, lat = crossD(p, tr.cross) - crossD(me, st.cross);
     return { d:Math.hypot(x, lat, 1.2), x, lat };
   }
+  // (V541) another train's doors, bell and brake: g how loud it is from here (1: as near as it comes), v0 its speed the
+  // frame before. (Nothing begun during the fast-forward, which would crowd them together.)
+  function othStation(o, tr, now, v0, g){
+    const v = tr.v, c = st.clock;
+    o.stn.gain.setTargetAtTime(g, now, 0.05); o.stnLp.frequency.setTargetAtTime((st.doorsOpen ? 9000 : 5000) / (1 + nearOf(tr).d / 60), now, 0.1);
+    const src = (buf, k, skip) => { if (!buf) return; const s = ctx.createBufferSource(), gg = ctx.createGain(), away = doorsAway(tr);
+      s.buffer = buf; gg.gain.value = k * (away ? OTH_BACK[0] : 1); o.doorLp.frequency.value = away ? OTH_BACK[1] : 12000;
+      s.connect(gg); gg.connect(o.doorLp); s.start(now + 0.02, clamp(skip, 0, buf.duration - 0.05)); o.src.push(s); };
+    const shut = tripCloseAt(tr), rem = shut != null ? shut - c : null, there = tr.phase === 'dwell' || tr.phase === 'end';
+    // (a train come within hearing, or the run gone on with, while they are still moving: from where they are)
+    if (!ff && there && doorOpenBuf && c >= tr.arrAt && c - tr.arrAt < doorOpenBuf.duration - 0.1 && o.openKey !== tr.arrAt){
+      o.openKey = tr.arrAt; pass.opens++; src(doorOpenBuf, OPEN_V * OTH_STN.open, c - tr.arrAt); }
+    if (!ff && rem !== null && doorCloseBuf && rem <= DOOR_HIT && rem > 0 && o.closeKey !== shut){
+      o.closeKey = shut; pass.closes++; src(doorCloseBuf, OTH_STN.close, DOOR_HIT - rem); }
+    const ring = !ff && rem !== null && rem <= BELL[0] && rem > BELL[1];
+    if (ring && o.bellKey !== shut){ o.bellKey = shut; pass.bells++; }
+    o.bell.gain.setTargetAtTime(ring ? BELL_V * OTH_STN.bell * g : 0, now, 0.02);
+    // the brake: held standing, let off as it starts; braking, eased at the stop's steps, or let off for good
+    let fr = 0;
+    if (v < 0.05){ o.held = true; o.brk = false; }
+    else if (o.held){ o.held = false; fr = 1; }
+    else if (o.brk){
+      if (o.acc > -0.6 && v > 3){ o.brk = false; fr = OTH_EASE / 7; }
+      else GUIDE.stop.forEach(([n, lo], k) => { if (lo > 0 && v0 > lo && v <= lo) fr = (n - GUIDE.stop[k + 1][0]) / 7; });
+    } else if (o.acc < -1.8) o.brk = true;
+    if (fr && !ff && relBuf){ pass.rels++; o.src.push(relVoice(o.stnLp, REL_V * OTH_STN.rel * (0.55 + 0.45 * fr), fr, now, false).s); }
+    if (o.src.length > 6) o.src.splice(0, o.src.length - 6);
+  }
+  // whether a standing train's doors open on the side away from ours (its platform: as setDoors)
+  function doorsAway(tr){
+    const s = tr.s - tr.dir * TRAIN_LEN / 2, d = crossD(s, tr.cross); let best = null, bd = 7;
+    for (const P of PLATS){ if (s < P.A - 5 || s > P.B + 5) continue; const a = Math.abs(P.dc - d); if (a > 1.5 && a < bd){ bd = a; best = P; } }
+    return !!best && (best.dc - d) * (crossD(st.s, st.cross) - d) < 0;
+  }
   function passFrame(now, live){
     const dt = passT >= 0 ? clamp(now - passT, 0, 0.5) : 0; passT = now;
     const list = [];
@@ -19386,14 +19431,14 @@ const sound = (() => {
       const r = nearOf(tr); if (r.d < OTH_R) list.push([tr, r]); }
     list.sort((a, b) => a[1].d - b[1].d); list.length = Math.min(list.length, OTH_N);
     // (each train keeps its set while it stays near)
-    for (const o of oth) if (o.tr && !list.some(([tr]) => tr === o.tr)) o.tr = null;
-    for (const [tr] of list) if (!oth.some(o => o.tr === tr)){ const o = oth.find(o => !o.tr); o.tr = tr; o.s = tr.s; o.v = tr.v; o.acc = 0; o.inside = null; }
+    for (const o of oth) if (o.tr && !list.some(([tr]) => tr === o.tr)){ o.tr = null; for (const s of o.src) try { s.stop(now + 0.1); } catch (e){} o.src.length = 0; }
+    for (const [tr] of list) if (!oth.some(o => o.tr === tr)){ const o = oth.find(o => !o.tr); o.tr = tr; o.s = tr.s; o.v = tr.v; o.acc = 0; o.inside = null; o.held = tr.v < 0.05; o.brk = false; o.openKey = o.closeKey = o.bellKey = null; }
     pass.near = 0; pass.wind = 0; pass.motor = 0;
     const mine = st.dir * st.v / 3.6, open = st.doorsOpen ? 1.4 : 1;
     for (const o of oth){
       const tr = o.tr;
-      if (!tr){ for (const m in o.osc) o.osc[m][1].gain.setTargetAtTime(0, now, 0.2); o.gust.gain.setTargetAtTime(0, now, 0.03); continue; }
-      const r = nearOf(tr), v = tr.v, its = tr.dir * v / 3.6;
+      if (!tr){ for (const m in o.osc) o.osc[m][1].gain.setTargetAtTime(0, now, 0.2); o.gust.gain.setTargetAtTime(0, now, 0.03); o.stn.gain.setTargetAtTime(0, now, 0.02); o.bell.gain.setTargetAtTime(0, now, 0.02); continue; }
+      const r = nearOf(tr), v = tr.v, v0 = o.v, its = tr.dir * v / 3.6;
       // speeding up, holding or slowing, from how its speed goes (km/h a second, smoothed)
       if (dt > 0){ o.acc += ((v - o.v) / dt - o.acc) * Math.min(1, dt / 0.6); }
       o.v = v;
@@ -19421,6 +19466,7 @@ const sound = (() => {
         });
       }
       o.s = tr.s;
+      othStation(o, tr, now, v0, Math.min(1, othFall(r.d, OTH_STN_REF) * open) * fade);
       // the air: by the square of the speed they pass at, and how close across
       const w = Math.pow(Math.min(1, Math.abs(its - mine) * 3.6 / WIND_KMH), 2) / (1 + Math.pow(r.lat / 3.5, 2)), inside = r.x === 0;
       if (o.inside !== null && inside !== o.inside && w > 0.002){ const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = boomBuf;
@@ -19461,13 +19507,17 @@ const sound = (() => {
     if (late) g.setValueAtTime(v, now + late); g.linearRampToValueAtTime(0, now + late + f); try { r.s.stop(now + late + f + 0.02); } catch (e){} }
   function relPlay(now, fr, on){
     if (!relBuf) return;
-    const from = on ? REL_STEADY : 0, a = Math.max(REL_V * (0.55 + 0.45 * fr), on ? relNow.a * 0.8 : 0), f = 0.08;
-    if (relNow) relStop(now, f, on ? 0.03 : 0);
-    const s = ctx.createBufferSource(), g = ctx.createGain(), hold = now + (on ? 0 : 0.3) + 0.05 + 0.75 * fr; s.buffer = relBuf; s.connect(g); g.connect(master);
+    const a = Math.max(REL_V * (0.55 + 0.45 * fr), on ? relNow.a * 0.8 : 0);
+    if (relNow) relStop(now, 0.08, on ? 0.03 : 0);
+    relNow = relVoice(master, a, fr, now, on);
+  }
+  // (one release, a loud, out through to)
+  function relVoice(to, a, fr, now, on){
+    const from = on ? REL_STEADY : 0, f = 0.08, s = ctx.createBufferSource(), g = ctx.createGain(), hold = now + (on ? 0 : 0.3) + 0.05 + 0.75 * fr; s.buffer = relBuf; s.connect(g); g.connect(to);
     if (on){ g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(a, now + f); } else g.gain.setValueAtTime(a, now);
     let end = now + relBuf.duration - from;
     if (fr < 0.98){ const tau = 0.2 / (1 - fr); g.gain.setValueAtTime(a, Math.max(hold, now + f)); g.gain.setTargetAtTime(0, Math.max(hold, now + f), tau); end = Math.min(end, hold + 6 * tau); }
-    s.start(now, from); s.stop(end); relNow = { s, g, a, end };
+    s.start(now, from); s.stop(end); return { s, g, a, end };
   }
   function pcmBuf(b64){
     try { const s = atob(b64), n = s.length >> 1, b = ctx.createBuffer(1, n, 44100), d = b.getChannelData(0);
@@ -19531,7 +19581,7 @@ const sound = (() => {
     init, wake, frame, watch,
     get state(){ return ctx ? (dead ? 'dead' : ctx.state) : 'none'; }, xing, horn, stn, ats, cue, line, motor, brk, pass,
     setHorn(d){ horn.down = d; },
-    door(){ play(doorOpenBuf, 0.6); },   // (V381: its rolling as loud as the closing one's rolling, measured on the rolling alone, at 0.31; V383, ユーザー: 小さい(特に開く方): 0.6)
+    door(){ play(doorOpenBuf, OPEN_V); },   // (V381: its rolling as loud as the closing one's rolling, measured on the rolling alone, at 0.31; V383, ユーザー: 小さい(特に開く方): 0.6)
     setOn(on){ soundOn = on; if (ctx){ master.gain.setTargetAtTime(on ? OUT_V * FX_V : 0, ctx.currentTime, 0.05); runOut.gain.setTargetAtTime(on ? OUT_V : 0, ctx.currentTime, 0.05); } }
   };
 })();
