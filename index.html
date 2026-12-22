@@ -2496,20 +2496,23 @@ M.ballast.map = (() => {
   const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 })();
 // (V544 試作, ユーザー: バラストはもう少し外側まで敷かれていないか — photos of real single lines: the foot at 2.3–2.5 m,
-// ours 2.1; the shoulder rounded, the slope gentler, the edge ragged with stones thinning out into the grass) on
+// ours 2.1; the shoulder rounded, the slope gentler, the edge uneven) on
 // BALLAST_WIDE only, 65 m before the 東雲 expressway: BW_PROF the half profile, each point [x, y, x, y] as here and as the
-// line's usual profile has it (the ends run from one to the other over 3 m); outside its foot the loose stones, a
-// see-through strip on the ground (M.ballastEdge: 12 m along, 0.9 m across, dense at the foot, single stones outside)
+// line's usual profile has it (the ends run from one to the other over 3 m); its foot's outline: a
+// strip on the ground (M.ballastEdge: 12 m along, 0.9 m across), full of stones up to an uneven line and empty beyond
+// it (V545, ユーザー: stones thinning out look unnatural, only the outline a little irregular)
 const BALLAST_WIDE = [7975, 8040];
 const BW_PROF = [[1.50, -0.21, 1.50, -0.21], [1.62, -0.228, 1.56, -0.218], [1.76, -0.285, 1.68, -0.31], [1.95, -0.39, 1.82, -0.418], [2.15, -0.515, 1.98, -0.541], [2.34, -0.63, 2.12, -0.649]];
 const BW_EDGE = [2.0, 2.08, 2.15, 2.23, 2.31, 2.9];
 M.ballastEdge = (() => {
   const W = 256, H = 2048, X0 = 2.0, PX = W / 0.9, PY = H / 12, c = document.createElement('canvas'); c.width = W; c.height = H;
   const x = c.getContext('2d'), R = mulberry32(54401);
-  const wav = (y, a, b, e) => { const t = y / 12 * Math.PI * 2; return 0.5 * Math.sin(t * 3 + a) + 0.3 * Math.sin(t * 7 + b) + 0.2 * Math.sin(t * 17 + e); };
+  const wav = (y, a, b, e) => { const t = y / 12 * Math.PI * 2; return 0.45 * Math.sin(t * 3 + a) + 0.33 * Math.sin(t * 8 + b) + 0.22 * Math.sin(t * 19 + e); };
+  const footAt = y => 0.40 + 0.085 * wav(y, 0.4, 2.1, 4.0);
+  x.fillStyle = '#5a5650'; x.beginPath(); x.moveTo(0.27 * PX, 0); for (let i = 0; i <= 480; i++) x.lineTo((footAt(i / 40) - 0.012) * PX, i / 40 * PY); x.lineTo(0.27 * PX, H); x.closePath(); x.fill();
   for (let i = 0; i < 15000; i++){
-    const xm = R() * 0.9, ym = R() * 12, foot = 0.42 + 0.13 * wav(ym, 0.4, 2.1, 4.0), out = xm - foot;
-    if (out > 0 && R() > 0.55 * Math.exp(-out / 0.085)) continue;
+    const xm = R() * 0.9, ym = R() * 12, out = xm - footAt(ym);
+    if (out > 0 || R() > (xm - 0.05) / 0.2) continue;
     const r = 0.017 + R() * 0.021, L = 118 + R() * 62, wr = R() * 12, wb = R() * 8, a0 = R() * 6, k = [0, 0, 0, 0, 0, 0].map(() => 0.7 + R() * 0.45);
     if (xm + r > 0.89) continue;
     const st = (dx, dy, q, col) => { x.fillStyle = col; for (const oy of ym < 0.1 ? [0, 12] : ym > 11.9 ? [0, -12] : [0]){ x.beginPath(); for (let j = 0; j < 6; j++){ const a = a0 + j * Math.PI / 3; x.lineTo((xm + dx + Math.cos(a) * q * k[j]) * PX, (ym + oy + dy + Math.sin(a) * q * k[j]) * PY); } x.closePath(); x.fill(); } };
