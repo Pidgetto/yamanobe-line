@@ -2067,7 +2067,7 @@ let wetNow = false;
 function applyWet(wet){
   if (wet === wetNow) return; wetNow = wet;
   const k = wet ? 0.72 : 1 / 0.72;
-  for (const m of [M.ground, M.ballast, M.ballastEdge, M.fill, M.platform, M.asphalt, M.deck, M.sleeper, M.slp, M.via, M.xroad]) m.color.multiplyScalar(k);
+  for (const m of [M.ground, M.ballast, M.fill, M.platform, M.asphalt, M.deck, M.sleeper, M.slp, M.via, M.xroad]) m.color.multiplyScalar(k);
   for (const m of [M.asphalt, M.platform, M.xroad]){ m.shininess = wet ? 40 : 0; m.specular.set(wet ? 0x3a3f44 : 0x000000); }
 }
 const signMats = [];
@@ -2210,7 +2210,7 @@ function hallMat(m){
   // (SCB.s1 + 8) the viaduct darker after dark than on past it) the original's hooks carried over, the hall's after them
   if (m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile){ const f = m.onBeforeCompile, k = m.customProgramCacheKey;
     h.onBeforeCompile = (sh, r) => f.call(m, sh, r); h.customProgramCacheKey = () => k.call(m); }
-  if (wetNow && [M.ground, M.ballast, M.ballastEdge, M.platform, M.asphalt, M.deck, M.sleeper, M.slp, M.via, M.xroad].includes(m)) h.color.multiplyScalar(1 / 0.72);
+  if (wetNow && [M.ground, M.ballast, M.platform, M.asphalt, M.deck, M.sleeper, M.slp, M.via, M.xroad].includes(m)) h.color.multiplyScalar(1 / 0.72);
   // (V269, ユーザー: 入口で外の日陰の線路から中に入ると一気に明るくなるのは変) the two lights added, each as far as it
   // reaches: the daylight (the colour lit as anywhere else, sun, sky, shadows) full at the opening and outside, gone
   // 25 m in; the fittings' full to 1 m past the last, gone 3 m outside the opening. Both smooth along the line (vHallS:
@@ -2495,49 +2495,6 @@ M.ballast.map = (() => {
   }
   const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 })();
-// (V544 試作, ユーザー: バラストはもう少し外側まで敷かれていないか — photos of real single lines: the foot at 2.3–2.5 m,
-// ours 2.1; the shoulder rounded, the slope gentler, the edge uneven) on
-// BALLAST_WIDE only, 65 m before the 東雲 expressway: BW_PROF the half profile, each point [x, y, x, y] as here and as the
-// line's usual profile has it (the ends run from one to the other over 3 m); its foot's outline: a
-// strip on the ground (M.ballastEdge: 12 m along, 0.9 m across), full of stones up to an uneven line and empty beyond
-// it (V545, ユーザー: stones thinning out look unnatural, only the outline a little irregular)
-const BALLAST_WIDE = [7975, 8040];
-const BW_PROF = [[1.50, -0.21, 1.50, -0.21], [1.62, -0.228, 1.56, -0.218], [1.76, -0.285, 1.68, -0.31], [1.95, -0.39, 1.82, -0.418], [2.15, -0.515, 1.98, -0.541], [2.34, -0.63, 2.12, -0.649]];
-const BW_EDGE = [2.0, 2.08, 2.15, 2.23, 2.31, 2.9];
-M.ballastEdge = (() => {
-  const W = 256, H = 2048, X0 = 2.0, PX = W / 0.9, PY = H / 12, c = document.createElement('canvas'); c.width = W; c.height = H;
-  const x = c.getContext('2d'), R = mulberry32(54401);
-  const wav = (y, a, b, e) => { const t = y / 12 * Math.PI * 2; return 0.45 * Math.sin(t * 3 + a) + 0.33 * Math.sin(t * 8 + b) + 0.22 * Math.sin(t * 19 + e); };
-  const footAt = y => 0.40 + 0.085 * wav(y, 0.4, 2.1, 4.0);
-  x.fillStyle = '#5a5650'; x.beginPath(); x.moveTo(0.27 * PX, 0); for (let i = 0; i <= 480; i++) x.lineTo((footAt(i / 40) - 0.012) * PX, i / 40 * PY); x.lineTo(0.27 * PX, H); x.closePath(); x.fill();
-  for (let i = 0; i < 15000; i++){
-    const xm = R() * 0.9, ym = R() * 12, out = xm - footAt(ym);
-    if (out > 0 || R() > (xm - 0.05) / 0.2) continue;
-    const r = 0.017 + R() * 0.021, L = 118 + R() * 62, wr = R() * 12, wb = R() * 8, a0 = R() * 6, k = [0, 0, 0, 0, 0, 0].map(() => 0.7 + R() * 0.45);
-    if (xm + r > 0.89) continue;
-    const st = (dx, dy, q, col) => { x.fillStyle = col; for (const oy of ym < 0.1 ? [0, 12] : ym > 11.9 ? [0, -12] : [0]){ x.beginPath(); for (let j = 0; j < 6; j++){ const a = a0 + j * Math.PI / 3; x.lineTo((xm + dx + Math.cos(a) * q * k[j]) * PX, (ym + oy + dy + Math.sin(a) * q * k[j]) * PY); } x.closePath(); x.fill(); } };
-    st(0.004, 0.005, r * 1.15, 'rgba(52,48,42,0.5)');
-    st(0, 0, r, `rgb(${L + wr | 0},${L + wr * 0.5 | 0},${L - wb | 0})`);
-    st(-r * 0.25, -r * 0.25, r * 0.5, `rgba(${Math.min(255, L + 18) | 0},${Math.min(255, L + 18) | 0},${Math.min(255, L + 12) | 0},0.4)`);
-  }
-  const t = new THREE.CanvasTexture(c); t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
-  const m = phong('#ffffff'); m.map = t; m.transparent = true; m.depthWrite = false; m.side = THREE.DoubleSide; m.polygonOffset = true; m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -8; return m;
-})();
-function ballastWide(g, p, q, o){
-  const [A, B] = BALLAST_WIDE, L = [...new Set([p, ...[A + 3, B - 3].filter(s => s > p && s < q), ...trackRows(p, q, STEP, 0.01), q])].sort((u, v) => u - v);
-  const grid = (cols, mat, uvOf) => { const pos = [], uv = [], idx = [], m = cols(L[0]).length;
-    L.forEach((s, r) => { const c = P(s), rx = -Math.sin(c.h), rz = Math.cos(c.h);
-      for (const [x, y] of cols(s)){ pos.push(c.x + rx * x - o.x, c.y + y, c.z + rz * x - o.z); uv.push(...uvOf(x, s)); }
-      if (r) for (let k = 0; k < m - 1; k++){ const a = (r - 1) * m + k; idx.push(a, a + 1, a + m, a + 1, a + m + 1, a + m); } });
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx);
-    const h = new THREE.Mesh(geo, mat); g.add(h); return h; };
-  const w = s => Math.max(0, Math.min(1, (s - A) / 3, (B - s) / 3)), v0 = Math.floor(p / 30) * 30;
-  grid(s => { const k = w(s), R = BW_PROF.map(([x, y, u, v]) => [u + (x - u) * k, v + (y - v) * k]); return [...R.map(([x, y]) => [-x, y]).reverse(), ...R]; }, M.ballast, (x, s) => [(x + 3) / 6, (s - v0) / 3]);
-  // (the strip lies on the shoulder's own surface all along — hidden under the ground it showed through from afar — and at
-  // the ends its stones thin out by the picture being moved in: past its outer edge it is empty)
-  const yAt = (s, x) => { const k = w(s), R = BW_PROF.map(([a, b, u, v]) => [u + (a - u) * k, v + (b - v) * k]); for (let i = 1; i < R.length; i++) if (x <= R[i][0]) return R[i - 1][1] + (R[i][1] - R[i - 1][1]) * (x - R[i - 1][0]) / (R[i][0] - R[i - 1][0]); return -1; };
-  for (const e of [-1, 1]) grid(s => BW_EDGE.map(x => [e * x, Math.max(-0.588, yAt(s, x) + 0.015)]), M.ballastEdge, (x, s) => [(Math.abs(x) - 2.0) / 0.9 + (1 - w(s)), (s + (e > 0 ? 5.3 : 0)) / 12]).userData.noCast = true;
-}
 // (V476) the depot's fill (DEPOT_FILL): its ballast as the track's shoulders (the stones as M.ballast's, washed paler, no rust), a tile 3 m square that
 // repeats both ways (u: d / 3, v: s / 3)
 M.fill = (() => {
@@ -11825,6 +11782,13 @@ function depotFillY(s, d){
 }
 // the diagonal's offset at x metres back from its points on the main line
 const ladderD = x => -(x < TURN_XA ? TURN_R - Math.sqrt(TURN_R * TURN_R - x * x) : TURN_DA + (x - TURN_XA) / 9);
+// (V546, ユーザー: バラストはもう少し外側まで敷かれていないか — photos of real single lines: the foot at 2.3–2.5 m from the
+// middle, ours 2.1; tried on 65 m in V544–V545, then 幅と斜面だけ全線に, the edge straight) the ballast's profile across
+// the line on the ground: its shoulder rounded, a gentler slope to a foot 2.4 m out (0.6 m under the rails), below that
+// (an embankment) steeper. top: the height at the sleepers' ends (a siding's a little lower). On the viaduct, between its
+// ballast walls, as it was (BALLAST_VIA)
+const ballastProf = top => { const R = [[1.5, top], [1.64, top - 0.02], [1.82, top - 0.087], [2.4, -0.6], [2.9, -1.25]]; return [...R.map(([x, y]) => [-x, y]).reverse(), ...R]; };
+const BALLAST_MAIN = ballastProf(-0.21), BALLAST_VIA = [[-2.9,-1.25],[-1.55,-0.21],[1.55,-0.21],[2.9,-1.25]];
 // a siding: ballast, rails and sleepers whose lateral offset runs from dA (at a) to dB (at b), or follows fn(s)
 // (sleepers square to the siding itself)
 function siding(g, a, b, dA, dB, o, sl, fn, slH){   // (slH: the sleepers' kit in 汐見中央's hall — V268, hallCut)
@@ -11833,7 +11797,7 @@ function siding(g, a, b, dA, dB, o, sl, fn, slH){   // (slH: the sleepers' kit i
   // where they overlap) its top 2.5–7 cm lower, by the siding (so two sidings meeting at a ladder seldom share it either)
   const bt = -[0.235, 0.25, 0.265, 0.28][Math.abs(Math.round(a * 7 + (dA || 0) * 13 + (dB || 0) * 5 + off(a) * 3)) % 4];
   hallCut(a, b, (p, q, h) => {
-    g.add(ribbon(p, q, 1, [[-2.6,-1.0],[-1.5,bt],[1.5,bt],[2.6,-1.0]], o, h ? hallMat(M.ballast) : M.ballast, false, off, null, true));   // (V193: up to just under the sleepers' tops, as the main line's)
+    g.add(ribbon(p, q, 1, p < VIA_END ? [[-2.6,-1.0],[-1.5,bt],[1.5,bt],[2.6,-1.0]] : ballastProf(bt), o, h ? hallMat(M.ballast) : M.ballast, false, off, null, true));   // (V193: up to just under the sleepers' tops, as the main line's)
     g.add(ribbonParts(p, q, 1, RAIL_PARTS, o, h ? hallMat(M.railK) : M.railK, null, off)); });   // (V195: the rails' real section, both in one mesh)
   for (let s = a; s < b; s += 0.65){ const p = at(s, off(s), o), sl0 = (off(s + 0.5) - off(s - 0.5)); put(slH && s < SCB.s1 + 8 ? slH : sl, p.x, p.y - 0.24, p.z, -p.h - Math.atan(sl0), 1, 1, 1); }
 }
@@ -15899,7 +15863,7 @@ function* chunkSteps(k, job){
     // and on down an embankment)
     const BA = RIVER - BRIDGE_HW, BB = RIVER + BRIDGE_HW;
     // (V268: in 汐見中央's hall, to SCB.s1, lit as the hall — hallMat — the rest as before: hallCut)
-    for (const [x, y] of [[a, Math.min(b, BA)], [Math.max(a, BB), b]]) for (const [u, v, wide] of [[x, Math.min(y, BALLAST_WIDE[0])], [Math.max(x, BALLAST_WIDE[0]), Math.min(y, BALLAST_WIDE[1]), true], [Math.max(x, BALLAST_WIDE[1]), y]]) if (v - u > 0.1) if (wide) ballastWide(g, u, v, o); else hallCut(u, v, (p, q, h) => g.add(ribbon(p, q, trackRows(p, q, STEP, 0.01), [[-2.9,-1.25],[-1.55,-0.21],[1.55,-0.21],[2.9,-1.25]], o, h ? hallMat(M.ballast) : M.ballast, false, null, null, true)));
+    for (const [x, y, prof] of [[a, Math.min(b, VIA_END), BALLAST_VIA], [Math.max(a, VIA_END), Math.min(b, BA), BALLAST_MAIN], [Math.max(a, BB), b, BALLAST_MAIN]]) if (y - x > 0.1) hallCut(x, y, (p, q, h) => g.add(ribbon(p, q, trackRows(p, q, STEP, 0.01), prof, o, h ? hallMat(M.ballast) : M.ballast, false, null, null, true)));
     // (V195: the rails' real section — head, web, foot — both in one mesh, its rows only as many as the line's shape
     // needs (trackRows); the concrete sleepers, their pads and clips near the camera only)
     hallCut(a, b, (p, q, h) => g.add(ribbonParts(p, q, trackRows(p, q, STEP, 0.004), RAIL_PARTS, o, h ? hallMat(M.railK) : M.railK)));
@@ -16336,7 +16300,7 @@ function finishChunk(g){ if (GLOW.night) litWindows(true); trimInstances(g); box
 // passes over those flagged)
 const TOWN_LIGHT_NOT = new Set(), _townLit = new WeakSet();
 function nightLightMats(g){
-  if (!TOWN_LIGHT_NOT.size) for (const k of ['ground', 'ballast', 'ballastEdge', 'railK', 'slp', 'sleeper', 'platform', 'asphalt', 'xroad', 'fill', 'mtnRoad', 'tactile', 'water', 'deck', 'via', 'pier']) if (M[k]) TOWN_LIGHT_NOT.add(M[k]);
+  if (!TOWN_LIGHT_NOT.size) for (const k of ['ground', 'ballast', 'railK', 'slp', 'sleeper', 'platform', 'asphalt', 'xroad', 'fill', 'mtnRoad', 'tactile', 'water', 'deck', 'via', 'pier']) if (M[k]) TOWN_LIGHT_NOT.add(M[k]);
   const PROTO = THREE.Material.prototype.onBeforeCompile;
   g.traverse(o => { if (!o.isMesh) return;
     for (const m of Array.isArray(o.material) ? o.material : [o.material]){
