@@ -18803,7 +18803,7 @@ const sound = (() => {
   // (V539: the recording's own, REL_PCM, before a noise shaped after it). From 7 steps or more to none it is the whole of
   // it, about 3 s; less, it dies away sooner. REL_V: its loudness at the full.
   let relBuf, relNow = null, relAcc = 0, relLast = 0, relSt = null, brPrev = 0, slidePrev = null;
-  const REL_V = 0.055, REL_STEADY = 0.35, brk = { releases:0 };
+  const REL_V = 0.078, REL_STEADY = 0.35, brk = { releases:0 };
   // The motors and gears, after a recording made over the motors of a 101系 motor car: every tone in it is a whole
   // multiple of the motors' turning (rev/s = km/h / MOTOR_KMH: gearing 84:15, wheels 860 mm; the 15th is the gears'
   // mesh), none above the 64th. MOTOR_TABLES: how strong each multiple (1st to 64th) was, in dB against the 23rd at
