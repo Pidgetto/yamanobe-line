@@ -9322,7 +9322,10 @@ function* buildScenery(g, s0, s1, o, rng){
   function rnCells(side, k){
     const out = [];
     for (const A of RN){ const S = A.sides[side], kk = S ? k - S.plan.keepK : -1; if (!S || kk < 0 || kk >= S.plan.rows.length) continue;
-      const R = S.plan.rows[kk], a = S.ra(R), b = S.rb(R); if (b <= s0 || a >= s1 || R.pat) continue;   // (V444: a wide block by pattern, rnPat)
+      const R = S.plan.rows[kk], a = S.ra(R); let b = S.rb(R); if (b <= s0 || a >= s1 || R.pat) continue;   // (V444: a wide block by pattern, rnPat)
+      // (V543, ユーザー: 東雲の近くで建物が田んぼに重なる) a row the end's street does not close (the one by the line) runs 4 m
+      // on past the town's edge, to what comes next: where that is the fields, only up to the edge
+      if (S.end === 'X' && b > S.b + 1.5 && farmBands(S.b + 3, side).some(([u, v]) => u < R.hi && v > R.lo)) b = S.b;
       // (V452, ユーザー: 周囲のビルもあわせて調整 — the city's areas meeting with no street between them (1.655 km on the
       // left, the row by the line): each spread its plots over its own stretch only, two of them 9 m apart at the seam, one
       // left out. The row now one with the next area's same row (its face, its depth within 3 m; the two areas overlap there by up to 10 m) over such a seam, its
