@@ -14709,13 +14709,25 @@ function* buildLandmarks(g, s0, s1, o){
       if (IC_OPEN[e > 0 ? 1 : -1].some(([o0, o1]) => o0 < -SWG && o1 > SWG)) continue;   // (V521: open over the line — the entrance's lane beside it carries the pane)
       const gl = at(HIGHWAY + e, 0, o), gm = new THREE.Mesh(G.box, MALL.deckGlass); gm.scale.set(0.06, 1.6, 2 * SWG); gm.position.set(gl.x, dy + 2.6, gl.z); gm.rotation.y = -gl.h; g.add(gm); }
     posts.instanceMatrix.needsUpdate = true; g.add(posts);
-    const piers = inst(G.boxB, M.pier, 140);
-    for (let d = -420; d <= IC_D1 - 20; d += 40){
-      const dd = Math.abs(d) < 20 ? Math.sign(d || 1) * 10 : d; if (Math.abs(dd - IC_J) < 14) continue;   // (V118: clear of the link road)
+    // (V542, ユーザー: 高速道路の高架に橋脚がない — they were worked out but never put in the scene) clear of the 国道's pavement
+    // (its far edge 99 out: the one there at 102) and, either side of it, of the link road (IC_J)
+    const piers = inst(G.boxB, M.pier, 200), pd = [];
+    for (let d = -420; d <= IC_D1 - 20; d += 40) if (d === IC_J) pd.push(d - 17, d + 17); else pd.push(d === 100 ? 102 : d);
+    // (how far out the deck reaches on side sd at d, with a ramp's lane beside the carriageway: deckPt)
+    const outer = (sd, d) => { const on = (a, b) => d >= a && d <= b;
+      const P = sd < 0 ? (on(IC_EN.E, IC_EN.G) ? icMerge(IC_EN.G - d) : on(IC_EX.G, IC_EX.E) ? icDiverge(IC_EX.E - d) : null)
+        : on(IC_LP.E, IC_LP.G) ? icDiverge(d - IC_LP.E) : on(IC_DR_A, IC_DR_E) ? icMerge(d - IC_DR_A) : null;
+      return P ? P.L + 1.7 + 0.8 * clamp((P.L - IC_EDGE) / 3.5, 0, 1) : 0; };
+    for (const dd of pd){
       const q = at(HIGHWAY, dd, o), qy = gy(HIGHWAY, dd) - 0.5, cb = dy - 0.8;
       put(piers, q.x, qy, q.z, -q.h, 2.8, cb - 1.8 - qy, 2.4);
       put(piers, q.x, cb - 1.8, q.z, -q.h, 9, 0.8, 2.4); put(piers, q.x, cb - 1.0, q.z, -q.h, 15, 1.0, 2.4);
+      // (V542) under a ramp's lane the cap runs on out to its edge, up to its underside, on a second column there
+      for (const sd of [-1, 1]){ const e = outer(sd, dd); if (e < 12.5) continue;
+        const bx = (x0, x1, y0, y1, dp) => { const w = at(HIGHWAY + sd * (x0 + x1) / 2, dd, o); put(piers, w.x, y0, w.z, -w.h, x1 - x0, y1 - y0, dp); };
+        bx(7.5, e, cb - 1.0, cb, 2.4); bx(8.2, e, cb, dy - 0.4, 2.4); bx(e - 2.6, e - 0.6, qy, cb - 1.0, 2.0); }
     }
+    kitAdd(piers);
     // lamps on the central reserve every 30 m, an arm out over each carriageway
     const K = lampKit(140);
     for (let d = -390; d <= IC_D1 - 30; d += 30){ const q = at(HIGHWAY, d, o);
