@@ -12169,14 +12169,14 @@ function chainGlassFront(r, L, W, H, stripes){
 // (V549, ユーザー: 半端な空き地をコインパーキングに) a small coin car park (V550, ユーザー: 名前はごちゃごちゃして見づらい — no name on it). Its sign, the pay
 // machine's face, the bays' number plates and the lamp's face in one picture, on one mesh: one draw a car park.
 // CP_UV: each one's place in the picture, in pixels [x, y, w, h]
-const CP_UV = { sign:[0, 0, 236, 512], pay:[244, 0, 120, 260], lamp:[376, 200, 60, 40], n:k => k < 6 ? [372 + (k % 2) * 70, 4 + Math.floor(k / 2) * 62, 64, 56] : [244 + (k - 6) * 70, 272, 64, 56] };
+const CP_UV = { sign:[0, 0, 236, 512], pay:[244, 0, 120, 260], lamp:[376, 200, 60, 40], n:k => k < 6 ? [372 + (k % 2) * 70, 4 + Math.floor(k / 2) * 62, 64, 56] : [244 + (k - 6) % 3 * 70, 272 + Math.floor((k - 6) / 3) * 62, 64, 56] };   // (V562: up to 10)
 // the others, in the towns' rows (大学前's: CHAINS[3].cp): [from, to] along the line, side, [street's edge, back]
 // (back nearer the line than the street: the lot between the line and its street)
 const COIN_PARKS = [
   { s:[2454.3, 2463.4], side:-1, d:[17.5, 27], cars:[0, 1, 0], corner:1 },              // before 桜台, on the lane by the line
   { s:[4376.6, 4392.9], side:-1, d:[9.05, 20.5], cars:[1, 0, 1, 1, 0, 0], corner:1 },   // 大学前–運動公園前, beside the shop
-  { s:[8405, 8428.5], side:1, d:[23.6, 11.6], cars:[1, 0, 1, 1, 0, 0, 1, 0], corner:1 },   // (V557) 東雲, on the station road beside the station's bicycle stand
-  { s:[6682, 6698], side:1, d:[26.05, 14.05], cars:[1, 0, 1, 1, 0], corner:-1 },              // (V558) 新田, beyond its bus stop
+  { s:[8400, 8428.5], side:1, d:[23.6, 11.6], cars:[0, 1, 1, 0, 1, 1, 0, 0, 1, 0], corner:1 },   // (V557) 東雲, on the station road beside the station's bicycle stand; (V562) two bays wider, up to the building
+  { s:[6682, 6700.5], side:1, d:[26.05, 14.05], cars:[1, 0, 1, 1, 0, 1], corner:-1 },         // (V558) 新田, beyond its bus stop; (V562) a bay wider, up to the house
   { s:[13267.25, 13285.95], side:1, d:[26.05, 14.05], cars:[0, 1, 0, 0, 0, 1], corner:1 } ];   // (V558) 山ノ辺, (V559) right by its forecourt (cpBefore)
 const CP_SH = 612;   // the sign's own height as drawn, for 236 across (pressed into its cell, 512)
 function coinParkMat(){
@@ -12203,7 +12203,7 @@ function coinParkMat(){
     x.fillStyle = night ? '#9fd4ff' : '#7fb4dc'; x.fillRect(px + 16, py + 46, 88, 54);
     if (!night){ x.fillStyle = '#4a5056'; x.fillRect(px + 12, py + 110, 96, 60); x.fillStyle = '#15181a'; x.fillRect(px + 22, py + 120, 44, 6); x.fillRect(px + 80, py + 118, 5, 14); x.fillRect(px + 22, py + 140, 60, 20);
       x.fillStyle = '#c9ced2'; x.fillRect(px + 8, py + 196, 104, 3); }
-    for (let k = 0; k < 8; k++){ const [a, b, w, h] = CP_UV.n(k); x.fillStyle = night ? '#000000' : '#ffffff'; x.fillRect(a, b, w, h); if (!night) F(x, String(k + 1), '900', 46, 50, a + w / 2, b + h / 2 + 2, '#1748a0'); }
+    for (let k = 0; k < 10; k++){ const [a, b, w, h] = CP_UV.n(k); x.fillStyle = night ? '#000000' : '#ffffff'; x.fillRect(a, b, w, h); if (!night) F(x, String(k + 1), '900', 46, 50, a + w / 2, b + h / 2 + 2, '#1748a0'); }
     const L = CP_UV.lamp; x.fillStyle = '#fff6df'; x.fillRect(L[0], L[1], L[2], L[3]); x.restore(); };
   return litPanelMat('coinPark', 1024, 1024, paint(false), '#ffffff', paint(true));
 }
@@ -15232,6 +15232,13 @@ EDGE_PATHS.push(
   [1, [[5222, LANE_FENCE_D], [5222.15, 6.15]]], [-1, [[5308.9, LANE_FENCE_D], [5308.9, 6]]],   // dead ends with a house on one side: in to its corner
   [1, [[5533.3, 6.9], [5549, 6.9]]], [1, [[5666.85, 6.9], [5683.35, 6.9]]],                    // vacant plots in the row by the line: from house to house
   [-1, [[6422.45, 4.3], [6422.45, LANE_FENCE_D], [DEPOT_FA, LANE_FENCE_D], [DEPOT_FA, 4.05]]]);   // the 6.42 km crossing: from its small white fence on to the depot's
+// (V562: 新田–東雲; the farm road by the line, the 7.7 km crossing, the town's end and the substation, among the fields, left open)
+EDGE_PATHS.push(
+  [1, [[6682, 6.6], [6682, 14.05]]], [1, [[8428.5, 6.6], [8428.5, 11.6]]],                     // 新田, 東雲 (ユーザー): the car park's edge toward the station on to the platform's back
+  [-1, [[8154.8, LANE_FENCE_D], [8154.9, 6.1]]], [1, [[8167, LANE_FENCE_D], [8167.15, 14.3]]],   // dead ends with a house on one side: in to its corner
+  [-1, [[8164.26, 6.9], [8179.35, 6.9]]], [-1, [[8188.67, 6.9], [8205.04, 6.9]]],              // vacant plots in the rows by the line: from house to house
+  [1, [[8299.13, 15.1], [8311.67, 15.1]]],
+  [-1, [[8378.43, 10.47], [8392.2, 10.47]]]);                                                  // 東雲's square: its fence on to the shop
 const EDGE_PF_GAP = 3.5, PF_BACK = 6.55, YARD_X_OUT = 9 + 1.6 + 1.45;   // (yardCrossing: its ramps RL 9, the walk's outer edge)
 const edgeFd = (s, sd) => { let e = 0; for (const L of LOOPS){ const v = sideD(L, s); if (Math.sign(v) === sd) e = Math.max(e, Math.abs(v)); } return sd * (LANE_FENCE_D + e); };
 function buildEdgeFences(g, s0, s1, o){
