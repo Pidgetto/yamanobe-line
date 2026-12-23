@@ -5096,13 +5096,14 @@ function makeGround(s0, s1, o){
 // From photos of real lines' verges in autumn: beside the ballast an unbroken knee-high mass of grass, no soil between,
 // its tufts not to be told apart; ススキ here and there by the fields. Made as an opaque rolling surface with a picture
 // of lying blades on it (no cut-outs, so next to nothing to paint over and over) from the ballast's shoulder out to
-// WEED.D1, and out of it, within WEED.R of the camera, the blades' tips on small crossed boards in the surface's own
+// WEED.D1, and out of it, within their reach of the camera, the blades' tips on small crossed boards in the surface's own
 // colour and light. Where it grows is worked out from what a chunk has built (weedMap): roads, fields, platforms,
 // walls, boxes stop it, it is low by fences, low signs and crossings; none at stations, on the viaduct, the river bridge.
 // To take the grass away again: WEEDS_ON = false (the paddies' near edge is its own: FARM_NEAR).
 const WEEDS_ON = true;
-const WEED = { R:AA_TOUCH ? 40 : 50,   // (a phone or tablet 40 m, as the sleepers' clips)
-  FAR0:170, FAR1:240, SEG:50, D1:6.9, N:10, DS:0.5, DD:0.25, NC:26, D0:1.75 };   // (NC cells of DD out from D0)
+// (V577, ユーザー: 40m まで近づくと草がニョキニョキ生えてくる) a tip reaches as far as it still stands a pixel or two high: 500 m a
+// metre of it, R0 to R; ススキ to RS; each grows over the whole nearer half of its reach
+const WEED = { R0:70, R:130, RS:360, FAR0:170, FAR1:240, SEG:50, D1:6.9, N:10, DS:0.5, DD:0.25, NC:26, D0:1.75 };   // (NC cells of DD out from D0)
 const WEED_RND = (() => { const r = mulberry32(5760), a = new Float32Array(4096); for (let i = 0; i < 4096; i++) a[i] = r(); return a; })(), wh = (i, k) => WEED_RND[(Math.imul(i, 374761393) + Math.imul(k, 668265263)) >>> 20];
 const wn1 = (x, k) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return wh(i, k) * (1 - u) + wh(i + 1, k) * u; };
 const wn2 = (s, d, k) => { const i = Math.floor(d), f = d - i, u = f * f * (3 - 2 * f); return wn1(s, k + i * 7) * (1 - u) + wn1(s, k + i * 7 + 7) * u; };
@@ -5163,7 +5164,7 @@ function weedKit(){
       .replace('#include <color_vertex>', '#include <color_vertex>\n  vColor.rgb *= aC.rgb * (aC.a * 255.0 > 3.5 ? mix(vec3(0.6, 0.68, 0.5), vec3(1.0), smoothstep(0.0, 1.0, position.y)) : vec3(1.0));')
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  objectNormal = normalize(aN.xyz);')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
-  { float ds = length((modelMatrix * vec4(aP, 1.0)).xz - cameraPosition.xz), r = aQ.w * 60.0, k = 1.0 - smoothstep(r * 0.75, r, ds), t = aQ.x * 6.2832, c = cos(t), n = sin(t);
+  { float ds = length((modelMatrix * vec4(aP, 1.0)).xz - cameraPosition.xz), r = aQ.w * 360.0, k = 1.0 - smoothstep(r * 0.5, r, ds), t = aQ.x * 6.2832, c = cos(t), n = sin(t);
     vec3 b = vec3(position.x * aQ.y * 1.5, position.y * aQ.z * 2.0 * k, position.z * aQ.y * 1.5); transformed = k <= 0.0 ? aP : aP + vec3(c * b.x - n * b.z, b.y, n * b.x + c * b.z); }`);
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal);')
       .replace('#include <alphatest_fragment>', `{ vec2 tp = vUv * vec2(${W}.0, ${H}.0); float ms = max(length(dFdx(tp)), length(dFdy(tp))); diffuseColor.a *= 1.0 + 0.35 * log2(max(ms, 1.0)); }\n#include <alphatest_fragment>`); });
@@ -5323,27 +5324,45 @@ function* buildWeeds(g, s0, s1, o){
         const wF = X.wF[k][R], wT = X.wT[k][R], H = tall(R, k, a); let w, h, sink, sus = 0;
         if (o1 < -0.05){ if (q > 0.04) continue; w = 0.28; h = 0.12; sink = 0; }
         else if (q < 0.5 * smooth(4, 6, a) * (1 - wF)) continue;
-        else if (wF > 0.5 && c > 0.8 && a > 3.6 && q > 0.985){ sus = 1; w = 1.0; h = 1.35 + 0.3 * v1; sink = 0.3; }
         else { const front = 1 - smooth(0.1, 0.5, o1), tl = smooth(0.62, 0.85, wn2(s / 2.2, a / 1.4, 500 + S.sg)); w = 0.62 + 0.3 * v1; if (front > 0.4){ h = H + 0.14 + 0.1 * v2; sink = H + 0.03; } else { h = 0.24 + 0.12 * v2 + 0.3 * tl; sink = 0.1; } h = Math.min(h, sink + 0.06 + 0.5 * c); }
+        put(S, k, f, a, w, h, sink, sus, v3, v4, Math.floor(rr() * 4)); }
+      // ススキ (V577, ユーザー: バラバラよりまとまって生えるもの): in clumps, by the fields only
+      const sA = s0 + r0 * WEED.DS, sB = s0 + r1 * WEED.DS;
+      susuki(sA, sB, S.sg, (s, a, w, h, v3, v4, pic) => { const f = (s - sA) / WEED.DS, R = Math.round(r0 + f); if (f >= rn - 1 || X.wF[k][R] <= 0.5 || X.cap(k, R, a + X.off[k][R]) <= 0.75) return; put(S, k, f, a, w, h, 0.3, 1, v3, v4, pic); }); });
+    function put(S, k, f, a, w, h, sink, sus, v3, v4, pic){
+        const R = Math.round(r0 + f), s = s0 + (r0 + f) * WEED.DS;
         // (its foot on the surface: between the two rows)
         const d = S.sg * (a + X.off[k][R]), i0 = Math.floor(r0 + f), u = r0 + f - i0, x = (X.PX[i0] - X.SI[i0] * d) * (1 - u) + (X.PX[i0 + 1] - X.SI[i0 + 1] * d) * u, z = (X.PZ[i0] + X.CO[i0] * d) * (1 - u) + (X.PZ[i0 + 1] + X.CO[i0 + 1] * d) * u;
         let jn = 0; while (jn < N - 2 && S.ds[R * N + jn + 1] < a) jn++; const n = R * N + jn, t = clamp((a - S.ds[n]) / (S.ds[n + 1] - S.ds[n]), 0, 1), ys = S.pos[n * 3 + 1] * (1 - t) + S.pos[n * 3 + 4] * t;
         if (sus) cA.copy(WEED_SUS); else weedCol(s, S.sg, a, cA); cA.multiplyScalar(1.12 * (0.94 + 0.12 * v3)); if (!sus) ease(cA, R, k, a, d, K.gT);
-        l.push([x, ys - sink, z, v4, w / 1.5, h / 2, WEED.R / 60 * (0.6 + 0.4 * rr()), cA.r, cA.g, cA.b, Math.floor(rr() * 4) + (sus ? 4 : 0), S.nor[n * 3], S.nor[n * 3 + 1], S.nor[n * 3 + 2]]); } });
-    if (l.length){ if (st.dir < 0) l.reverse();   // (the nearer first, as the train comes to them: less painted over; and after all else)
+        l.push([x, ys - sink, z, v4, w / 1.5, h / 2, (sus ? WEED.RS : clamp((h - sink) * 500, WEED.R0, WEED.R)) / 360, cA.r, cA.g, cA.b, pic + (sus ? 4 : 0), S.nor[n * 3], S.nor[n * 3 + 1], S.nor[n * 3 + 2], s]); }
+    if (l.length){   // (in three lots, the furthest-reaching first, so the rest can be left off further away; in each the nearer first, as the train comes to them: less painted over; and after all else)
+      const lot = e => e[6] * 360 > WEED.R + 1 ? 0 : e[6] * 360 > 95 ? 1 : 2; l.sort((a, b) => lot(a) - lot(b) || (a[14] - b[14]) * (st.dir < 0 ? -1 : 1));
+      const cnt = [0, 0, 0]; for (const e of l) cnt[lot(e)]++; seg.lots = [[95, l.length], [WEED.R, cnt[0] + cnt[1]], [WEED.RS, cnt[0]]];
       const n = l.length, g1 = new THREE.InstancedBufferGeometry(), aP = new Float32Array(n * 3), aQ = new Uint8Array(n * 4), c4 = new Uint8Array(n * 4), aN = new Int8Array(n * 4);
       l.forEach((e, i) => { for (let q = 0; q < 3; q++){ aP[i * 3 + q] = e[q]; aN[i * 4 + q] = i8(e[11 + q]); c4[i * 4 + q] = u8(e[7 + q]); } for (let q = 0; q < 4; q++) aQ[i * 4 + q] = u8(e[3 + q]); c4[i * 4 + 3] = e[10]; });
       for (const nm in K.board) g1.setAttribute(nm, new THREE.BufferAttribute(K.board[nm][0], K.board[nm][1]));
       g1.setAttribute('aP', new THREE.InstancedBufferAttribute(aP, 3)); g1.setAttribute('aQ', new THREE.InstancedBufferAttribute(aQ, 4, true)); g1.setAttribute('aC', new THREE.InstancedBufferAttribute(c4, 4, true)); g1.setAttribute('aN', new THREE.InstancedBufferAttribute(aN, 4, true)); g1.instanceCount = n;
-      const b2 = box.clone(); b2.expandByScalar(0.6); b2.max.y += 1; seg.tips = mk(g1, b2, K.tip); seg.tips.renderOrder = 1; }
+      const b2 = box.clone(); b2.expandByScalar(0.8); b2.max.y += 1.2; seg.tips = mk(g1, b2, K.tip); seg.tips.renderOrder = 1; }
     segs.push(seg); yield; }
   if (segs.length) g.add(grp);
+}
+// its clumps along one side from sA to sB: where they stand from the line's own numbers, so no matter how the chunks are
+// cut; stretches with several, stretches with none; 4 to 12 plants over 2 to 6 m, close and tall in the middle, lower
+// and thinner outward, now and then one alone. put(s, metres out, width, height, …)
+function susuki(sA, sB, sg, put){
+  const C = 19, key = sg > 0 ? 7100 : 7900;
+  for (let c = Math.floor((sA - 5) / C); c <= Math.floor((sB + 5) / C); c++){
+    if (wh(c, key) > 0.12 + 0.75 * wn1(c / 5, key + 1)) continue;
+    const r = mulberry32((c + 5000) * 97 + key), s1 = (c + 0.1 + 0.8 * r()) * C, a1 = 4.7 + 1.5 * r(), one = r() < 0.18, n = one ? 1 : 4 + Math.floor(9 * r() * (0.6 + 0.4 * r())), L = one ? 0 : 0.7 + 0.19 * n, tall = 0.92 + 0.16 * r();
+    for (let i = 0; i < n; i++){ const t = one ? 0 : Math.sqrt((i + 0.3) / n), th = 2.4 * i + 6.283 * r(), s = s1 + L * t * Math.cos(th), a = clamp(a1 + 0.95 * t * Math.sin(th), 3.6, WEED.D1 - 0.2), v = [r(), r(), r(), r(), r()];
+      if (s >= sA && s < sB) put(s, a, (1.22 - 0.35 * t) * (0.9 + 0.2 * v[0]), (1.72 - 0.5 * t * t + 0.16 * (v[1] - 0.5)) * tall, v[2], v[3], Math.floor(v[4] * 4)); } }
 }
 // each frame: only the stretches near enough, coarser further off
 function updateWeeds(){
   for (const g of chunks.values()) if (g.userData.weeds) for (const e of g.userData.weeds){
-    const d = _box.copy(e.box).translate(g.position).distanceToPoint(camera.position), v = e.surf.visible = d < WEED.FAR1; if (e.tips) e.tips.visible = d < WEED.R;
-    if (v){ const L = e.lod[d < 25 ? 0 : d < 80 ? 1 : 2]; e.surf.geometry.setDrawRange(L[0], L[1]); } }
+    const d = _box.copy(e.box).translate(g.position).distanceToPoint(camera.position), v = e.surf.visible = d < WEED.FAR1; if (e.tips){ let n = 0; for (const q of e.lots) if (d < q[0]){ n = q[1]; break; } e.tips.visible = n > 0; if (n) e.tips.geometry.instanceCount = n; }
+    if (v){ const L = e.lod[d < 60 ? 0 : d < 150 ? 1 : 2]; e.surf.geometry.setDrawRange(L[0], L[1]); } }
 }
 
 const PAL = {
