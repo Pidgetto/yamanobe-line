@@ -2942,10 +2942,11 @@ function fpOnRoad(x, z, yaw, sx, sz){
 // screen (flatShading), so a mirrored box shows as any other)
 let HOUSE_FLIP = false;
 function putHouse(h, kind, x, y, z, yaw, sx, sy, sz, color){
-  if (fpOnRoad(x, z, yaw, sx, sz)) return;
+  if (fpOnRoad(x, z, yaw, sx, sz)) return false;   // (V548: false — its caller leaves out the roof and balcony too; the roof had been left hanging over the road)
   if (window.__FPLOG) window.__FPLOG.push(['house', x, z, yaw, sx, sz, h.m]);   // (for checking: buildings overlapping)
   const m = h.m, n = m.count; put(m, x, y, z, yaw, HOUSE_FLIP ? -sx : sx, sy, sz, color);
-  if (m.count > n){ m.geometry.attributes.hType.array[n] = kind; m.geometry.attributes.hLit.array[n] = h.lit; } }
+  if (m.count > n){ m.geometry.attributes.hType.array[n] = kind; m.geometry.attributes.hLit.array[n] = h.lit; }
+  return true; }
 // The balcony of the kind with one (HOUSE_BALCONY): on the long wall away from the door (-z), at the upper floor,
 // 0.9 m deep, its railing 1 m high — about half of them aluminium bars (a plate textured with the bars, cut out by
 // alphaTest; it casts no shadow), the rest a solid upstand in the wall's colour with a rail along its top. Per chunk:
@@ -8885,7 +8886,7 @@ function* buildScenery(g, s0, s1, o, rng){
     if (hir >= 0){ const T = tbTypes().hir[hir], pk = hash2(S + 11, A + 23);
       putHiraya(TBK, roofs, hips, hir, p.x, y + 0.3, p.z, yaw, W, D, T.tints[Math.floor(pk * T.tints.length)], hir === 1 ? rc : T.roofs[Math.floor(pk * 5) % T.roofs.length]);
       return W / 2 + 0.4; }
-    const kind = houseKindNear(s, d); putHouse(wm, kind, p.x, y, p.z, yaw, W, h + 0.3, D, wc);
+    const kind = houseKindNear(s, d); if (!putHouse(wm, kind, p.x, y, p.z, yaw, W, h + 0.3, D, wc)) return W / 2 + 0.4;
     if (kind === HOUSE_BALCONY) putBalcony(bal, p.x, y, p.z, yaw, W, h + 0.3, D, wc, houseSolidBalcony(s, d));
     put(houseHipAt(s, d) ? hips : roofs, p.x, y + h + 0.3, p.z, yaw, W + 0.8, 2.3, D + 0.8, rc);
     return W / 2 + 0.4;
@@ -10452,8 +10453,8 @@ function buildStations(g, s0, s1, o){
       // houses: hs, hd (signed d), size; walls in the three house finishes
       // (room for the row along the road, CHAINS, too)
       const walls = houseWalls(64), roofs = inst(G.roof, M.inst, 200), hips = inst(G.hip, M.inst, 64), bal = balconyKit(24), hr = mulberry32(Math.round(s) + 7);
-      const houseAt = (hs, hd, wm, x, y, z, yaw, w, h, dep, wc) => { const k = houseKindNear(hs, hd); putHouse(wm, k, x, y, z, yaw, w, h, dep, wc);
-        if (k === HOUSE_BALCONY) putBalcony(bal, x, y, z, yaw, w, h, dep, wc, houseSolidBalcony(hs, hd)); };
+      const houseAt = (hs, hd, wm, x, y, z, yaw, w, h, dep, wc) => { const k = houseKindNear(hs, hd); if (!putHouse(wm, k, x, y, z, yaw, w, h, dep, wc)) return false;
+        if (k === HOUSE_BALCONY) putBalcony(bal, x, y, z, yaw, w, h, dep, wc, houseSolidBalcony(hs, hd)); return true; };
       // style 'town' (東雲): instead of houses, the town's own mix — flat-roofed three-storey blocks (about 6 in 10),
       // two-storey shops (3 in 10) and single-storey shops — in the town's colours
       const town = road.style === 'town', tb = [bldKit(100)];
@@ -10471,8 +10472,8 @@ function buildStations(g, s0, s1, o){
           else { pick(hr, PAL.city); const sd = hash2(Math.round(hs * 1.31) + 17, Math.round(hd * 1.73) + 5), T = r2 === 2 ? BLD_TYPES.S1 : shopKind(sd);   // (the shops: V90)
             putBld(tb[0], sd, q.x, y, q.z, yaw, bw, r2 === 2 ? h : shopH(T), bd, 0.3, 1, T); }
           return; }
-        houseAt(hs, hd, walls[Math.floor(hr() * 3)], q.x, y, q.z, -q.h + fy, w, h, dep, pick(hr, PAL.wall));
-        put(houseHipAt(hs, hd) ? hips : roofs, q.x, y + h, q.z, -q.h + fy, w + 0.8, 2.3, dep + 0.8, pick(hr, PAL.roof)); };
+        const ok = houseAt(hs, hd, walls[Math.floor(hr() * 3)], q.x, y, q.z, -q.h + fy, w, h, dep, pick(hr, PAL.wall)), rc = pick(hr, PAL.roof);
+        if (ok) put(houseHipAt(hs, hd) ? hips : roofs, q.x, y + h, q.z, -q.h + fy, w + 0.8, 2.3, dep + 0.8, rc); };
       const rowStep = () => town ? 14.5 + hr() * 1.5 : 11 + hr() * 2;
       // turn: at both ends the road bends away from the line for road.turn metres into the houses, a house across its end
       if (road.turn) for (const sx of [ra + 3.5, rb - 3.5]){
@@ -10554,8 +10555,8 @@ function buildStations(g, s0, s1, o){
           const dm = sgn * (F + dep / 2), q = at(s + e, dm, o), y = base(e - w / 2, e + w / 2, sgn * F, sgn * (F + dep)), r = rr();
           // (houses in the row face the road, toward the line)
           const hse = () => { const h = 5.4 + rr() * 1.2, hy = -q.h + (sgn > 0 ? Math.PI : 0);
-            houseAt(s + e, dm, walls[Math.floor(rr() * 3)], q.x, y, q.z, hy, w, h, dep, pick(rr, PAL.wall));
-            put(houseHipAt(s + e, dm) ? hips : roofs, q.x, y + h, q.z, hy, w + 0.8, 2.3, dep + 0.8, pick(rr, PAL.roof)); };
+            const ok = houseAt(s + e, dm, walls[Math.floor(rr() * 3)], q.x, y, q.z, hy, w, h, dep, pick(rr, PAL.wall)), rc = pick(rr, PAL.roof);
+            if (ok) put(houseHipAt(s + e, dm) ? hips : roofs, q.x, y + h, q.z, hy, w + 0.8, 2.3, dep + 0.8, rc); };
           const block = h => { pick(rr, PAL.city); putBld(blocks, hash2(Math.round((s + e) * 1.31) + 17, Math.round(dm * 1.73) + 5), q.x, y, q.z, -q.h, w, h, dep, 0.3, sgn > 0 ? -1 : 1); };
           // the shops (V90): their fronts toward the road as the blocks'; on two or more floors the two-storey shop (its
           // fascia a box), the shop with a home over it or the same on three floors (their signs on their fronts)
@@ -10570,6 +10571,9 @@ function buildStations(g, s0, s1, o){
         if (R){
           // (V441: the mouths of the dead-end lanes in from the road, rnSpurs — 新田's station front — 0.8 m either side)
           const mouths = []; for (const A of RN){ const S = A.sides[sgn]; if (S && S.bands) for (const p of rnSpurs(S, sgn)) if (p.k !== 's' && p.from > 0 && p.d0 < F + 1 && p.sb - s > (ch.from != null ? ch.from : -137) && p.sa - s < 137) mouths.push([p.sa - s - 0.8, p.sb - s + 0.8]); }   // (only this road's: those along its row)
+          // (V548, ユーザー: 屋根だけが道の上に浮いている) and the areas' streets across coming out to the road through the row
+          for (const A of RN){ const S = A.sides[sgn]; if (S) for (const x of S.X){ const c = rnXc(x, F + R.dep / 2) - s, w = (x.w || RN_XW) / 2 + 0.8;
+            if (x.d0 < F + 1 && x.d1 > F + R.dep && c + w > (ch.from != null ? ch.from : -137) && c - w < 137) mouths.push([c - w, c + w]); } }
           const res = [...ch.shops.filter(r => r[4] == null).map(r => [r[1] - R.gap, r[2] + R.gap]), ...(ch.skip || []), ...mouths].sort((a, b) => a[0] - b[0]);
           const segs = []; let a = ch.from != null ? ch.from : -137;
           for (const [r0, r1] of res){ if (r0 > a) segs.push([a, r0]); a = Math.max(a, r1); }
@@ -15113,6 +15117,17 @@ const EDGE_PATHS = [
   [-1, [[2186.6, 6.4], [2186.6, LANE_FENCE_D], [2196.3, LANE_FENCE_D], [2196.3, 4.3]]],  // the 2.2 km crossing: each side of its road, to its small white fence
   [-1, [[2203.7, 4.3], [2203.7, LANE_FENCE_D], [2212.8, LANE_FENCE_D], [2212.8, 6.2]]],
   [-1, [[2411.7, 13.6], [2411.7, 14.1], [2439.6, 14.1], [2439.6, 12.3], [2440, 12.3]]]]; // 桜台's turnout: along the road (railway land inside), on into the lane's
+// (V548: 桜台–大学前, as above)
+EDGE_PATHS.push(
+  [-1, [[2682.3, 12.3], [2682.3, 9.1]]], [-1, [[2687.7, 12.3], [2687.7, 9.1]]],          // 桜台's crossing: along its road from the lane's fence in to the small white ones
+  [1, [[2682.3, LANE_FENCE_D], [2682.3, 4.3]]], [1, [[2687.7, LANE_FENCE_D], [2687.7, 4.3]]],
+  [1, [[2746.7, LANE_FENCE_D], [2746.8, 6.7]]],                                          // a dead end with a house on one side: in to its corner
+  [-1, [[2790, 12.3], [2792.8, 12.3], [2792.8, 11.8]]],                                  // the lane's end on to the next house
+  [-1, [[3082.9, 6.2], [3082.9, LANE_FENCE_D], [3093.05, LANE_FENCE_D], [3093.6, 4.3]]], // the 3.1 km crossing, three of its corners
+  [1, [[3083.1, 6.8], [3083.1, LANE_FENCE_D], [3093.05, LANE_FENCE_D], [3093.6, 4.3]]],
+  [1, [[3106.4, 4.3], [3106.95, LANE_FENCE_D], [3116.7, LANE_FENCE_D], [3116.7, 6.9]]],
+  [1, [[3426.4, 6.9], [3426.5, LANE_FENCE_D]]],                                          // the town's end, to its last house
+  [1, [[3532.55, LANE_FENCE_D], [3532.55, 4.3]]], [1, [[3537.45, LANE_FENCE_D], [3537.45, 4.3]]]);
 const EDGE_PF_GAP = 3.5, PF_BACK = 6.55, YARD_X_OUT = 9 + 1.6 + 1.45;   // (yardCrossing: its ramps RL 9, the walk's outer edge)
 const edgeFd = (s, sd) => { let e = 0; for (const L of LOOPS){ const v = sideD(L, s); if (Math.sign(v) === sd) e = Math.max(e, Math.abs(v)); } return sd * (LANE_FENCE_D + e); };
 function buildEdgeFences(g, s0, s1, o){
