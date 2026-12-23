@@ -2091,7 +2091,7 @@ let wetNow = false;
 function applyWet(wet){
   if (wet === wetNow) return; wetNow = wet;
   const k = wet ? 0.72 : 1 / 0.72;
-  for (const m of [M.ground, M.ballast, M.fill, M.platform, M.asphalt, M.deck, M.sleeper, M.slp, M.via, M.xroad]) m.color.multiplyScalar(k);
+  for (const m of [M.ground, M.ballast, M.fill, M.platform, M.asphalt, M.deck, M.sleeper, M.slp, M.via, M.xroad, M.weedS, M.weedT]) if (m) m.color.multiplyScalar(k);
   for (const m of [M.asphalt, M.platform, M.xroad]){ m.shininess = wet ? 40 : 0; m.specular.set(wet ? 0x3a3f44 : 0x000000); }
 }
 const signMats = [];
@@ -5092,6 +5092,260 @@ function makeGround(s0, s1, o){
   return new THREE.Mesh(geo, M.ground);
 }
 
+// ================= The verge's grass (V576, ユーザー: 線路際の雑草を形で) =================
+// From photos of real lines' verges in autumn: beside the ballast an unbroken knee-high mass of grass, no soil between,
+// its tufts not to be told apart; ススキ here and there by the fields. Made as an opaque rolling surface with a picture
+// of lying blades on it (no cut-outs, so next to nothing to paint over and over) from the ballast's shoulder out to
+// WEED.D1, and out of it, within WEED.R of the camera, the blades' tips on small crossed boards in the surface's own
+// colour and light. Where it grows is worked out from what a chunk has built (weedMap): roads, fields, platforms,
+// walls, boxes stop it, it is low by fences, low signs and crossings; none at stations, on the viaduct, the river bridge.
+// To take the grass away again: WEEDS_ON = false (the paddies' near edge is its own: FARM_NEAR).
+const WEEDS_ON = true;
+const WEED = { R:AA_TOUCH ? 40 : 50,   // (a phone or tablet 40 m, as the sleepers' clips)
+  FAR0:170, FAR1:240, SEG:50, D1:6.9, N:10, DS:0.5, DD:0.25, NC:26, D0:1.75 };   // (NC cells of DD out from D0)
+const WEED_RND = (() => { const r = mulberry32(5760), a = new Float32Array(4096); for (let i = 0; i < 4096; i++) a[i] = r(); return a; })(), wh = (i, k) => WEED_RND[(Math.imul(i, 374761393) + Math.imul(k, 668265263)) >>> 20];
+const wn1 = (x, k) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return wh(i, k) * (1 - u) + wh(i + 1, k) * u; };
+const wn2 = (s, d, k) => { const i = Math.floor(d), f = d - i, u = f * f * (3 - 2 * f); return wn1(s, k + i * 7) * (1 - u) + wn1(s, k + i * 7 + 7) * u; };
+const WEED_G1 = new THREE.Color('#77854a'), WEED_G2 = new THREE.Color('#8f9455'), WEED_DR = new THREE.Color('#b39c66'), WEED_EDG = new THREE.Color('#8f8260'), WEED_SUS = new THREE.Color('#aea47c');
+// (a: metres out from the middle of the outermost track on that side)
+const weedEdge = (s, sg) => 1.9 + 0.75 * wn1(s / 3.1, 50 + sg) + 0.3 * wn1(s / 0.9, 60 + sg);
+const weedCol = (s, sg, a, out) => { out.copy(WEED_G1).lerp(WEED_G2, wn2(s / 5, a / 2.4, 210 + sg)); out.lerp(WEED_DR, 0.85 * smooth(0.5, 0.74, 0.7 * wn2(s / 9, a / 3.2, 300 + sg) + 0.3 * wn2(s / 1.7, a / 1.1, 330 + sg)));
+  return out.multiplyScalar(0.82 + 0.4 * wn2(s / 1.3, a / 0.9, 360 + sg)); };
+// its height: a knee's, up within a good half metre of its edge, rolling; wF by the fields, wT by a fence (0–1), falling
+// away toward the houses' backs and open ground where neither
+const weedTall = (s, sg, a, wF, wT, e) => { const o = a - e; if (o <= 0) return 0;
+  const h = (0.15 + 0.52 * Math.pow(wn2(s / 5, a / 2.2, 400 + sg), 1.4) + 0.2 * wn2(s / 1.4, a / 1.1, 430 + sg)) * smooth(-0.1, 0.75, o);
+  return h * (1 - 0.2 * wT) * (1 - (0.75 - 0.35 * wF) * smooth(3.6 + 1.2 * wF, 5.6 + 0.4 * wF, a)); };
+let WEED_KIT = null;
+function weedKit(){
+  if (WEED_KIT) return WEED_KIT;
+  const rng = mulberry32(77);
+  const tone = () => { const k = 0.6 + rng() * 0.42, g = rng(); return g < 0.45 ? [222 * k, 210 * k, 165 * k] : g < 0.8 ? [186 * k, 203 * k, 142 * k] : [240 * k, 216 * k, 178 * k]; };
+  const css = c => `rgb(${c.map(v => Math.min(255, Math.round(v))).join()})`;
+  const blade = (x, bx, by, len, lean, w, col) => { const tx = bx + lean * len, ty = by - len, mx = bx + lean * len * 0.25, my = by - len * 0.6; x.fillStyle = css(col);
+    x.beginPath(); x.moveTo(bx - w / 2, by); x.quadraticCurveTo(mx - w / 2, my, tx, ty); x.quadraticCurveTo(mx + w / 2, my, bx + w / 2, by); x.fill(); };
+  // the tips' picture: two rows of four, long grass (above) and ススキ, each clear at its sides; the colour drawn on
+  // under the clear pixels too, so no dark or light rim shows further off
+  const T = 256, W = 1024, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  for (let row = 0; row < 2; row++) for (let k = 0; k < 4; k++){ x.save(); x.beginPath(); x.rect(k * T + 2, row * T + 2, T - 4, T - 2); x.clip(); x.translate(k * T, row * T);
+    const lump = u => 0.62 + 0.2 * Math.sin(u * 7 + k * 2.1) + 0.12 * Math.sin(u * 17 + k), side = u => Math.min(1, Math.min(u, 1 - u) * 5 + 0.25);
+    if (row === 0) for (let i = 0; i < 760; i++){ const z = i / 760, u = rng(), len = T * lump(u) * side(u) * (1.15 - 0.75 * z) * (0.75 + 0.35 * rng()), b = 0.62 + 0.42 * z + 0.12 * (rng() - 0.5), q = tone(), m = (q[0] + q[1] + q[2]) / 520;
+      let ln = (rng() - 0.42) * 0.8; const bx = 8 + u * 240; ln = Math.max((5 - bx) / len, Math.min((251 - bx) / len, ln)); blade(x, bx, T, len, ln, 2.4 + rng() * 2.8, q.map(v => v / m * b)); }
+    else { // (its leaves out from a broad root, arching over: no tube at its foot)
+      for (let i = 0; i < 120; i++){ const u = rng() - 0.5, len = T * (0.26 + 0.42 * rng()), b = 0.62 + 0.4 * i / 120, bx = 128 + u * 190; let ln = u * 1.1 + (rng() - 0.5) * 0.9; ln = Math.max((6 - bx) / len, Math.min((250 - bx) / len, ln)); blade(x, bx, T, len, ln, 3.4 + rng() * 2.6, [212 * b, 206 * b, 140 * b]); }
+      for (let i = 0; i < 10; i++){ const bx = 128 + (rng() - 0.5) * 130, a = (i - 4.5) * 0.075 + (rng() - 0.5) * 0.06 + 0.05, len = T * (0.66 + 0.28 * rng()), tx = Math.max(52, Math.min(236, bx + a * len)), ty = T - len; x.strokeStyle = 'rgb(200,186,130)'; x.lineWidth = 2; x.beginPath(); x.moveTo(bx, T); x.quadraticCurveTo(bx + a * len * 0.4, T - len * 0.6, tx, ty + 20); x.stroke();
+        for (let j = 0; j < 30; j++){ const t = rng(), px = tx - a * 44 * (1 - t), py = ty + 46 * (1 - t), v = 225 + rng() * 28; x.strokeStyle = css([v, v - 8, v - 34]); x.lineWidth = 1.7; x.beginPath(); x.moveTo(px, py + 4); x.lineTo(px + 3 + rng() * 9, py - 2 - rng() * 6); x.stroke(); } } }
+    x.restore(); }
+  const D = x.getImageData(0, 0, W, H).data, mean = (D, w, y0, y1) => { const m = [0, 0, 0]; let n = 0; for (let y = y0; y < y1; y++) for (let i = y * w * 4; i < (y + 1) * w * 4; i += 4) if (D[i + 3] > 128){ m[0] += D[i]; m[1] += D[i + 1]; m[2] += D[i + 2]; n++; } return m.map(v => v / Math.max(1, n)); };
+  const mTip = mean(D, W, 0, T), mSus = mean(D, W, T, H);
+  for (let i = 0; i < D.length; i += 4) if (D[i + 3] < 8){ const m = i < W * T * 4 ? mTip : mSus; D[i] = m[0]; D[i + 1] = m[1]; D[i + 2] = m[2]; }
+  const tex = new THREE.DataTexture(new Uint8Array(D.buffer), W, H, THREE.RGBAFormat); tex.flipY = true; tex.generateMipmaps = true; tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 4; tex.needsUpdate = true;
+  // the surface's: blades lying over each other, a tile of 1.25 m
+  const Z = 512, c2 = document.createElement('canvas'); c2.width = c2.height = Z; const y = c2.getContext('2d'); y.fillStyle = 'rgb(92,90,58)'; y.fillRect(0, 0, Z, Z);
+  for (let i = 0; i < 9000; i++){ const z = i / 9000, px = rng() * Z, py = rng() * Z, a = -1.57 + (rng() - 0.5) * 2.6 + 0.5 * Math.sin(px / Z * 6.283), l = 16 + rng() * 34, q = tone(), m = (q[0] + q[1] + q[2]) / 520, b = 0.6 + 0.42 * z + 0.14 * (rng() - 0.5), bend = (rng() - 0.5) * 16; y.strokeStyle = css(q.map(v => v / m * b)); y.lineWidth = 1.2 + rng() * 1.5;
+    for (const ox of [-Z, 0, Z]) for (const oy of [-Z, 0, Z]){ const X = px + ox, Y = py + oy; if (X < -56 || X > Z + 56 || Y < -56 || Y > Z + 56) continue; y.beginPath(); y.moveTo(X, Y); y.quadraticCurveTo(X + Math.cos(a) * l * 0.5 + bend, Y + Math.sin(a) * l * 0.5, X + Math.cos(a) * l + bend * 0.4, Y + Math.sin(a) * l); y.stroke(); } }
+  const texS = new THREE.CanvasTexture(c2); texS.wrapS = texS.wrapT = THREE.RepeatWrapping; texS.anisotropy = 8;
+  const mS = mean(y.getImageData(0, 0, Z, Z).data, Z, 0, Z), av = m => (m[0] + m[1] + m[2]) / 3;
+  // the surface: aC its colour, aG the ground's there (to which it turns further off, sinking into it: aH), both halved
+  const surf = new THREE.MeshPhongMaterial({ map:texS, specular:0, shininess:0, polygonOffset:true, polygonOffsetFactor:-1, polygonOffsetUnits:-2 });
+  shaderPatch(surf, 'weedS', sh => {
+    sh.vertexShader = 'attribute vec4 aC; attribute vec4 aG; attribute float aH; varying vec3 vWC;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+  { float ds = length((modelMatrix * vec4(position, 1.0)).xz - cameraPosition.xz); transformed.y -= smoothstep(${WEED.FAR0}.0, ${WEED.FAR1}.0, ds) * (aH + 0.1); vWC = 2.0 * mix(aC.rgb, aG.rgb, smoothstep(${WEED.FAR0 - 70}.0, ${WEED.FAR1 - 30}.0, ds)); }`);
+    sh.fragmentShader = 'varying vec3 vWC;\n' + sh.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= vWC;'); });
+  lampWashMat(surf);
+  // the tips: aP their foot, aQ (turn, width, height, reach), aC their colour (a: which picture), aN the surface's own
+  // normal there. Each sinks into the ground toward its own reach, so none comes or goes at once; the picture's cut
+  // kept as full further off as near by (its alpha raised by the mip level)
+  const tip = new THREE.MeshPhongMaterial({ map:tex, alphaTest:0.45, side:THREE.DoubleSide, vertexColors:true, specular:0, shininess:0 }); tip.extensions = { derivatives:true };
+  shaderPatch(tip, 'weedT', sh => {
+    sh.vertexShader = 'attribute vec3 aP; attribute vec4 aQ; attribute vec4 aC; attribute vec4 aN;\n' + sh.vertexShader
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\n  { float k = floor(aC.a * 255.0 + 0.5); vUv = vec2(uv.x + mod(k, 4.0) * 0.25, (uv.y + (k < 3.5 ? 1.0 : 0.0)) * 0.5); }')
+      .replace('#include <color_vertex>', '#include <color_vertex>\n  vColor.rgb *= aC.rgb * (aC.a * 255.0 > 3.5 ? mix(vec3(0.6, 0.68, 0.5), vec3(1.0), smoothstep(0.0, 1.0, position.y)) : vec3(1.0));')
+      .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  objectNormal = normalize(aN.xyz);')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+  { float ds = length((modelMatrix * vec4(aP, 1.0)).xz - cameraPosition.xz), r = aQ.w * 60.0, k = 1.0 - smoothstep(r * 0.75, r, ds), t = aQ.x * 6.2832, c = cos(t), n = sin(t);
+    vec3 b = vec3(position.x * aQ.y * 1.5, position.y * aQ.z * 2.0 * k, position.z * aQ.y * 1.5); transformed = k <= 0.0 ? aP : aP + vec3(c * b.x - n * b.z, b.y, n * b.x + c * b.z); }`);
+    sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal);')
+      .replace('#include <alphatest_fragment>', `{ vec2 tp = vUv * vec2(${W}.0, ${H}.0); float ms = max(length(dFdx(tp)), length(dFdy(tp))); diffuseColor.a *= 1.0 + 0.35 * log2(max(ms, 1.0)); }\n#include <alphatest_fragment>`); });
+  lampWashMat(tip);
+  if (wetNow) for (const m of [surf, tip]) m.color.multiplyScalar(0.72);
+  M.weedS = surf; M.weedT = tip;
+  // two boards crossed, leaning a little
+  const V = []; for (const a of [0.2, 1.9]){ const cc = Math.cos(a), sn = Math.sin(a), v = (x, y, z, u, t, k) => [cc * x - sn * z, y, sn * x + cc * z, u, t, k], A = v(-0.5, 0, -0.15, 0.004, 0.008, 0.9), B = v(0.5, 0, -0.15, 0.246, 0.008, 0.9), C = v(0.5, 1, 0.15, 0.246, 0.992, 1.12), E = v(-0.5, 1, 0.15, 0.004, 0.992, 1.12); V.push(A, B, C, A, C, E); }
+  const F = (a, b) => new Float32Array(V.flatMap(v => v.slice(a, b))), board = { position:[F(0, 3), 3], uv:[F(3, 5), 2], color:[new Float32Array(V.flatMap(v => [v[5], v[5], v[5]])), 3], normal:[new Float32Array(V.flatMap(() => [0, 1, 0])), 3] };
+  return WEED_KIT = { surf, tip, board, kM:av(mTip) / av(mS), gM:mS.map(v => 255 / v), gT:mTip.map(v => 255 / v) };
+}
+// where the grass may grow in a chunk, from what stands and lies in it: a grid along the line (DS) and out (DD) on
+// either side; cap: how high it may be there. Every flat piece near the ground wider than a post stops it (0, rising
+// over 0.8 m beside it); a post or sign under 1.7 m high, a fence, keeps it low about it. (Not: the ground, the track's own
+// ballast, rails and sleepers, trees, what hangs over a metre up.)
+function* weedMap(g, s0, s1, o){
+  const { DS, DD, NC, D0 } = WEED, NR = Math.round((s1 - s0) / DS) + 1, PX = new Float64Array(NR), PZ = new Float64Array(NR), CO = new Float64Array(NR), SI = new Float64Array(NR), PY = new Float64Array(NR);
+  for (let i = 0; i < NR; i++){ const p = P(s0 + i * DS); PX[i] = p.x - o.x; PZ[i] = p.z - o.z; CO[i] = Math.cos(p.h); SI[i] = Math.sin(p.h); PY[i] = p.y; }
+  // the ground's height as drawn (surfH's, its corners worked out once)
+  const rows = groundRows(Math.round(s0 / CHUNK)), LD = [-12, -6, -3, 0, 3, 6, 12], hT = rows.map(s => LD.map(d => groundH(s, d)));
+  const gc = rows.map(s => LD.map(d => { groundColor(s, d, groundH(s, d), _c2); return [_c2.r, _c2.g, _c2.b]; }));
+  const cell = (s, d) => { let r = 0; while (r < rows.length - 2 && rows[r + 1] <= s) r++; let c = 0; while (c < LD.length - 2 && LD[c + 1] <= d) c++; return [r, c, (s - rows[r]) / (rows[r + 1] - rows[r]), (d - LD[c]) / (LD[c + 1] - LD[c])]; };
+  const tri = (A, B, C, D, u, v) => u + v <= 1 ? A + (B - A) * v + (C - A) * u : D + (C - D) * (1 - v) + (B - D) * (1 - u);
+  const gY = (s, d) => { const [r, c, u, v] = cell(s, d); return tri(hT[r][c], hT[r][c + 1], hT[r + 1][c], hT[r + 1][c + 1], u, v); };
+  const gC = (s, d) => { const [r, c, u, v] = cell(s, d); return [0, 1, 2].map(k => tri(gc[r][c][k], gc[r][c + 1][k], gc[r + 1][c][k], gc[r + 1][c + 1][k], u, v)); };
+  // a passing loop's side track: the verge begins beyond it
+  const off = [new Float32Array(NR), new Float32Array(NR)];
+  for (const L of LOOPS) if (L.tb > s0 && L.ta < s1) for (let i = 0; i < NR; i++){ const v = sideD(L, s0 + i * DS), k = v > 0 ? 1 : 0; off[k][i] = Math.max(off[k][i], Math.abs(v)); }
+  // (x, z) → along (in rows) and out; NaN off the corridor. A coarse table (4 m) of the nearest row first
+  const Q = 4, bx0 = Math.min(...PX) - 24, bz0 = Math.min(...PZ) - 24, nx = Math.ceil((Math.max(...PX) + 24 - bx0) / Q), nz = Math.ceil((Math.max(...PZ) + 24 - bz0) / Q), hint = new Int16Array(nx * nz).fill(-1), hd = new Float32Array(nx * nz).fill(1e9);
+  for (let i = 0; i < NR; i += 4) for (let a = -5; a <= 5; a++) for (let b = -5; b <= 5; b++){ const u = Math.floor((PX[i] - bx0) / Q) + a, v = Math.floor((PZ[i] - bz0) / Q) + b; if (u < 0 || v < 0 || u >= nx || v >= nz) continue;
+    const d = Math.hypot(bx0 + (u + 0.5) * Q - PX[i], bz0 + (v + 0.5) * Q - PZ[i]), k = v * nx + u; if (d < hd[k] && d < 19){ hd[k] = d; hint[k] = i; } }
+  const _q = [0, 0], loc = (x, z) => { const u = Math.floor((x - bx0) / Q), v = Math.floor((z - bz0) / Q); if (u < 0 || v < 0 || u >= nx || v >= nz) return null; let i = hint[v * nx + u]; if (i < 0) return null;
+    let f = i; for (let n = 0; n < 2; n++){ i = Math.max(0, Math.min(NR - 1, Math.round(f))); f = i + ((x - PX[i]) * CO[i] + (z - PZ[i]) * SI[i]) / DS; }
+    _q[0] = f; _q[1] = -(x - PX[i]) * SI[i] + (z - PZ[i]) * CO[i]; return _q; };
+  const B = [new Uint8Array(NR * NC), new Uint8Array(NR * NC)], marks = [], field = [new Float32Array(NR), new Float32Array(NR)], fence = [new Float32Array(NR), new Float32Array(NR)];
+  // (what for: 1 stopped, 2 a field, 3 a fence)
+  const hit = (f, d, what) => { const i = Math.round(f), k = d > 0 ? 1 : 0, j = Math.round((Math.abs(d) - D0) / DD); if (i < 0 || i >= NR || j < 0 || j >= NC) return;
+    if (what === 3){ fence[k][i] = 1; marks.push([f, d, 0.2, 1, 0.6]); return; } B[k][i * NC + j] = 1; if (what === 2) field[k][i] = 1; };
+  const line = (a, b, what) => { const n = Math.max(1, Math.ceil(Math.max(Math.abs(a[0] - b[0]) / 0.8, Math.abs(a[1] - b[1]) / 0.2))); for (let i = 0; i <= n; i++) hit(a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n, what); };
+  const inTri = (x, y, a, b, c) => { const p = (b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0]), q = (c[0] - b[0]) * (y - b[1]) - (c[1] - b[1]) * (x - b[0]), r = (a[0] - c[0]) * (y - c[1]) - (a[1] - c[1]) * (x - c[0]); return (p >= 0 && q >= 0 && r >= 0) || (p <= 0 && q <= 0 && r <= 0); };
+  const fillTri = (a, b, c, what) => { line(a, b, what); line(b, c, what); line(c, a, what);
+    const f0 = Math.max(0, Math.ceil(Math.min(a[0], b[0], c[0]))), f1 = Math.min(NR - 1, Math.floor(Math.max(a[0], b[0], c[0]))), d0 = Math.min(a[1], b[1], c[1]), d1 = Math.max(a[1], b[1], c[1]);
+    for (const sg of [-1, 1]) for (let j = 0; j < NC; j++){ const d = sg * (D0 + j * DD); if (d < d0 || d > d1) continue; for (let f = f0; f <= f1; f++) if (inTri(f, d, a, b, c)) hit(f, d, what); } };
+  const big = (T, what, y0) => { // a wide triangle, some corner off the corridor: its cells one by one, in the chunk's own (x, z)
+    const x0 = Math.min(T[0][0], T[1][0], T[2][0]), x1 = Math.max(T[0][0], T[1][0], T[2][0]), z0 = Math.min(T[0][1], T[1][1], T[2][1]), z1 = Math.max(T[0][1], T[1][1], T[2][1]);
+    for (let i = 0; i < NR; i++){ if (PX[i] < x0 - 9 || PX[i] > x1 + 9 || PZ[i] < z0 - 9 || PZ[i] > z1 + 9) continue; for (const sg of [-1, 1]) for (let j = 0; j < NC; j++){ const d = sg * (D0 + j * DD), x = PX[i] - SI[i] * d, z = PZ[i] + CO[i] * d; if (inTri(x, z, ...T) && y0 < gY(s0 + i * DS, d) + 1.1) hit(i, d, what); } } };
+  const near = (x0, x1, z0, z1) => { const u0 = Math.max(0, Math.floor((x0 - bx0) / Q)), u1 = Math.min(nx - 1, Math.floor((x1 - bx0) / Q)), v0 = Math.max(0, Math.floor((z0 - bz0) / Q)), v1 = Math.min(nz - 1, Math.floor((z1 - bz0) / Q)); for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) if (hint[v * nx + u] >= 0) return true; return false; };
+  const skip = new Set([M.ground, M.ballast, M.railK, M.slp, M.sleeper, M.wire, M.water, M.tree, M_TK, M_TSOL, M_TFAR, M_TREE2, M_TREE2_PRE]);
+  g.updateMatrixWorld(true);
+  const list = []; g.traverse(m => { if (m.isMesh && m.visible && !m.userData.backdrop && !Array.isArray(m.material) && !skip.has(m.material) && !skip.has(m.material.userData.base) && !m.material.transparent) list.push(m); });
+  const e4 = new THREE.Matrix4(), v3 = new THREE.Vector3(), gInv = new THREE.Matrix4().copy(g.matrixWorld).invert(); let work = 0;
+  for (const m of list){
+    const geo = m.geometry, pos = geo.attributes.position; if (!pos) continue;
+    const base = new THREE.Matrix4().multiplyMatrices(gInv, m.matrixWorld), what0 = m.material === FIELD_MAT ? 2 : m.material === M.pole ? 3 : 1;
+    if (m.isInstancedMesh || geo.userData.shared){
+      if (!geo.boundingBox) geo.computeBoundingBox(); const bb = geo.boundingBox, n = m.isInstancedMesh ? m.count : 1;
+      for (let i = 0; i < n; i++){
+        if (m.isInstancedMesh){ e4.fromArray(m.instanceMatrix.array, i * 16); e4.premultiply(base); } else e4.copy(base);
+        const e = e4.elements, hx = (Math.abs(e[0]) * (bb.max.x - bb.min.x) + Math.abs(e[4]) * (bb.max.y - bb.min.y) + Math.abs(e[8]) * (bb.max.z - bb.min.z)) / 2, hz = (Math.abs(e[2]) * (bb.max.x - bb.min.x) + Math.abs(e[6]) * (bb.max.y - bb.min.y) + Math.abs(e[10]) * (bb.max.z - bb.min.z)) / 2, hy = (Math.abs(e[1]) * (bb.max.x - bb.min.x) + Math.abs(e[5]) * (bb.max.y - bb.min.y) + Math.abs(e[9]) * (bb.max.z - bb.min.z)) / 2;
+        bb.getCenter(v3).applyMatrix4(e4); const cx = v3.x, cy = v3.y, cz = v3.z; if (!near(cx - hx, cx + hx, cz - hz, cz + hz)) continue;
+        // (lying on its side or not: its two longest ways seen from above)
+        const ax = [[e[0] * (bb.max.x - bb.min.x), e[2] * (bb.max.x - bb.min.x)], [e[4] * (bb.max.y - bb.min.y), e[6] * (bb.max.y - bb.min.y)], [e[8] * (bb.max.z - bb.min.z), e[10] * (bb.max.z - bb.min.z)]].sort((p, q) => Math.hypot(...q) - Math.hypot(...p));
+        const L1 = Math.hypot(...ax[0]), L2 = Math.hypot(...ax[1]), q0 = loc(cx, cz), top = cy + hy, bot = cy - hy;
+        if (q0 && L1 < 14){ const ad = Math.abs(q0[1]); if (ad > 10 + L1) continue; const y = gY(s0 + Math.max(0, Math.min(NR - 1, q0[0])) * DS, Math.max(-12, Math.min(12, q0[1]))); if (bot > y + 1.1 || top < y - 0.12) { if (what0 !== 2) continue; }
+          if (what0 === 3){ if (L1 > 0.6 || top > y + 0.7) line([q0[0] - (ax[0][0] * CO[Math.max(0, Math.min(NR - 1, Math.round(q0[0])))] + ax[0][1] * SI[Math.max(0, Math.min(NR - 1, Math.round(q0[0])))]) / 2 / DS, q0[1]], [q0[0] + (ax[0][0] * CO[Math.max(0, Math.min(NR - 1, Math.round(q0[0])))] + ax[0][1] * SI[Math.max(0, Math.min(NR - 1, Math.round(q0[0])))]) / 2 / DS, q0[1]], 3); continue; }
+          if (L1 < 0.75){ if (top > y + 0.15 && top < y + 1.75 && ad > 1.4) marks.push([q0[0], q0[1], 0.1, 7, 0.9]); continue; }
+          if (L2 < 0.12 && what0 === 1){ if (top < y + 1.75 && ad > 1.4) marks.push([q0[0], q0[1], 0.15, 2 + L1 / DS, 0.9]); continue; } }
+        // (a field with its ends or sides slanted, aSl: its corners as FIELD_MAT draws them, not its box's)
+        const sl = what0 === 2 && geo.attributes.aSl ? geo.attributes.aSl.array.subarray(i * 4, i * 4 + 4) : null;
+        const cn = sl ? [[-0.5, -0.5], [0.5, -0.5], [0.5, 0.5], [-0.5, 0.5]].map(([x, z]) => { const X = x + (0.5 * Math.abs(sl[2]) + sl[2] * z) * (0.5 - x) - (0.5 * Math.abs(sl[3]) + sl[3] * z) * (0.5 + x), Z = z + (0.5 * Math.abs(sl[0]) + sl[0] * x) * (0.5 - z) - (0.5 * Math.abs(sl[1]) + sl[1] * x) * (0.5 + z); return [e[0] * X + e[8] * Z + e[4] * 0.5 + e[12], e[2] * X + e[10] * Z + e[6] * 0.5 + e[14]]; })
+          : [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([p, q]) => [cx + (ax[0][0] * p + ax[1][0] * q) / 2, cz + (ax[0][1] * p + ax[1][1] * q) / 2]), lc = cn.map(p => { const q = loc(p[0], p[1]); return q && [q[0], q[1]]; });
+        if (lc.every(q => q)){ fillTri(lc[0], lc[1], lc[2], what0); fillTri(lc[0], lc[2], lc[3], what0); } else { big([cn[0], cn[1], cn[2]], what0, bot); big([cn[0], cn[2], cn[3]], what0, bot); }
+        if (++work % 200 === 0) yield; }
+      continue; }
+    const ix = geo.index, N = ix ? ix.count : pos.count, A = pos.array, st3 = pos.isInterleavedBufferAttribute ? 0 : 3; if (!st3) continue;
+    const b = base.elements, id = b[0] === 1 && b[5] === 1 && b[10] === 1 && !b[12] && !b[13] && !b[14], pt = k => { const x = A[k], y = A[k + 1], z = A[k + 2]; return id ? [x, y, z] : [b[0] * x + b[4] * y + b[8] * z + b[12], b[1] * x + b[5] * y + b[9] * z + b[13], b[2] * x + b[6] * y + b[10] * z + b[14]]; };
+    for (let t = 0; t < N; t += 3){ const p = pt((ix ? ix.getX(t) : t) * 3), q = pt((ix ? ix.getX(t + 1) : t + 1) * 3), r = pt((ix ? ix.getX(t + 2) : t + 2) * 3);
+      if (t % 30000 === 29997) yield;
+      const x0 = Math.min(p[0], q[0], r[0]), x1 = Math.max(p[0], q[0], r[0]), z0 = Math.min(p[2], q[2], r[2]), z1 = Math.max(p[2], q[2], r[2]), y0 = Math.min(p[1], q[1], r[1]), y1 = Math.max(p[1], q[1], r[1]);
+      if (!near(x0, x1, z0, z1)) continue;
+      const a1 = loc(p[0], p[2]), a = a1 && [a1[0], a1[1]], b1 = loc(q[0], q[2]), bb = b1 && [b1[0], b1[1]], c1 = loc(r[0], r[2]), cc = c1 && [c1[0], c1[1]];
+      if (a && bb && cc && Math.max(x1 - x0, z1 - z0) < 14){ const ad = Math.min(Math.abs(a[1]), Math.abs(bb[1]), Math.abs(cc[1])); if (ad > 9) continue; const y = gY(s0 + Math.max(0, Math.min(NR - 1, a[0])) * DS, Math.max(-12, Math.min(12, a[1])));
+        if (y0 > y + 1.1 || y1 < y - 0.12) continue; fillTri(a, bb, cc, what0); }
+      else if (Math.max(x1 - x0, z1 - z0) > 1) big([[p[0], p[2]], [q[0], q[2]], [r[0], r[2]]], what0, y0); } }
+  yield;
+  // the caps: by the stopped cells' distance (two sweeps), then the marks', the crossings', the stations', the ends'
+  const along = new Float32Array(NR).fill(1);
+  const keep = (a, b, m) => { for (let i = 0; i < NR; i++){ const s = s0 + i * DS, x = s < a ? a - s : s > b ? s - b : 0; along[i] = Math.min(along[i], smooth(0, m, x)); } };
+  keep(-1e4, VIA_END + 1, 6); keep(RIVER - BRIDGE_HW - 2, RIVER + BRIDGE_HW + 2, 6); keep(BUMPER - 4, 1e6, 6);
+  for (const st of STATIONS) keep(st.stop - platLen(st) - 14, st.stop + 16, 8);
+  // (the depot's gravel: none on its side, all along its fill)
+  { const st = STATIONS.find(q => q.depot), a = st.stop + DEPOT_FILL.a - 2, b = st.stop + DEPOT_FILL.b + 2, k = DEPOT_FILL.dn < 0 ? 0 : 1; if (b > s0 && a < s1) for (let i = 0; i < NR; i++){ const s = s0 + i * DS; if (s > a && s < b) for (let j = 0; j < NC; j++) B[k][i * NC + j] = 1; } }
+  const xc = new Float32Array(NR).fill(1);
+  for (const c of CROSSINGS) if (c > s0 - 60 && c < s1 + 60){ const cr = CROSSING_ROAD[c], h = ((cr && cr.big ? BIGX.w / 2 + BIGX.walk : (cr ? cr.w : 6.5) / 2) + 5) * xSec(c); for (let i = 0; i < NR; i++) xc[i] = Math.min(xc[i], 0.22 + 0.78 * smooth(h, h + 18, Math.abs(s0 + i * DS - c))); }
+  const cap = B.map((bk, k) => { const D = new Float32Array(NR * NC), di = Math.hypot(DS, DD); for (let n = 0; n < D.length; n++) D[n] = bk[n] ? 0 : 9;
+    const rel = (n, m, w) => { if (D[m] + w < D[n]) D[n] = D[m] + w; };
+    for (let i = 0; i < NR; i++) for (let j = 0; j < NC; j++){ const n = i * NC + j; if (j) rel(n, n - 1, DD); if (i){ rel(n, n - NC, DS); if (j) rel(n, n - NC - 1, di); if (j < NC - 1) rel(n, n - NC + 1, di); } }
+    for (let i = NR - 1; i >= 0; i--) for (let j = NC - 1; j >= 0; j--){ const n = i * NC + j; if (j < NC - 1) rel(n, n + 1, DD); if (i < NR - 1){ rel(n, n + NC, DS); if (j < NC - 1) rel(n, n + NC + 1, di); if (j) rel(n, n + NC - 1, di); } }
+    for (let i = 0; i < NR; i++) for (let j = 0; j < NC; j++){ const n = i * NC + j, a = D0 + j * DD - off[k][i]; D[n] = Math.min(smooth(0, 0.62, D[n]) * along[i], xc[i]) * smooth(0, 0.45, WEED.D1 - (1 - field[k][i]) * 1.1 * wn1((s0 + i * DS) / 2.7, 90 + k) - a); }
+    return D; });
+  for (const [f, d, c, rs, rd] of marks){ const k = d > 0 ? 1 : 0, D = cap[k]; for (let i = Math.max(0, Math.ceil(f - rs)); i <= Math.min(NR - 1, f + rs); i++) for (let j = Math.max(0, Math.ceil((Math.abs(d) - rd - D0) / DD)); j <= Math.min(NC - 1, (Math.abs(d) + rd - D0) / DD); j++){
+      const q = Math.hypot((i - f) / rs, (D0 + j * DD - Math.abs(d)) / rd), n = i * NC + j; D[n] = Math.min(D[n], c + (1 - c) * smooth(0.3, 1, q)); } }
+  const blur = A => { const r = 16, out = new Float32Array(NR), S = new Float64Array(NR + 1); for (let i = 0; i < NR; i++) S[i + 1] = S[i] + A[i]; for (let i = 0; i < NR; i++){ const a = Math.max(0, i - r), b = Math.min(NR, i + r + 1); out[i] = smooth(0.1, 0.9, (S[b] - S[a]) / (b - a)); } return out; };
+  const at2 = (k, i, ad) => { const u = Math.max(0, Math.min(NC - 1.001, (ad - D0) / DD)), j = Math.floor(u), f = u - j, D = cap[k], n = i * NC + j; return D[n] * (1 - f) + D[n + 1] * f; };
+  // (where the ground lies high against the ballast, in the hills, the ballast shows less far out: the grass from there)
+  const LB = BALLAST_MAIN.slice(BALLAST_MAIN.length / 2), edge = [-1, 1].map((sg, k) => { const out = new Float32Array(NR); for (let i = 0; i < NR; i++){ const s = s0 + i * DS, y = gY(s, sg * (off[k][i] + 2.2)) - PY[i]; let f = 2.9; for (let n = 1; n < LB.length; n++) if (LB[n][1] <= y){ f = LB[n - 1][0] + (LB[n][0] - LB[n - 1][0]) * clamp((LB[n - 1][1] - y) / (LB[n - 1][1] - LB[n][1]), 0, 1); break; }
+    out[i] = Math.min(weedEdge(s, sg), Math.max(1.72, f - 0.12 + 0.3 * wn1(s / 1.7, 70 + sg))); } return out; });
+  return { NR, PX, PZ, CO, SI, PY, off, edge, along, cap:at2, wF:field.map(blur), wT:fence.map(blur), gY, gC };
+}
+function* buildWeeds(g, s0, s1, o){
+  if (s1 <= VIA_END || s0 >= BUMPER) return;
+  const K = weedKit(), X = yield* weedMap(g, s0, s1, o), { NR } = X, N = WEED.N, cA = new THREE.Color(), D1 = WEED.D1;
+  yield;
+  // (the surface's height over the rails' formation or the ground, whichever is up)
+  const topY = (i, d, a) => { const y = X.gY(s0 + i * WEED.DS, d); if (a > 2.9) return y; let b = -9; for (let k = 1; k < BALLAST_MAIN.length; k++){ const [x0, y0] = BALLAST_MAIN[k - 1], [x1, y1] = BALLAST_MAIN[k]; if (a >= x0 && a <= x1) b = y0 + (y1 - y0) * (a - x0) / (x1 - x0); } return Math.max(y, X.PY[i] + b); };
+  const tall = (i, k, a) => { const c = X.cap(k, i, a + X.off[k][i]); if (c <= 0) return 0; return Math.min(weedTall(s0 + i * WEED.DS, k ? 1 : -1, a, X.wF[k][i], X.wT[k][i], X.edge[k][i]) * Math.min(1, 0.35 + 0.65 * c / 0.6), 0.9 * c); };
+  // (its colour eased into the open ground's at its outer side and by a station)
+  const _gw = new THREE.Color(), ease = (c, i, k, a, d, m) => { const w = Math.max(0.85 * smooth(4.4, 6.6, a) * (1 - X.wF[k][i]), 1 - X.along[i]); if (w > 0.01){ const q = X.gC(s0 + i * WEED.DS, d); c.lerp(_gw.setRGB(q[0] * m[0], q[1] * m[1], q[2] * m[2]), w); } };
+  const nv = NR * N, side = [];
+  for (let k = 0; k < 2; k++){ const sg = k ? 1 : -1, pos = new Float32Array(nv * 3), hh = new Float32Array(nv), ok = new Uint8Array(nv), ds = new Float32Array(nv);
+    for (let i = 0; i < NR; i++){ const s = s0 + i * WEED.DS, e = X.edge[k][i] - 0.04;
+      for (let j = 0; j < N; j++){ const n = i * N + j, a = j ? e + (D1 - e) * Math.pow((j - 1) / (N - 2), 1.35) : Math.min(e - 0.06, 2.3), d = sg * (a + X.off[k][i]), c = X.cap(k, i, a + X.off[k][i]), h = j ? tall(i, k, a) : 0;
+        pos[n * 3] = X.PX[i] - X.SI[i] * d; pos[n * 3 + 2] = X.PZ[i] + X.CO[i] * d; ds[n] = a; hh[n] = h; ok[n] = c > 0.04 ? 1 : 0;
+        pos[n * 3 + 1] = topY(i, d, a) + 0.012 + h - (j ? 0 : 0.03) - 0.09 * (1 - smooth(0.02, 0.12, c)); }
+      if (i % 120 === 119) yield; }
+    side.push({ sg, pos, hh, ok, ds }); }
+  yield;
+  // the normals, from the rows either side (eased upright, as the blades scatter the light)
+  for (const S of side){ const nr = S.nor = new Float32Array(nv * 3), p = S.pos;
+    for (let i = 0; i < NR; i++) for (let j = 0; j < N; j++){ const n = (i * N + j) * 3, a = Math.max(0, i - 1) * N + j, b = Math.min(NR - 1, i + 1) * N + j, c = i * N + Math.max(0, j - 1), d = i * N + Math.min(N - 1, j + 1);
+      const ux = p[b * 3] - p[a * 3], uy = p[b * 3 + 1] - p[a * 3 + 1], uz = p[b * 3 + 2] - p[a * 3 + 2], vx = p[d * 3] - p[c * 3], vy = p[d * 3 + 1] - p[c * 3 + 1], vz = p[d * 3 + 2] - p[c * 3 + 2];
+      let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; if (y < 0){ x = -x; y = -y; z = -z; } x *= 0.6; z *= 0.6; const l = Math.hypot(x, y, z) || 1; nr[n] = x / l; nr[n + 1] = y / l; nr[n + 2] = z / l; } }
+  const grp = new THREE.Group(), segs = g.userData.weeds = [], sr = Math.round(WEED.SEG / WEED.DS), u8 = v => Math.max(0, Math.min(255, Math.round(v * 255))), i8 = v => Math.max(-127, Math.min(127, Math.round(v * 127)));
+  const mk = (g0, box, mat) => { g0.boundingBox = box.clone(); g0.boundingSphere = box.getBoundingSphere(new THREE.Sphere()); const m = new THREE.Mesh(g0, mat); m.userData.noCast = true; m.userData.weed = true; m.receiveShadow = true; grp.add(m);
+    // (the numbers only on the graphics card once there: some 30 MB less for the whole line)
+    for (const at of [...Object.values(g0.attributes), g0.index]) if (at) at.onUpload(function(){ this.array = new this.array.constructor(0); });
+    return m; };
+  for (let r0 = 0; r0 < NR - 1; r0 += sr){ const r1 = Math.min(NR - 1, r0 + sr), rn = r1 - r0 + 1, V = rn * N * 2, pos = new Float32Array(V * 3), uv = new Float32Array(V * 2), nor = new Int8Array(V * 4), aC = new Uint8Array(V * 4), aG = new Uint8Array(V * 4), aH = new Float32Array(V), box = new THREE.Box3(), idx = [[], [], []];
+    side.forEach((S, k) => { const b0 = k * rn * N;
+      for (let i = 0; i < rn; i++){ const R = r0 + i, s = s0 + R * WEED.DS; let gA = null;
+        for (let j = 0; j < N; j++){ const n = R * N + j, v = b0 + i * N + j, d = S.sg * (S.ds[n] + X.off[k][R]); for (let q = 0; q < 3; q++){ pos[v * 3 + q] = S.pos[n * 3 + q]; nor[v * 4 + q] = i8(S.nor[n * 3 + q]); }
+          uv[v * 2] = i * WEED.DS / 1.25; uv[v * 2 + 1] = d / 1.25; aH[v] = S.hh[n];
+          weedCol(s, S.sg, S.ds[n], cA); cA.multiplyScalar(1.12 * K.kM * (j ? 1 : 0.8)); if (j < 2) cA.lerp(WEED_EDG, j ? 0.3 : 0.8); ease(cA, R, k, S.ds[n], d, K.gM);
+          aC[v * 4] = u8(cA.r / 2); aC[v * 4 + 1] = u8(cA.g / 2); aC[v * 4 + 2] = u8(cA.b / 2); aC[v * 4 + 3] = 255;
+          if (j % 3 === 0) gA = X.gC(s, d); for (let q = 0; q < 3; q++) aG[v * 4 + q] = u8(gA[q] * K.gM[q] / 2); aG[v * 4 + 3] = 255; } }
+      // three sets of triangles over the same points: every row, every second, every fourth
+      for (let l = 0; l < 3; l++){ const st = 1 << l; for (let i = 0; i + st < rn; i += st) for (let j = 0; j < N - 1; j++){ const n = (r0 + i) * N + j; let any = 0; for (let q = 0; q <= st; q++) any |= S.ok[n + q * N] | S.ok[n + q * N + 1]; if (!any) continue;
+          const A = b0 + i * N + j, B = A + 1, C = A + st * N, D = C + 1; if (S.sg > 0) idx[l].push(A, B, C, B, D, C); else idx[l].push(A, C, B, B, C, D); } } });
+    if (!idx[0].length) continue;
+    box.setFromArray(pos); const g0 = new THREE.BufferGeometry(); g0.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g0.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g0.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
+    g0.setAttribute('aC', new THREE.BufferAttribute(aC, 4, true)); g0.setAttribute('aG', new THREE.BufferAttribute(aG, 4, true)); g0.setAttribute('aH', new THREE.BufferAttribute(aH, 1)); g0.setIndex(new THREE.BufferAttribute(new Uint16Array([...idx[0], ...idx[1], ...idx[2]]), 1));
+    const seg = { box, surf:mk(g0, box, K.surf), lod:[[0, idx[0].length], [idx[0].length, idx[1].length], [idx[0].length + idx[1].length, idx[2].length]], tips:null };
+    // the tips
+    const l = [], rr = mulberry32(Math.round(s0 + r0 * WEED.DS) * 31 + 9);
+    side.forEach((S, k) => { for (let i = 0; i < rn - 1; i++) for (let a0 = 1.95; a0 < D1 - 0.12; a0 += 0.55){ const f = Math.min(rn - 1.001, i + rr()), a = a0 + (rr() - 0.5) * 0.5, q = rr(), R = Math.round(r0 + f), s = s0 + (r0 + f) * WEED.DS, o1 = a - X.edge[k][R], c = X.cap(k, R, a + X.off[k][R]), v1 = rr(), v2 = rr(), v3 = rr(), v4 = rr(); if (c < 0.1) continue;
+        const wF = X.wF[k][R], wT = X.wT[k][R], H = tall(R, k, a); let w, h, sink, sus = 0;
+        if (o1 < -0.05){ if (q > 0.04) continue; w = 0.28; h = 0.12; sink = 0; }
+        else if (q < 0.5 * smooth(4, 6, a) * (1 - wF)) continue;
+        else if (wF > 0.5 && c > 0.8 && a > 3.6 && q > 0.985){ sus = 1; w = 1.0; h = 1.35 + 0.3 * v1; sink = 0.3; }
+        else { const front = 1 - smooth(0.1, 0.5, o1), tl = smooth(0.62, 0.85, wn2(s / 2.2, a / 1.4, 500 + S.sg)); w = 0.62 + 0.3 * v1; if (front > 0.4){ h = H + 0.14 + 0.1 * v2; sink = H + 0.03; } else { h = 0.24 + 0.12 * v2 + 0.3 * tl; sink = 0.1; } h = Math.min(h, sink + 0.06 + 0.5 * c); }
+        // (its foot on the surface: between the two rows)
+        const d = S.sg * (a + X.off[k][R]), i0 = Math.floor(r0 + f), u = r0 + f - i0, x = (X.PX[i0] - X.SI[i0] * d) * (1 - u) + (X.PX[i0 + 1] - X.SI[i0 + 1] * d) * u, z = (X.PZ[i0] + X.CO[i0] * d) * (1 - u) + (X.PZ[i0 + 1] + X.CO[i0 + 1] * d) * u;
+        let jn = 0; while (jn < N - 2 && S.ds[R * N + jn + 1] < a) jn++; const n = R * N + jn, t = clamp((a - S.ds[n]) / (S.ds[n + 1] - S.ds[n]), 0, 1), ys = S.pos[n * 3 + 1] * (1 - t) + S.pos[n * 3 + 4] * t;
+        if (sus) cA.copy(WEED_SUS); else weedCol(s, S.sg, a, cA); cA.multiplyScalar(1.12 * (0.94 + 0.12 * v3)); if (!sus) ease(cA, R, k, a, d, K.gT);
+        l.push([x, ys - sink, z, v4, w / 1.5, h / 2, WEED.R / 60 * (0.6 + 0.4 * rr()), cA.r, cA.g, cA.b, Math.floor(rr() * 4) + (sus ? 4 : 0), S.nor[n * 3], S.nor[n * 3 + 1], S.nor[n * 3 + 2]]); } });
+    if (l.length){ if (st.dir < 0) l.reverse();   // (the nearer first, as the train comes to them: less painted over; and after all else)
+      const n = l.length, g1 = new THREE.InstancedBufferGeometry(), aP = new Float32Array(n * 3), aQ = new Uint8Array(n * 4), c4 = new Uint8Array(n * 4), aN = new Int8Array(n * 4);
+      l.forEach((e, i) => { for (let q = 0; q < 3; q++){ aP[i * 3 + q] = e[q]; aN[i * 4 + q] = i8(e[11 + q]); c4[i * 4 + q] = u8(e[7 + q]); } for (let q = 0; q < 4; q++) aQ[i * 4 + q] = u8(e[3 + q]); c4[i * 4 + 3] = e[10]; });
+      for (const nm in K.board) g1.setAttribute(nm, new THREE.BufferAttribute(K.board[nm][0], K.board[nm][1]));
+      g1.setAttribute('aP', new THREE.InstancedBufferAttribute(aP, 3)); g1.setAttribute('aQ', new THREE.InstancedBufferAttribute(aQ, 4, true)); g1.setAttribute('aC', new THREE.InstancedBufferAttribute(c4, 4, true)); g1.setAttribute('aN', new THREE.InstancedBufferAttribute(aN, 4, true)); g1.instanceCount = n;
+      const b2 = box.clone(); b2.expandByScalar(0.6); b2.max.y += 1; seg.tips = mk(g1, b2, K.tip); seg.tips.renderOrder = 1; }
+    segs.push(seg); yield; }
+  if (segs.length) g.add(grp);
+}
+// each frame: only the stretches near enough, coarser further off
+function updateWeeds(){
+  for (const g of chunks.values()) if (g.userData.weeds) for (const e of g.userData.weeds){
+    const d = _box.copy(e.box).translate(g.position).distanceToPoint(camera.position), v = e.surf.visible = d < WEED.FAR1; if (e.tips) e.tips.visible = d < WEED.R;
+    if (v){ const L = e.lod[d < 25 ? 0 : d < 80 ? 1 : 2]; e.surf.geometry.setDrawRange(L[0], L[1]); } }
+}
+
 const PAL = {
   city:['#cfc9bd','#b8bdc1','#ddd7ca','#9da6ab','#c5b6a0','#e4e1da','#93a0aa','#b9aa98'],
   wall:['#efe9dc','#e6dccb','#dad4c8','#f3f0e9','#cfc6b6','#bcc5ca','#e9dfcf'],
@@ -7480,6 +7734,7 @@ const AZE_MAT = (() => { const m = phong('#ffffff'); m.extensions = { derivative
   m.customProgramCacheKey = () => 'aze2'; m.userData.ownShader = true; return m; })();
 // the farm road of the plain (試作): FARM_RD from the line either side, FARM_RW wide; the fields between it and the line
 // one deep row from the line to the road, side by side with a 畦道 between each, out from the road toward the line
+const FARM_NEAR = 7;   // (V576, ユーザー: 田んぼを線路の近くまで — the fields' near edge, from the track's middle; 11 before)
 const FARM_JOIN_GAP = 0;   // (a 45° piece to the 国道 from this far off it: none — 0)
 const FARM_RD = 82, FARM_RW = 4, FARM_RN = FARM_RD - FARM_RW / 2 - 1.2, FARM_RF = FARM_RD + FARM_RW / 2 + 1.2;
 // (V189, ユーザー: 川原の汐見方、線路の右側を並行する道路に川の橋を) the farm road on the right (82 m out) over the river:
@@ -8297,7 +8552,7 @@ function farmBands(s, side){
   for (const [a, b, d0, d1] of [...COMM_AREAS, ...TOWN_AREAS]) if (s > a && s < b){ const lo = side > 0 ? d0 : -d1, hi = side > 0 ? d1 : -d0; if (hi > 0 && lo >= 0) occ.push([lo - 1.2, hi + 1.2]); }
   occ.sort((p, q) => p[0] - q[0]);
   if (s < townBack(side)) return [];
-  const out = []; let d = farmLaneHit(s, FL_D0 + 1, side, 0.01) ? FL_D1 + 1.5 : 11;
+  const out = []; let d = farmLaneHit(s, FL_D0 + 1, side, 0.01) ? FL_D1 + 1.5 : FARM_NEAR;
   if (s < townEnd(side)) d = TOWN_XD + 1.2;   // (behind the town: past its outer street)
   // (V440: beside a station town square at its ends — 新田's, out to its own outer streets — past its ground: the band
   // between it and the next road had been left grass, too little of it clear for a field as deep as the band)
@@ -8621,7 +8876,7 @@ function* gridGen(){
       const shut = isFinite(c0) && isFinite(c1) && cov('lon', c0, lA, lZ) && cov('lon', c1, lA, lZ) && cov('lat', lA, c0, c1) && cov('lat', lZ, c0, c1);
       const slopeOnly = (s, d) => { const side = d < 0 ? -1 : 1, ad = Math.abs(d), x = Math.round(s), j2 = Math.round(ad);
         return s > GRID_S0 && s < 11400 && ad >= 16 && ad <= FARM_OUT - 2 && !(s > 11200 && ad > 240) && !farmFlat(x, j2, side) && !townAt(x, side * j2) && !commAt(x, side * j2) && !(side < 0 && mtnLaneAt(x, j2 - 1, j2 + 1)) && !blocked(x, j2, side, true); };
-      const fr = (x, y) => { const [s, d] = g2t(x, y), gs = gridState(s, d); if ((gs !== 0 && !(shut && gs === 1 && slopeOnly(s, d))) || Math.abs(d) < (farmLaneHit(s, FL_D0 + 1, d < 0 ? -1 : 1, 0.01) ? FL_D1 + 1.5 : 11) || connHit(s, d, 1.2)) return false;
+      const fr = (x, y) => { const [s, d] = g2t(x, y), nr = Math.abs(d) < 9.05 && !farmLaneHit(s, FL_D0 + 1, d < 0 ? -1 : 1, 0.01), gs = gridState(s, nr ? (d < 0 ? -9.05 : 9.05) : d); if ((gs !== 0 && !(shut && gs === 1 && slopeOnly(s, d))) || Math.abs(d) < (farmLaneHit(s, FL_D0 + 1, d < 0 ? -1 : 1, 0.01) ? FL_D1 + 1.5 : FARM_NEAR) || connHit(s, d, 1.2)) return false;
         return !rN.some(R => gRoadHit(R, x, y, 1.2)) && !sN.some(t => x > t.rect[0] - 1.5 && x < t.rect[1] + 1.5 && y > t.rect[2] - 1.5 && y < t.rect[3] + 1.5); };
       const fr0 = fr;
       // (a quick look first: anything free in the block's band at all)
@@ -16558,6 +16813,7 @@ function* chunkSteps(k, job){
   yield;
   yield* buildScenery(g, s0, s1, o, rng);
   yield; lampsClear(g);   // (V333: the lamps kept out of the houses' eaves)
+  if (WEEDS_ON){ yield; yield* buildWeeds(g, s0, s1, o); }   // (V576: last, round what stands there)
   // bounds for culling (chunk-local): the track points widened by the scenery's reach (±460 m, 120 m up).
   // The distant mountains (userData.backdrop) reach much further and are never culled.
   const bb = new THREE.Box3();
@@ -16675,7 +16931,7 @@ const _sb = new THREE.Box3();
 function smallList(g){
   const L = []; g.updateMatrixWorld(true);
   g.traverse(m => {
-    if (!(m.isMesh || m.isPoints) || m.userData.fine || m.userData.backdrop) return;
+    if (!(m.isMesh || m.isPoints) || m.userData.fine || m.userData.weed || m.userData.backdrop) return;
     let b;
     if (m.isInstancedMesh){ if (!m.userData.ibox) return; b = m.userData.ibox.clone(); }
     else { const geo = m.geometry; if (!geo) return; if (!geo.boundingBox) geo.computeBoundingBox(); b = geo.boundingBox.clone().applyMatrix4(m.matrixWorld); }
@@ -20742,7 +20998,7 @@ function tick(dt, t, draw = true){
   const bell = updateCrossings(dt, t); lastBell = !!bell;
   updateSignals();
   placeCamera(dt, t);
-  placeSun(); updateCasters(); updateFine(); updateFasten(); updateTree2Near(); updateLampWash(); updateSmall(); placeClouds(dt); rainFx.frame(dt, draw);
+  placeSun(); updateCasters(); updateFine(); updateWeeds(); updateFasten(); updateTree2Near(); updateLampWash(); updateSmall(); placeClouds(dt); rainFx.frame(dt, draw);
   GLOW.trainHead.visible = GLOW.night && view !== 'cab';   // the headlamps' glow would sit in the cab view's foreground
   sound.frame(t, bell);
   if (draw) watchSound();
