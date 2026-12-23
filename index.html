@@ -6564,7 +6564,7 @@ const RN_AREAS = [
   // turned to it, its back on the lots (rowsTo); the streets across on to the 国道's edge (edgeD, xd), the lots kept off
   // them; no rows beyond (closed)
   { style:'grid', seed:59, g0:8156, sides:{ [1]:{ a:8162, b:8310, start:'X', end:'A', first:stRoadEdge(8450)[0], widths:{ 0:7 }, blocks:{ 0:60 }, edgeD:84, xd:84, rowsTo:COMM_NEAR0, closed:true } } },
-  { style:'grid', seed:59, g0:8190, sides:{ [1]:{ a:8592, b:8773.5, start:'X', end:'x', first:stRoadEdge(8450)[0], widths:{ 0:7 }, blocks:{ 0:60 }, edgeD:84, xd:84, rowsTo:COMM_NEAR0, closed:true } } },
+  { style:'grid', seed:59, g0:8190, sides:{ [1]:{ a:8592, b:8773.5, start:'X', x0:16.15, end:'x', first:stRoadEdge(8450)[0], widths:{ 0:7 }, blocks:{ 0:60 }, edgeD:84, xd:84, rowsTo:COMM_NEAR0, closed:true } } },
   { style:'grid', seed:59, g0:8190, sides:{ [1]:{ a:8786.5, b:8840, start:'x', end:'X', first:stRoadEdge(8450)[0], widths:{ 0:7 }, blocks:{ 0:60 }, edgeD:84, xd:84, rowsTo:COMM_NEAR0, closed:true } } },
   // (V447, ユーザー: 新田と同じ程度の幅になるまで区画を追加) beyond the 国道, as 新田's: behind the lots along it (100–125) a
   // street (127), one block of houses (25 m) and a street of its own beyond it (RN_XD_W + 12); its ends' streets across
@@ -6863,6 +6863,7 @@ const RN = RN_AREAS.map(A => {
 // (V547, ユーザー: 両側が家の突き当たり道路は手前で止め、柵と両脇の家で蓋を) a street across ending by the line with a row of
 // houses by the line on both sides of it (its own area's and the next one's): it stops DEAD_D out, short of the line-side
 // walls of the houses beside it, the fence across its end from wall to wall (EDGE_PATHS)
+// (V563: 東雲's, 8594 right, whose houses stand by the station road, 14.4 and 15.1 out: its area's x0)
 const DEAD_D = 7.7;
 for (const A of RN) for (const sg of [-1, 1]){ const S = A.sides[sg]; if (!S) continue;
   const row = s => RN.some(B => { const Q = B.sides[sg]; return Q && s > Q.a - 1 && s < Q.b + 1 && Q.plan.rows.length && Q.plan.rows[0].lo <= HOUSE_BACK_MIN; });
@@ -15191,7 +15192,7 @@ function buildLanes(g, s0, s1, o){
 const EDGE_FENCES = [
   [1, 2463, 2550, 0, 1],   [1, 2662, 2746.7, 1, 0],  [1, 3426.5, 3550, 0, 1], [1, 3662, 3808, 1, 0],
   [1, 4786, 5222, 0, 0],   [1, 5814.4, 5822, 0, 0], [1, 6420, 6600, 0, 1],
-  [1, 8072, 8167, 0, 0],   [1, 8590, 8596.7, 0, 0],  [1, 8834.6, 8852, 0, 0], [1, 10237, 10450, 0, 1],
+  [1, 8072, 8167, 0, 0],   [1, 8834.6, 8852, 0, 0], [1, 10237, 10450, 0, 1],
   [-1, 3781, 3790, 0, 0],   [-1, 4597, 4860, 0, 1], [-1, 5012, 5308.9, 1, 0],
   [-1, 5545, 5553, 0, 0],  [-1, 6357, 6420, 0, 0],   [-1, 8080, 8154.8, 0, 0], [-1, 8570, 8780, 0, 0],
   [-1, 10290, 10450, 0, 1]];
@@ -15239,6 +15240,14 @@ EDGE_PATHS.push(
   [-1, [[8164.26, 6.9], [8179.35, 6.9]]], [-1, [[8188.67, 6.9], [8205.04, 6.9]]],              // vacant plots in the rows by the line: from house to house
   [1, [[8299.13, 15.1], [8311.67, 15.1]]],
   [-1, [[8378.43, 10.47], [8392.2, 10.47]]]);                                                  // 東雲's square: its fence on to the shop
+// (V563: 東雲–川原; the town's end to the fields, 8838 right and 8850 left, the fields and the river left open)
+EDGE_PATHS.push(
+  [1, [[8501.5, 6.6], [8501.5, 14.6]]],                                                  // 東雲: the platform's back to the first building past the station
+  [-1, [[8567.8, 10.47], [8570, 10.47], [8570, LANE_FENCE_D]]],                          // its square's fence on to the dead end's
+  [1, [[8587.8, 15.6], [8596.8, 15.6]]],                                                 // a dead end, wall to wall
+  [1, [[8763.5, 13.9], [8763.5, LANE_FENCE_D], [8773.05, LANE_FENCE_D], [8773.05, 4.3]]],   // the 8.78 km crossing (ユーザー: 空き地に準じて線路際に): three of its corners
+  [1, [[8786.95, 4.3], [8786.95, LANE_FENCE_D], [8798.2, LANE_FENCE_D], [8798.2, 15.2]]],
+  [-1, [[8786.95, 4.3], [8786.95, LANE_FENCE_D], [8797.7, LANE_FENCE_D], [8797.7, 6.4]]]);
 const EDGE_PF_GAP = 3.5, PF_BACK = 6.55, YARD_X_OUT = 9 + 1.6 + 1.45;   // (yardCrossing: its ramps RL 9, the walk's outer edge)
 const edgeFd = (s, sd) => { let e = 0; for (const L of LOOPS){ const v = sideD(L, s); if (Math.sign(v) === sd) e = Math.max(e, Math.abs(v)); } return sd * (LANE_FENCE_D + e); };
 function buildEdgeFences(g, s0, s1, o){
