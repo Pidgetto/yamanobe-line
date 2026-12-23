@@ -12165,22 +12165,23 @@ function chainGlassFront(r, L, W, H, stripes){
 // machine's face, the bays' number plates and the lamp's face in one picture, on one mesh: one draw a car park.
 // CP_UV: each one's place in the picture, in pixels [x, y, w, h]
 const CP_UV = { sign:[0, 0, 236, 512], pay:[244, 0, 120, 260], lamp:[376, 200, 60, 40], n:k => [372 + (k % 2) * 70, 4 + Math.floor(k / 2) * 62, 64, 56] };
+const CP_SH = 612;   // the sign's own height as drawn, for 236 across (pressed into its cell, 512)
 function coinParkMat(){
   const F = (x, t, w, size, max, cx, cy, col) => { x.fillStyle = col; cfFit(x, t, w, size, max); x.fillText(t, cx, cy); };
   const paint = night => x => {
     const S = 2; x.save(); x.scale(S, S); x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillStyle = '#ffd21e'; x.fillRect(0, 0, 236, 512);                                                // the sign: P, the prices, 空
-    x.fillStyle = '#1748a0'; x.fillRect(10, 10, 130, 178); F(x, 'P', '900', 176, 124, 75, 106, '#ffffff');   // (V552: P its first size again, 空 beside it)
-    x.fillStyle = '#101412'; x.fillRect(146, 10, 80, 178); F(x, '空', '900', 72, 74, 186, 101, '#3dff7a');
+    x.save(); x.scale(1, 512 / CP_SH); x.fillStyle = '#ffd21e'; x.fillRect(0, 0, 236, CP_SH);                                                // the sign: P, the prices, 空
+    x.fillStyle = '#1748a0'; x.fillRect(10, 10, 216, 192); F(x, 'P', '900', 196, 200, 118, 114, '#ffffff');   // (V553: P as V550 had it, nothing made smaller: the board taller)
+    x.fillStyle = '#101412'; x.fillRect(10, 522, 216, 80); F(x, '空', '900', 70, 200, 118, 564, '#3dff7a');
     // (V551, ユーザー: 料金部分の見やすさを工夫 — each price a block of its own: what it is for white on a blue band, the
     // figures red on white as large as the board takes, drawn taller than wide, 円 small beside them)
-    for (const [y0, t, v] of [[194, '30分', '100'], [351, '24時間最大', '600']]){
+    for (const [y0, t, v] of [[208, '30分', '100'], [365, '24時間最大', '600']]){
       x.fillStyle = '#1748a0'; x.fillRect(10, y0, 216, 38); F(x, t, '900', 34, 206, 118, y0 + 21, '#ffffff');
       x.fillStyle = '#ffffff'; x.fillRect(10, y0 + 38, 216, 113);
       cfFit(x, v, '900', 110, 162); const w = x.measureText(v).width, a = 118 - (w + 44) / 2; x.save(); x.translate(a, y0 + 139); x.scale(1, 1.36);
       x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = '#d01c1c'; x.fillText(v, 0, 0); x.restore();
       x.save(); x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.font = '900 42px ' + CF_SANS; x.fillStyle = '#d01c1c'; x.fillText('円', a + w + 3, y0 + 139); x.restore(); }
-
+    x.restore();
     const [px, py, pw, ph] = CP_UV.pay;                                                               // the pay machine's face
     x.fillStyle = night ? '#000000' : '#e9ebec'; x.fillRect(px, py, pw, ph);
     x.fillStyle = '#1748a0'; x.fillRect(px, py, pw, 34); F(x, '精算機', '800', 24, 100, px + pw / 2, py + 18, '#ffffff');
@@ -12222,8 +12223,8 @@ function coinPark(g, K, o, sa, sb, sd, da, db, y, cars, corner){
   run(sa, D, sb, D); run(sa, 0.2, sa, D); run(sb, 0.2, sb, D); run(cf, 0.2, c1, 0.2);
   // the sign on its post across the street's way, read from both ways along it; the pay machine under a small roof
   const ss = c1 - corner * 0.45, ms = c1 - corner * 2.2;
-  bx(K.misc, ss, 0.95, 0.85, 0.12, 1.7, 0.12, '#8a9096'); bx(K.misc, ss, 0.95, 2.8, 0.2, 2.46, 1.16, '#1748a0');
-  face(ss + 0.12, 0.95, 2.8, 1.1, 2.387, 's+', CP_UV.sign); face(ss - 0.12, 0.95, 2.8, 1.1, 2.387, 's-', CP_UV.sign);
+  bx(K.misc, ss, 0.95, 0.85, 0.12, 1.7, 0.12, '#8a9096'); const SH = 1.1 * CP_SH / 236, sy = 1.61 + SH / 2;
+  bx(K.misc, ss, 0.95, sy, 0.2, SH + 0.07, 1.16, '#1748a0'); face(ss + 0.12, 0.95, sy, 1.1, SH, 's+', CP_UV.sign); face(ss - 0.12, 0.95, sy, 1.1, SH, 's-', CP_UV.sign);
   bx(K.misc, ms, 2.7, 0.84, 0.6, 1.5, 0.45, '#dfe2e4'); bx(K.misc, ms, 2.7, 0.12, 0.9, 0.1, 0.75, '#a9adb0'); face(ms, 2.45, 0.9, 0.56, 1.213, 'st', CP_UV.pay);
   for (const e of [-0.6, 0.6]) bx(K.misc, ms + e, 3.0, 1.1, 0.06, 2.2, 0.06, '#8a9096');
   bx(K.misc, ms, 2.55, 2.23, 1.4, 0.08, 1.2, '#1748a0');
