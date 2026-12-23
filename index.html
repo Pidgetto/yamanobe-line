@@ -2079,7 +2079,10 @@ const rainFx = (() => {
       renderer.copyFramebufferToTexture(_fbAt, fb);
       const ac = renderer.autoClear; renderer.autoClear = false; renderer.render(oScene, oCam); renderer.autoClear = ac;
     },
-    setLight(nt){ mat.uniforms.col.value.set(nt ? '#6a7282' : '#c8d0d8'); lineA = nt ? 0.28 : 0.35; dMat.uniforms.glint.value = nt ? 0.15 : 0.5; }
+    // (V574, ユーザー: 夕方、周囲が暗い中で雨粒が目立ち過ぎ) by the hour: the streaks' colour and strength, the drops' glint — the
+    // evening's between its dim sky and the day's white, which it had (as faint against its sky as by day, drizzle was lost)
+    setLight(key){ const [c, a, g] = { eve:['#a79b97', 0.33, 0.28], night:['#6a7282', 0.28, 0.15] }[key] || ['#c8d0d8', 0.35, 0.5];
+      mat.uniforms.col.value.set(c); lineA = a; dMat.uniforms.glint.value = g; }
   };
 })();
 const _fbAt = new THREE.Vector2(0, 0);
@@ -2374,7 +2377,7 @@ function applyTOD(key){
   farGround.material.color.set(t.far); if (oc) farGround.material.color.multiplyScalar(0.85 * dk);
   // clouds: cirrocumulus in fair weather, a whole sheet when overcast
   clouds.visible = !!oc; cirro.userData.on = w.cloud > 0 && !oc; cirro.visible = cirro.userData.on && cirro.userData.ready;
-  applyWet(!!w.rain); rainFx.setLight(nt);
+  applyWet(!!w.rain); rainFx.setLight(todShown);
   { const u = clouds.material.uniforms, oo = oc || OVERCAST.day;
     u.cTop.value.set(oo.cTop).multiplyScalar(dk); u.cBase.value.set(oo.cBase).multiplyScalar(dk); u.hor.value.copy(hor); u.cover.value = w.cloud;
     const v = cirro.material.uniforms, cc = CLOUD_COL[key] || CLOUD_COL.day;
