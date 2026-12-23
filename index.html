@@ -2660,6 +2660,7 @@ G.fasten = slpKit(piece => {
 }
 // ---- painted light (night only): pools of light on the ground, beams under the lamps, the glow over the stadium.
 // Additive, no real light sources: they cost a few draw calls per chunk and nothing in the other materials' shaders.
+const HALO_LINE = 0.6;
 const GLOW = (() => {
   // textures computed directly: white everywhere, only the alpha varies. (A canvas gradient is dithered per colour
   // channel, and where it is nearly transparent the upload's un-premultiplying blows that up into red, blue and
@@ -2707,6 +2708,19 @@ const GLOW = (() => {
   // (signal glows keep their size on the screen however far off, as a lit signal reads from a long way)
   for (const k of [m.sigG, m.sigY, m.sigR]) k.sizeAttenuation = false;
   m.haloTex = halo;
+  // (V575, ユーザー: 細長い蛍光灯でも点光源のような光の形 — 形を合わせて) a long lamp's glow lies along it: ax, half its tube
+  // (a vector, metres; none for a round lamp, whose glow is as it was), seen from where the camera is: the same falloff,
+  // HALO_LINE as wide, from the line instead of from a point. Still one point each, in the same draw.
+  for (const k of [m.halo, m.haloS]){
+    k.onBeforeCompile = sh => {
+      sh.vertexShader = 'attribute vec3 ax;\nvarying vec2 vHx;\nvarying vec2 vHr;\n' + sh.vertexShader.replace('gl_PointSize = size;', `
+	vHx = (modelViewMatrix * vec4(ax, 0.0)).xy * projectionMatrix[1][1]; vHr.x = size * 0.5 * (dot(ax, ax) > 0.0 ? ${HALO_LINE.toFixed(2)} : 1.0); vHr.y = vHr.x + length(vHx);
+	gl_PointSize = vHr.y * 2.0;`);
+      sh.fragmentShader = 'varying vec2 vHx;\nvarying vec2 vHr;\n' + sh.fragmentShader.replace('#include <map_particle_fragment>', `
+	vec2 hp = vec2(gl_PointCoord.x - 0.5, 0.5 - gl_PointCoord.y) * 2.0 * vHr.y;
+	float hl = dot(vHx, vHx); hp -= vHx * (hl > 0.0 ? clamp(dot(hp, vHx) / hl, -1.0, 1.0) : 0.0);
+	diffuseColor *= mapTexelToLinear(texture2D(map, vec2(0.5 + 0.5 * min(length(hp) / vHr.x, 1.0), 0.5)));`); };
+    k.customProgramCacheKey = () => 'haloLine'; }
   for (const k of m.all){ k.visible = false; k.userData.keep = true; k.toneMapped = false; }   // painted light keeps its own brightness
   return m;
 })();
@@ -2791,7 +2805,8 @@ function lampKit(cap){
 }
 // (V430) a lamp's glow at (x, y, z) into H or HS, with the radius r of the pool it draws on the ground (0: none) —
 // how far its light reaches the walls, updateLampWash (kitDone hands it on with the points: aR)
-function haloAdd(HA, x, y, z, r){ HA.push(x, y, z); (HA.r || (HA.r = [])).push(r || 0); }
+// (V575) ax: [x, y, z] half the lamp's tube, for a long one
+function haloAdd(HA, x, y, z, r, ax){ HA.push(x, y, z); (HA.r || (HA.r = [])).push(r || 0); (HA.ax || (HA.ax = [])).push(...(ax || [0, 0, 0])); }
 // a pool of radius r on the ground at gy under the lamp at (x, hy, z), and the lamp's glow (small: the small halo)
 function lightAt(K, x, hy, z, gy, r, small){
   put(K.pool, x, gy + 0.06, z, 0, 2 * r, 1, 2 * r);
@@ -2802,7 +2817,7 @@ function lightAt(K, x, hy, z, gy, r, small){
 // is centred there instead of under the head. r = 0: no pool.
 function streetLamp(K, x, y, z, dx, dz, h, arm, r, aim, small){
   const yaw = Math.atan2(-dz, dx), hx = x + dx * arm, hz = z + dz * arm, hy = y + h - 0.25;
-  let gx = hx, gy1 = y + h - 0.2, gz = hz;
+  let gx = hx, gy1 = y + h - 0.2, gz = hz, gax = null;
   // (V333: each lamp's parts noted, so one a house's eaves come over can be moved along its street: lampsClear)
   const rec = { x, y, z, dx, dz, h, hx, hz, hy, parts:[] }, note = m => rec.parts.push([m, m.count - 1]);
   const p = (m, ...a) => { const n = m.count; put(m, ...a); if (m.count > n) note(m); }, pr = (m, ...a) => { const n = m.count; putR(m, ...a); if (m.count > n) note(m); };
@@ -2815,10 +2830,10 @@ function streetLamp(K, x, y, z, dx, dz, h, arm, r, aim, small){
     if (pf) p(K.arm, x, y + 0.08, z, yaw, 0.32, 0.16, 0.32);
     p(K.pole, x, y - 0.2, z, yaw, 0.15, h + 0.2, 0.15); pr(K.arm, x + dx * a0 / 2, yy + a0 * T / 2 + 0.05, z + dz * a0 / 2, yaw, T, a0 + 0.1, 0.06, 0.06);
     pr(K.fl, x + dx * c, yy + c * T, z + dz * c, yaw, T, L, 1, 1);
-    pr(K.tu, x + dx * (c + 0.022 * nx), yy + c * T - 0.022 * ny, z + dz * (c + 0.022 * nx), yaw, T, L * 0.94, 0.05, 0.13); gx = x + dx * c; gz = z + dz * c; gy1 = yy + c * T - 0.1; }
+    pr(K.tu, x + dx * (c + 0.022 * nx), yy + c * T - 0.022 * ny, z + dz * (c + 0.022 * nx), yaw, T, L * 0.94, 0.05, 0.13); gx = x + dx * c; gz = z + dz * c; gy1 = yy + c * T - 0.06; gax = [dx * ny * L * 0.47, nx * L * 0.47, dz * ny * L * 0.47]; }
   const ax = aim ? aim[0] - hx : 0, az = aim ? aim[1] - hz : 0, off = Math.hypot(ax, az);
   const hyaw = off > 0.5 ? Math.atan2(-az, ax) : yaw;
-  const HA = small ? K.HS : K.H; rec.halo = [HA, HA.length]; haloAdd(HA, gx, gy1, gz, r);   // (its glow just under the glass)
+  const HA = small ? K.HS : K.H; rec.halo = [HA, HA.length]; haloAdd(HA, gx, gy1, gz, r, gax);   // (its glow just under the glass)
   if (r > 0) p(K.pool, hx + ax, y + 0.06, hz + az, hyaw, 2 * r * (off > 0.5 ? 1.2 : 1), 1, 2 * r);
   (K.reg || (K.reg = [])).push(rec);
 }
@@ -2865,7 +2880,7 @@ function beamTo(m, x, y, z, tx, ty, tz, r){
 function kitDone(g, K){
   for (const m of Object.values(K)){ if (!m || !m.isInstancedMesh) continue; if (m.count){ m.instanceMatrix.needsUpdate = true; g.add(m); } else m.dispose(); }
   for (const [p, mat] of [[K.H, GLOW.halo], [K.HS, GLOW.haloS]]) if (p.length){
-    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+    const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); geo.setAttribute('ax', new THREE.Float32BufferAttribute(p.ax, 3));
     geo.userData.aR = p.r && p.r.length * 3 === p.length ? Float32Array.from(p.r) : null;   // (V430: each glow's pool radius, updateLampWash)
     const pt = new THREE.Points(geo, mat); pt.frustumCulled = false; g.add(pt); p.pts = pt; }
   if (K.reg){ (g.userData.lampReg || (g.userData.lampReg = [])).push(...K.reg); delete K.reg; }   // (V333: lampsClear)
