@@ -10845,7 +10845,7 @@ function buildStations(g, s0, s1, o){
     // (V525, ユーザー: 汐見中央の山ノ辺方のホーム端に柵が無い — 他駅同様の柵と通行扉を) 汐見中央's too: its platforms' 山ノ辺 ends
     const PF = { fine:fineKit(900), bars:inst(G.plane, PFENCE_MAT, 400) };   // (V246: the platform fences; V254: 本町's ends too)
     PF.bars.userData.noCast = true;
-    if (i > 0){ SK.material = M.pfObj; PF.fine.material = M.pfObj; K.pole.material = K.arm.material = K.hd.material = M.pfPole; K.fl.material = M.pfObj; }   // (V291: lit by the fittings after dark; V293: the lamp posts by their lamps)
+    if (i > 0){ SK.material = M.pfObj; PF.fine.material = M.pfObj; K.pole.material = K.arm.material = K.hd.material = M.pfPole; K.fl.material = litObjMat('#e6e9e8'); }   // (V291: lit by the fittings after dark; V293: the lamp posts by their lamps)   // (V570: the fluorescent fittings with a material of their own, not M.pfObj: its other sets have colours of their own, and three r128 stops drawing when one material serves sets with and without)
     const VQ = [];   // (V249: the platform's drinks machines' faces, streetDone)
     const UW = st.style === 'U' ? inst(G.box, M.inst, 160) : null, UQ = [[], []];   // (V253: 本町's back wall, its windows' faces — V255: the platform side's, the outside's)
     const UL = UW ? inst(G.box, uWallMat(), 280) : null;   // (V254: its inner face, lit after dark; V261: 280 with the stair's nosings)
@@ -13692,7 +13692,7 @@ function* buildLandmarks(g, s0, s1, o){
       // (over the lobby's glass)
       cut('Y', SAa - 0.05, -D1 + nameX, y0 + 15.7, 16, 's-');
       { const AV = inst(G.box, kobanLampMat(), 4);
-        for (const s of [TS[0] + 1.5, TS[1] - 1.5]) for (const d of [-TD[0] - 1.5, -TD[1] + 1.5]){ const q = at(s, d, o); put(AV, q.x, yT + TH + CR + 0.3, q.z, -q.h, 0.5, 0.6, 0.5, '#ffffff'); }
+        for (const s of [TS[0] + 1.5, TS[1] - 1.5]) for (const d of [-TD[0] - 1.5, -TD[1] + 1.5]){ const q = at(s, d, o); put(AV, q.x, yT + TH + CR + 0.3, q.z, -q.h, 0.5, 0.6, 0.5); }
         kitAdd(AV); }
       // the plant on the base's roof
       bx(SB - 14, -D1 + 9, yT + 1.4, 12, 2.8, 9, '#b9b4aa'); bx(SAa + 9, -D1 + 7, yT + 1.2, 8, 2.4, 6, '#a9a49a');
