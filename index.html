@@ -1546,9 +1546,12 @@ scene.fog = new THREE.Fog(0xcfe0ea, 250, 1800);
 // thick, per metre; 0 = no rain): thicker near the ground, where it splashes up, and uneven, in sheets that drift by
 // (x, y, z: where the three waves of them stand, moved on by rainFx). The far end of the haze stays where it was.
 const FOGRAIN = { x:0, y:0, z:0, w:0 };
+// (V572, ユーザー: 屋根がある場所でも雨が降っている) and none of it along what of the way lies in 汐見中央's building: FOGHALL its
+// opening and the line's way there (as HALLU.uHallE), FOGHC where the eye is from it (x along, y across, w 1: in use)
+const FOGHALL = { x:0, y:0, z:1, w:0 }, FOGHC = { x:0, y:0, z:0, w:0 };
 const FOGMTN = { x:0, y:0, z:0, w:0 }, FOGSUN = { x:0, y:0, z:0, w:0 }, FOGANTI = { x:0, y:0, z:0 };
 const SUNWARD = [-0.35, 0.85];   // (cosine of the bearing from the sun: all the far side's colour below the first, all the sun's above the second)
-for (const k in THREE.ShaderLib){ const u = THREE.ShaderLib[k].uniforms; if (u && u.fogNear){ u.fogMtn = { value:FOGMTN }; u.fogSun = { value:FOGSUN }; u.fogAnti = { value:FOGANTI }; u.fogRain = { value:FOGRAIN }; } }
+for (const k in THREE.ShaderLib){ const u = THREE.ShaderLib[k].uniforms; if (u && u.fogNear){ u.fogMtn = { value:FOGMTN }; u.fogSun = { value:FOGSUN }; u.fogAnti = { value:FOGANTI }; u.fogRain = { value:FOGRAIN }; u.fogHall = { value:FOGHALL }; u.fogHC = { value:FOGHC }; } }
 THREE.ShaderChunk.fog_pars_vertex += '\n#ifdef USE_FOG\nvarying vec3 vFogW;\n#endif';
 THREE.ShaderChunk.fog_vertex += '\n#ifdef USE_FOG\n  vec3 fogT = mvPosition.xyz - viewMatrix[3].xyz;\n' +
   '  vFogW = vec3(dot(viewMatrix[0].xyz, fogT), dot(viewMatrix[1].xyz, fogT), dot(viewMatrix[2].xyz, fogT));\n#endif';
@@ -1556,8 +1559,12 @@ THREE.ShaderChunk.fog_vertex += '\n#ifdef USE_FOG\n  vec3 fogT = mvPosition.xyz 
 // past 600 m goes on as the scene's (slope 0.81 there) and levels off toward 600 + 894 m — as haze does, growing fast near
 // and slowly far: a wooded slope at 500 m and a mountain at 1.5–2 km now differ clearly (fog 0.1 against 0.55–0.65),
 // while the far ridges keep what they had (4 km 0.87, as with the quarter). fogSat: that distance, for weight w.
-THREE.ShaderChunk.fog_pars_fragment += '\n#ifdef USE_FOG\nvarying vec3 vFogW;\nuniform vec4 fogMtn, fogSun, fogRain;\nuniform vec3 fogAnti;\n' +
+THREE.ShaderChunk.fog_pars_fragment += '\n#ifdef USE_FOG\nvarying vec3 vFogW;\nuniform vec4 fogMtn, fogSun, fogRain, fogHall, fogHC;\nuniform vec3 fogAnti;\n' +
   'float fogAmt(float dE, float d){ float f = smoothstep(fogNear, fogFar, dE); if (fogRain.w > 0.0){ vec2 q = vFogW.xz * 0.6;\n' +
+  `  if (fogHC.w > 0.0){ vec2 v = vFogW.xz - fogHall.xy, r = vec2(dot(v, fogHall.zw), dot(v, vec2(-fogHall.w, fogHall.z))) - fogHC.xy;
+    r += vec2(abs(r.x) < 1e-3 ? 2e-3 : 0.0, abs(r.y) < 1e-3 ? 2e-3 : 0.0);
+    vec2 t0 = (vec2(${(SCB.s0 - SCB.s1).toFixed(1)}, ${SCB.dl.toFixed(1)}) - fogHC.xy) / r, t1 = (vec2(0.0, ${SCB.dr.toFixed(1)}) - fogHC.xy) / r, a = min(t0, t1), b = max(t0, t1);
+    d *= 1.0 - max(0.0, min(min(b.x, b.y), 1.0) - max(max(a.x, a.y), 0.0)); }\n` +
   '  float n = sin(q.x * 0.045 + q.y * 0.02 + fogRain.x) + sin(q.y * 0.05 - q.x * 0.025 + fogRain.y) + sin((q.x + q.y) * 0.11 + fogRain.z) * 0.6;\n' +
   '  f = 1.0 - (1.0 - f) * exp(-d * fogRain.w * (1.0 + 0.22 * n) * (1.0 + 0.7 * exp(-max(0.0, vFogW.y + 2.5) / 2.5))); }\n  return f; }\n' +
   'vec3 fogHor(){ return mix(fogColor, fogAnti, fogSun.z * (1.0 - smoothstep(-0.35, 0.85, dot(normalize(vFogW.xz + 1e-4), fogSun.xy)))); }\n' +
@@ -1782,6 +1789,28 @@ function placeClouds(dt){
 // where it is toward where it was a moment ago, relative to the train, so when running they slant toward the cab.
 // The drops are fixed in the world (wrapped round the camera), so they stream past. drizzle shows fewer of them.
 const RAIN_N = 16000, RAIN_BOX = 40;
+// (V572, ユーザー: 屋根がある場所でも雨が普通に降ってきている) what keeps the rain off: boxes, each from its top down to the
+// ground — x, z its middle (world), hx, hz the way it lies, hl, hw half its length and width, top. By rule from what
+// is there: 汐見中央's building, every platform's roof (as buildStations has it: off, CA to CB, PFR), the expressway's
+// deck, the viaduct (its deck, for what is under it); the footbridges' roofs put themselves in as they are built
+// (ROOFS, footBridge). The train's own cars go in each frame. A drop inside one is not drawn (rainFx), the windscreen
+// gets no drops under one, the rain is not heard on the cab's roof.
+const ROOFS = new Map(), COVER_N = 16, COVER_R = 62;
+let _covers = null;
+function coverBox(a, b, d0, d1, top){ const p = P((a + b) / 2), d = (d0 + d1) / 2;
+  return { x:p.x - Math.sin(p.h) * d, z:p.z + Math.cos(p.h) * d, hx:Math.cos(p.h), hz:Math.sin(p.h), hl:(b - a) / 2, hw:Math.abs(d1 - d0) / 2, top:p.y + top }; }
+function rainCovers(){
+  if (_covers) return _covers;
+  const C = _covers = [coverBox(SCB.s0, SCB.s1, SCB.dl, SCB.dr, SCB.top)];
+  STATIONS.forEach((st, i) => { if (i === 0) return;
+    const loop = loopOf(i), m = st.side === 'L' ? 1 : -1, sides = loop ? [[m, 0], [-m, loop.d]] : st.both ? [[-1, 0], [1, 0]] : [[m, 0]];
+    for (const [sd, off] of sides) C.push(coverBox(st.stop - (off && !loop.term ? 42 : 82), st.stop + 4, off - sd * PF_EAVE, off - sd * 7, 4.4)); });
+  C.push(coverBox(HIGHWAY - HW_DECK_W / 2, HIGHWAY + HW_DECK_W / 2, IC_D0, IC_D1, 8.8));
+  for (let a = SCB.s1; a < VIA_END; a += 40) C.push(coverBox(a, Math.min(a + 40, VIA_END), -7.3, a < 290 ? 12.6 : 7.3, -0.65));
+  return C;
+}
+const inCover = (c, x, y, z) => { const ax = x - c.x, az = z - c.z; return y < c.top && Math.abs(ax * c.hx + az * c.hz) < c.hl && Math.abs(az * c.hx - ax * c.hz) < c.hw; };
+function rainKeptOff(x, y, z){ for (const c of rainCovers()) if (inCover(c, x, y, z)) return true; for (const c of ROOFS.values()) if (inCover(c, x, y, z)) return true; return false; }
 const rainFx = (() => {
   const rnd = mulberry32(31), pos = new Float32Array(RAIN_N * 6), end = new Float32Array(RAIN_N * 2), pick = new Float32Array(RAIN_N * 2);
   for (let i = 0; i < RAIN_N; i++){
@@ -1794,14 +1823,20 @@ const rainFx = (() => {
   g.setAttribute('pick', new THREE.Float32BufferAttribute(pick, 1));
   const mat = new THREE.ShaderMaterial({
     uniforms:{ camW:{ value:new THREE.Vector3() }, camL:{ value:new THREE.Vector3() }, fall:{ value:0 }, streak:{ value:new THREE.Vector3(0, 0.4, 0) },
-      amount:{ value:0 }, col:{ value:new THREE.Color('#c8d0d8') }, alpha:{ value:0.35 }, box:{ value:RAIN_BOX } },
+      amount:{ value:0 }, col:{ value:new THREE.Color('#c8d0d8') }, alpha:{ value:0.35 }, box:{ value:RAIN_BOX },
+      cvA:{ value:Array.from({ length:COVER_N }, () => new THREE.Vector4()) }, cvB:{ value:Array.from({ length:COVER_N }, () => new THREE.Vector3(-1, -1, 0)) } },
     vertexShader:`attribute float end, pick; uniform vec3 camW, camL, streak; uniform float fall, amount, box; varying float vA;
+      uniform vec4 cvA[${COVER_N}]; uniform vec3 cvB[${COVER_N}];   // (V572: what keeps the rain off, rainCovers, nearest first; hl < 0: no more)
+      bool covered(vec3 w){
+        for (int i = 0; i < ${COVER_N}; i++){ if (cvB[i].x < 0.0) break; vec2 q = w.xz - cvA[i].xy;
+          if (w.y < cvB[i].z && abs(dot(q, cvA[i].zw)) < cvB[i].x && abs(dot(q, vec2(-cvA[i].w, cvA[i].z))) < cvB[i].y) return true; }
+        return false; }
       void main(){
         float B = box, k = B / ${RAIN_BOX.toFixed(1)};
         vec3 p = vec3(mod(position.x * k - camW.x, B), mod(position.y * k - fall, B), mod(position.z * k - camW.z, B)) - vec3(B * 0.5, B * 0.35, B * 0.5);
         vec3 w = camL + p + streak * end;
         vA = (1.0 - end * 0.7) * (1.0 - smoothstep(B * 0.3, B * 0.5, length(p.xz)));
-        gl_Position = pick < amount ? projectionMatrix * viewMatrix * vec4(w, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
+        gl_Position = pick < amount && !covered(camL + p) ? projectionMatrix * viewMatrix * vec4(w, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
       }`,
     fragmentShader:`uniform vec3 col; uniform float alpha; varying float vA;
       void main(){ gl_FragColor = vec4(col, alpha * vA);
@@ -1813,7 +1848,7 @@ const rainFx = (() => {
   const lines = new THREE.LineSegments(g, mat); lines.frustumCulled = false; lines.visible = false; lines.renderOrder = 5; scene.add(lines);
   // (V566) heavy rain: the same drops once more over a box three times as wide, the fine streaks of the rain farther
   // off (all uniforms shared but how strong and how wide)
-  const farMat = mat.clone(); for (const k of ['camW', 'camL', 'fall', 'streak', 'amount', 'col']) farMat.uniforms[k] = mat.uniforms[k];
+  const farMat = mat.clone(); for (const k of ['camW', 'camL', 'fall', 'streak', 'amount', 'col', 'cvA', 'cvB']) farMat.uniforms[k] = mat.uniforms[k];
   farMat.uniforms.box.value = RAIN_BOX * 3;
   const far = new THREE.LineSegments(g, farMat); far.frustumCulled = false; far.visible = false; far.renderOrder = 4; scene.add(far);
   // the cab's windscreen (cab view only): drops gathering on the glass, and a wiper sweeping them off. Drawn after
@@ -1826,7 +1861,7 @@ const rainFx = (() => {
   // well: out and a little down near the edges, still straight down in the middle.
   // wiper: its angle from upright (rad, + to the right), the time into its stroke, whether it is moving; flips counts
   // its reversals (for the sound)
-  const DROPS = 4200, drops = [], wiper = { ang:-1.2, t:0, moving:false, flips:0, dir:1 };
+  const DROPS = 4200, drops = [], wiper = { ang:-1.2, t:0, moving:false, flips:0, dir:1, dry:1e9, parked:false };   // (V572: dry — how long the glass has been under a roof (s); parked)
   const GLASS_D = 1250;   // (mm: the eye 1.2 m behind the car's front, placeCamera)
   const WIPE_A = 1.2, STROKE = 0.7;   // (a stroke each way: 0.7 s)
   const oScene = new THREE.Scene(), oCam = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1), bufSize = new THREE.Vector2();
@@ -1907,7 +1942,7 @@ const rainFx = (() => {
     // new drops, small (the big ones come of drops running together): more when running into the rain, and twice
     // as many in heavy rain. On the glass 4–8 mm across in drizzle, mostly 5; 5–13 in heavy rain, mostly 6–7: a real
     // drop of 1–2 mm spreads to 2–4 mm, a little more here so that it is still seen as a drop on a phone
-    let n = dt * amt * (22 + v * 0.4) * (big ? 26 : 24);
+    let n = kept ? 0 : dt * amt * (22 + v * 0.4) * (big ? 26 : 24);   // (V572: none under a roof)
     while (n > 0){ if (n >= 1 || rnd() < n) drops.push(newDrop(rnd() * Wd, rnd() * Hd, (big ? 2.4 + rnd() * rnd() * 4 : 2 + rnd() * rnd() * 2.2) * mm)); n -= 1; }
     // drops that touch run together (the size from the water in both, the place weighted by it), each looked for
     // only among the drops in its own and the next squares of a grid (cell) over the glass
@@ -1964,12 +1999,18 @@ const rainFx = (() => {
     if (drops.length > DROPS) for (const d of drops.splice(0, drops.length - DROPS)) d.dead = true;
     // the wiper: in drizzle a sweep every 4 s, in heavy rain one after another
     const gap = amt > 0.7 ? 0 : 2.6, a0 = wiper.ang;
-    wiper.t += dt;
-    const cyc = STROKE * 2 + gap, u = wiper.t % cyc;
+    const cyc = STROKE * 2 + gap;
+    // (V572) under a roof for 2 s: the sweep it is on ended, then left at rest; out in the rain again it starts at once
+    if (kept && wiper.dry >= 1e9) wiper.parked = true;   // (just begun under one: at rest from the start)
+    wiper.dry = kept ? wiper.dry + dt : 0;
+    if (!kept && wiper.parked){ wiper.parked = false; wiper.t = 0; }
+    if (wiper.dry > 2 && wiper.t % cyc + dt >= STROKE * 2) wiper.parked = true;
+    if (wiper.parked) wiper.t = 0; else wiper.t += dt;
+    const u = wiper.t % cyc;
     let ang = -WIPE_A;
     if (u < STROKE) ang = -WIPE_A + 2 * WIPE_A * (1 - Math.cos(Math.PI * u / STROKE)) / 2;
     else if (u < 2 * STROKE) ang = WIPE_A - 2 * WIPE_A * (1 - Math.cos(Math.PI * (u - STROKE) / STROKE)) / 2;
-    const moving = u < 2 * STROKE, dir = Math.sign(ang - a0) || wiper.dir;
+    const moving = !wiper.parked && u < 2 * STROKE, dir = Math.sign(ang - a0) || wiper.dir;
     if (moving && dir !== wiper.dir) wiper.flips++;
     wiper.dir = dir; wiper.moving = moving; wiper.ang = ang;
     // the wiper wipes off what it passes over (pivot below the middle of the bottom edge)
@@ -1992,9 +2033,21 @@ const rainFx = (() => {
       dMat.uniforms.fb.value = fb; dMat.uniforms.res.value.set(Wd, Hd);
     }
   }
-  let lineA = 0.35, gust = 0;
+  let lineA = 0.35, gust = 0, kept = false;   // (kept: the glass — outside the cab, the camera — under a roof, V572)
+  // the covers near the camera, and the train's own cars, for the streaks (scene coordinates)
+  const near = [];
+  function setCovers(){
+    const cx = camera.position.x + W.x, cz = camera.position.z + W.z, A = mat.uniforms.cvA.value, B = mat.uniforms.cvB.value; near.length = 0;
+    const add = c => { const ax = cx - c.x, az = cz - c.z, l = Math.max(0, Math.abs(ax * c.hx + az * c.hz) - c.hl), w = Math.max(0, Math.abs(az * c.hx - ax * c.hz) - c.hw), r = Math.hypot(l, w); if (r < COVER_R) near.push([r, c]); };
+    for (const c of rainCovers()) add(c); for (const c of ROOFS.values()) add(c);
+    if (st) for (let i = 0; i < NCARS; i++){ const [f, b] = carBogies(st.s, st.dir, i, st.cross), l = Math.hypot(f.x - b.x, f.z - b.z);
+      add({ x:(f.x + b.x) / 2, z:(f.z + b.z) / 2, hx:(f.x - b.x) / l, hz:(f.z - b.z) / l, hl:9.7, hw:1.45, top:(f.y + b.y) / 2 + 3.6 }); }
+    near.sort((a, b) => a[0] - b[0]);
+    for (let i = 0; i < COVER_N; i++){ const c = near[i] && near[i][1]; if (!c){ B[i].set(-1, -1, 0); continue; }
+      A[i].set(c.x - W.x, c.z - W.z, c.hx, c.hz); B[i].set(c.hl, c.hw, c.top); }
+  }
   return {
-    lines, wiper, count: () => dg.instanceCount,
+    lines, wiper, count: () => dg.instanceCount, kept: () => kept,
     // each frame (tick): dt, and whether this frame is drawn
     frame(dt, draw){
       const amt = wx().rain || 0, u = mat.uniforms, v = st ? st.v : 0, heavy = amt > 0.7;
@@ -2010,8 +2063,14 @@ const rainFx = (() => {
         const tt = heavy ? 0.055 : 0.04, p0 = P(st.s), p1 = P(st.s + st.dir), ms = v / 3.6 * tt;
         u.streak.value.set((p1.x - p0.x) * ms, 9 * tt + 0.1, (p1.z - p0.z) * ms);
       }
+      if (amt > 0){ // (V572) what keeps it off
+        setCovers();
+        const g = view === 'cab' ? 1.2 : 0, c = camera.position, h = P(st.s), k = st.dir * g; kept = rainKeptOff(c.x + W.x + Math.cos(h.h) * k, c.y, c.z + W.z + Math.sin(h.h) * k);
+        const E = P(SCB.s1), hx = Math.cos(E.h), hz = Math.sin(E.h), ex = c.x + W.x - E.x, ez = c.z + W.z - E.z;
+        FOGHALL.x = E.x - W.x; FOGHALL.y = E.z - W.z; FOGHALL.z = hx; FOGHALL.w = hz; FOGHC.x = ex * hx + ez * hz; FOGHC.y = ez * hx - ex * hz; FOGHC.w = Math.hypot(ex, ez) < 1500 ? 1 : 0;
+      } else kept = false;
       show = amt > 0 && view === 'cab' && running;
-      if (!show){ drops.length = 0; return; }
+      if (!show){ drops.length = 0; wiper.dry = 1e9; wiper.parked = kept; return; }
       if (draw) step(dt, amt, v);
     },
     // after the view is drawn: the windscreen over it
@@ -14233,7 +14292,11 @@ function* buildLandmarks(g, s0, s1, o){
     // a box centred at (ds along the line from FB, dd across, y up), turned up by tl toward higher s
     const bx = (k, ds, dd, y, sx, sy, sz, col, tl) => { const [x, z] = fpos(p, ds, dd); putR(k, x, y, z, yaw, tl || 0, sx, sy, sz, col); };
     const roofPc = (x0, y0, x1, y1, da, db, th) => { const [x, z] = fpos(p, (x0 + x1) / 2, (da + db) / 2), m = new THREE.Mesh(G.box, M.canopy);
-      m.scale.set(Math.hypot(x1 - x0, y1 - y0), th, db - da); m.position.set(x, (y0 + y1) / 2, z); m.rotation.order = 'YXZ'; m.rotation.y = yaw; m.rotation.z = Math.atan2(y1 - y0, x1 - x0); g.add(m); };
+      m.scale.set(Math.hypot(x1 - x0, y1 - y0), th, db - da); m.position.set(x, (y0 + y1) / 2, z); m.rotation.order = 'YXZ'; m.rotation.y = yaw; m.rotation.z = Math.atan2(y1 - y0, x1 - x0); g.add(m);
+      // (V572: and the rain kept off under it: a sloping one in three steps)
+      const c = P(FB), n = Math.abs(y1 - y0) > 0.3 ? 3 : 1, hx = Math.cos(c.h), hz = Math.sin(c.h), dd = (da + db) / 2;
+      for (let i = 0; i < n; i++){ const f = (i + 0.5) / n, e = x0 + (x1 - x0) * f;
+        ROOFS.set([FB, x0, da, i].join(), { x:c.x + hx * e - hz * dd, z:c.z + hz * e + hx * dd, hx, hz, hl:Math.abs(x1 - x0) / n / 2, hw:Math.abs(db - da) / 2, top:y0 + (y1 - y0) * f }); } };
     // the passage: deck, floor, ceiling, roof
     bx(K, 0, dm, fy, W, 0.6, len, ST); bx(KI, 0, dm, yF + 0.01, W - 0.2, 0.03, len, '#b9b2a4'); bx(K, 0, dm, yF + 0.035, 0.3, 0.03, len - 1, '#e4b42a');
     bx(KI, 0, dm, yF + 2.66, W - 0.1, 0.08, len, '#f3f0e8');
@@ -19584,9 +19647,9 @@ const sound = (() => {
     passFrame(now, live);
     // rain: louder outside than in the cab; drops ticking on the roof (cab only); the wiper's motor while it moves,
     // and a squeak as it turns back
-    const ra = live ? wx().rain || 0 : 0, cab = view === 'cab', wp = rainFx.wiper;
-    rainG.gain.setTargetAtTime(ra * (cab ? 0.07 : 0.12), now, 0.3);
-    if (ra > 0 && cab){ let k = ra * 30 * (1 + v / 80) / 60, m = 0; while (k > 0 && m < 2){ if (k >= 1 || Math.random() < k){
+    const ra = live ? wx().rain || 0 : 0, cab = view === 'cab', wp = rainFx.wiper, dry = rainFx.kept();   // (V572: dry — under a roof, only what is heard of it from outside)
+    rainG.gain.setTargetAtTime(ra * (cab ? 0.07 : 0.12) * (dry ? 0.25 : 1), now, 0.3);
+    if (ra > 0 && cab && !dry){ let k = ra * 30 * (1 + v / 80) / 60, m = 0; while (k > 0 && m < 2){ if (k >= 1 || Math.random() < k){
       const s = ctx.createBufferSource(); s.buffer = tickBuf; s.playbackRate.value = 0.6 + Math.random() * 0.8;
       s.connect(tickTo[Math.floor(Math.random() * tickTo.length)]); s.start(now + Math.random() * 0.016); m++; } k -= 1; } }
     wipG.gain.setTargetAtTime(ra > 0 && cab && wp.moving ? 0.012 : 0, now, 0.05);
