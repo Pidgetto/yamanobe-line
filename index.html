@@ -2266,6 +2266,7 @@ function applyTOD(key){
   M.platform.emissive.set(lt ? '#34322c' : '#000000');
   // lamps glow at full strength when lit; by day they are plain grey fittings, shaded like everything else
   M.lamp.color.set(lt ? '#ffffff' : '#8e959b'); M.lamp.emissive.set(lt ? '#ffffff' : '#000000'); M.lamp.toneMapped = !lt; M.lamp.needsUpdate = true;
+  for (const [m, d, n] of [[M.lampGl, '#d3dadd', '#ffffff'], [M.lampLn, '#e3e8e6', '#ffdca0']]){ m.color.set(lt ? '#000000' : d); m.emissive.set(lt ? n : '#000000'); m.toneMapped = !lt; m.needsUpdate = true; }   // (V569: the lamps' glass)
   M.pfTube.color.set(lt ? '#ffffff' : '#dfe2e4'); M.pfTube.emissive.set(lt ? '#ffffff' : '#000000'); M.pfTube.toneMapped = !lt; M.pfTube.needsUpdate = true;   // (V280)
   M.flood.color.set(lt ? '#fffbea' : '#9aa1a6'); M.flood.emissive.set(lt ? '#fffbea' : '#000000');
   sun.castShadow = shadowsOn && !nt && w.shadow;
@@ -2673,10 +2674,57 @@ GLOW.poolV = new THREE.MeshBasicMaterial({ vertexColors:true, transparent:true, 
   polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-8 });
 GLOW.poolV.visible = false; GLOW.poolV.userData.keep = true; GLOW.poolV.toneMapped = false; GLOW.all.push(GLOW.poolV);
 G.beam = shared(new THREE.CylinderGeometry(0.08, 1, 1, 14, 1, true).translate(0, -0.5, 0));   // apex at y = 0, opening downward
+// ---- V569 (ユーザー: 街灯や駅の端の照明のディテールアップ; ここは2000年代, so no LEDs) the lamps' own shapes. By kind
+// (streetLamp): big roads, 8 m and more — a tapered pole, its arm curving out over the road, a cobra head with a glass
+// bowl under it (mercury / sodium); the town's streets and forecourts, 6–8 m — the same head smaller on a short arm;
+// 5 m — a fluorescent security lamp; the platforms' ends, 4 m — a long fluorescent fitting straight on the pole, tipped
+// up toward the track; on top of a pole with no arm (squares, parks, terraces, decks) — a square lantern (ユーザー's
+// photo). Only the glass is lit after dark (M.lampGl, the lanterns' M.lampLn), the housings stay dark.
+M.lampGl = phong('#d3dadd'); M.lampLn = phong('#e3e8e6'); M.lampFl = phong('#e6e9e8');
+const LAN_GREEN = '#2f5a45', LAN_GREY = '#3b4146';
+{ // a geometry of flat faces, each a polygon seen counter-clockwise from outside
+  const flat = F => { const p = []; for (const f of F) for (let i = 1; i < f.length - 1; i++) p.push(...f[0], ...f[i], ...f[i + 1]);
+    const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(p.length / 3 * 2), 2)); g.computeVertexNormals(); return shared(g); };
+  // rings of points joined one to the next (each ring counter-clockwise seen from the end it starts at)
+  const loft = (R, c0, c1) => { const F = []; for (let k = 0; k < R.length - 1; k++){ const a = R[k], b = R[k + 1], n = a.length; for (let i = 0; i < n; i++){ const j = (i + 1) % n; F.push([a[j], a[i], b[i], b[j]]); } }
+    if (c0) F.push(R[0]); if (c1) F.push([...R[R.length - 1]].reverse()); return F; };
+  { const o = (r, y) => Array.from({ length:8 }, (_, i) => [Math.cos(i * Math.PI / 4) * r, y, -Math.sin(i * Math.PI / 4) * r]);   // (its foot, a plate, one piece with it: one mesh fewer to draw)
+    G.slPole = flat(loft([o(0.85, 0), o(0.85, 0.045), o(0.5, 0.05), o(0.3, 1)].map(r => r.reverse()))); }
+  // the curved arm: from (0, -1), upright, round to (1, 0), level
+  { const R = []; for (let k = 0; k <= 5; k++){ const t = k / 5, a = t * Math.PI / 2, rx = 0.028 + 0.017 * t, rz = 0.055 - 0.012 * t, X = 1 - Math.cos(a), Y = Math.sin(a) - 1, r = [];
+      for (let i = 0; i < 6; i++){ const b = i * Math.PI / 3; r.push([X - Math.cos(a) * Math.cos(b) * rx, Y + Math.sin(a) * Math.cos(b) * rx, Math.sin(b) * rz]); } R.push(r); }
+    G.slCurve = flat(loft(R)); }
+  { const sec = (x, w, b, m, t) => [[x, b, w], [x, m, w], [x, t, w * 0.5], [x, t, -w * 0.5], [x, m, -w], [x, b, -w]];
+    G.slHead = flat(loft([sec(-0.36, 0.05, -0.03, 0.03, 0.06), sec(-0.14, 0.14, -0.05, 0.04, 0.1), sec(0.24, 0.17, -0.05, 0.03, 0.1), sec(0.46, 0.09, -0.04, 0, 0.04)], true, true)); }
+  G.slBowl = shared(new THREE.SphereGeometry(1, 8, 2, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2).scale(0.24, 0.11, 0.14).translate(0.07, -0.045, 0));
+  { const e = x => [[x, 0, 0.11], [x, 0.09, 0.06], [x, 0.09, -0.06], [x, 0, -0.11]]; G.slFl = flat(loft([e(-0.5), e(0.5)], true, true)); }
+  // the lantern, y = 0 its glass's foot
+  { const sq = (w, y) => [[-w, y, -w], [w, y, -w], [w, y, w], [-w, y, w]], F = [], up = (...R) => F.push(...loft(R.map(([w, y]) => sq(w, y))));
+    up([0.05, -0.16], [0.12, -0.03]); F.push(...loft([sq(0.165, -0.03), sq(0.165, 0.035)], true)); F.push([...sq(0.165, 0.035)].reverse());
+    up([0.224, 0.44], [0.232, 0.5]); F.push([...sq(0.224, 0.44)]);
+    F.push(sq(0.35, 0.5)); up([0.35, 0.5], [0.35, 0.525], [0.13, 0.62], [0.035, 0.68], [0.03, 0.8]); F.push([...sq(0.03, 0.8)].reverse());
+    for (const a of [-1, 1]) for (const b of [-1, 1]){ const r = (w, y) => sq(0.016, 0).map(([x, , z]) => [a * w + x, y, b * w + z]); F.push(...loft([r(0.15, 0.03), r(0.217, 0.45)])); }
+    G.slLan = flat(F); G.slLanG = flat(loft([sq(0.147, 0.02), sq(0.214, 0.46)])); }
+}
+// a square lantern on its pole at (x, y, z), its light h up
+function lantern(K, x, y, z, yaw, h, col, note){
+  const p = (m, ...a) => { const n = m.count; put(m, ...a); if (note && m.count > n) note(m); }, b = h - 0.22;
+  p(K.lanP, x, y - 0.2, z, yaw, 0.16, b + 0.08, 0.16, col); p(K.lan, x, y + b, z, yaw, 1, 1, 1, col); p(K.lanG, x, y + b, z, yaw, 1, 1, 1);
+}
+// a head like the big roads', k its size, on a short rising arm from the pole's top (x, y, z) along yaw
+function shortArm(K, x, y, z, yaw, arm, k, note){
+  const p = (m, ...a) => { const n = m.count; putR(m, ...a); if (note && m.count > n) note(m); }, c = Math.cos(yaw), s = -Math.sin(yaw), T = 0.1;
+  const L = Math.max(0.2, arm - 0.3 * k), hx = x + c * arm, hz = z + s * arm, hy = y + arm * T;
+  p(K.arm, x + c * L / 2, y + L * T / 2, z + s * L / 2, yaw, T, L, 0.08, 0.08);
+  p(K.hd, hx, hy, hz, yaw, T, k, k * 1.15, k); p(K.gl, hx, hy, hz, yaw, T, k, k * 1.15, k);
+}
 // a set of instanced lamps for one chunk: poles, arms, heads, the pools of light they throw and their glow
 // (H / HS: positions of the big and small halos, drawn as one set of points each)
 function lampKit(cap){
-  return { pole:inst(G.boxB, M.pole, cap), arm:inst(G.box, M.pole, cap * 2), head:inst(G.box, M.lamp, cap * 2),
+  const K9 = { cur:inst(G.slCurve, M.pole, cap), hd:inst(G.slHead, M.pole, cap * 2), gl:inst(G.slBowl, M.lampGl, cap * 2), fl:inst(G.slFl, M.lampFl, cap), tu:inst(G.box, M.lampGl, cap),
+    lanP:inst(G.slPole, M.inst, cap), lan:inst(G.slLan, M.inst, cap), lanG:inst(G.slLanG, M.lampLn, cap) };
+  for (const m of Object.values(K9)) if (m !== K9.lanP) m.userData.noCast = true;
+  return { ...K9, pole:inst(G.slPole, M.pole, cap), arm:inst(G.box, M.pole, cap * 2), head:inst(G.box, M.lamp, cap * 2),
     pool:inst(G.poolL, GLOW.pool, cap * 2), poolW:inst(G.pool, GLOW.poolW, cap * 2), poolP:inst(G.poolL, GLOW.poolP, cap * 2), beamW:inst(G.beam, GLOW.beamW, cap * 2), H:[], HS:[] };
 }
 // (V430) a lamp's glow at (x, y, z) into H or HS, with the radius r of the pool it draws on the ground (0: none) —
@@ -2692,17 +2740,24 @@ function lightAt(K, x, hy, z, gy, r, small){
 // is centred there instead of under the head. r = 0: no pool.
 function streetLamp(K, x, y, z, dx, dz, h, arm, r, aim, small){
   const yaw = Math.atan2(-dz, dx), hx = x + dx * arm, hz = z + dz * arm, hy = y + h - 0.25;
+  let gx = hx, gy1 = y + h - 0.2, gz = hz;
   // (V333: each lamp's parts noted, so one a house's eaves come over can be moved along its street: lampsClear)
-  const rec = { x, y, z, dx, dz, h, hx, hz, hy, parts:[] }, note = m => { if (m.count) rec.parts.push([m, m.count - 1]); };
-  let n0 = K.pole.count; put(K.pole, x, y - 0.2, z, yaw, 0.2, h + 0.2, 0.2); if (K.pole.count > n0) note(K.pole);
-  if (arm > 0.3){ n0 = K.arm.count; put(K.arm, x + dx * arm / 2, y + h - 0.1, z + dz * arm / 2, yaw, arm, 0.12, 0.12); if (K.arm.count > n0) note(K.arm); }
+  const rec = { x, y, z, dx, dz, h, hx, hz, hy, parts:[] }, note = m => rec.parts.push([m, m.count - 1]);
+  const p = (m, ...a) => { const n = m.count; put(m, ...a); if (m.count > n) note(m); }, pr = (m, ...a) => { const n = m.count; putR(m, ...a); if (m.count > n) note(m); };
+  // (V569: by kind, above)
+  const pole = (top, w) => { p(K.pole, x, y - 0.2, z, yaw, w, top + 0.2, w); };
+  if (arm <= 0.3) lantern(K, x, y, z, yaw, h - 0.25, LAN_GREY, note);
+  else if (h >= 8 && arm >= 1.5){ pole(h - 0.97, 0.2); p(K.cur, x, y + h, z, yaw, arm - 0.3, 1, 1); pr(K.hd, hx, y + h, hz, yaw, 0.05, 1, 1, 1); pr(K.gl, hx, y + h, hz, yaw, 0.05, 1, 1, 1); }
+  else if (h >= 6){ pole(h, 0.18); shortArm(K, x, y + h - 0.06, z, yaw, arm, 0.85, note); gy1 = y + h - 0.22 + arm * 0.1; }
+  else { const pf = h < 4.3, L = pf ? 1.25 : 0.66, T = pf ? 0.16 : 0.12, a0 = pf ? 0.1 : arm - 0.3, c = a0 + L / 2, yy = y + h - 0.2, ny = Math.cos(T), nx = Math.sin(T);
+    if (pf) p(K.arm, x, y + 0.08, z, yaw, 0.32, 0.16, 0.32);
+    p(K.pole, x, y - 0.2, z, yaw, 0.15, h + 0.2, 0.15); pr(K.arm, x + dx * a0 / 2, yy + a0 * T / 2 + 0.05, z + dz * a0 / 2, yaw, T, a0 + 0.1, 0.06, 0.06);
+    pr(K.fl, x + dx * c, yy + c * T, z + dz * c, yaw, T, L, 1, 1);
+    pr(K.tu, x + dx * (c + 0.022 * nx), yy + c * T - 0.022 * ny, z + dz * (c + 0.022 * nx), yaw, T, L * 0.94, 0.05, 0.13); gx = x + dx * c; gz = z + dz * c; gy1 = yy + c * T - 0.1; }
   const ax = aim ? aim[0] - hx : 0, az = aim ? aim[1] - hz : 0, off = Math.hypot(ax, az);
   const hyaw = off > 0.5 ? Math.atan2(-az, ax) : yaw;
-  if (K.head.count < K.head.instanceMatrix.count){                                   // the head, tipped toward where it shines
-    dummy.position.set(hx, hy, hz); dummy.rotation.set(0, hyaw, off > 0.5 ? -0.22 : 0); dummy.scale.set(1.1, 0.25, 0.55); dummy.updateMatrix();
-    K.head.setMatrixAt(K.head.count++, dummy.matrix); note(K.head); }
-  const HA = small ? K.HS : K.H; rec.halo = [HA, HA.length]; haloAdd(HA, hx, hy - 0.15, hz, r);
-  if (r > 0){ n0 = K.pool.count; put(K.pool, hx + ax, y + 0.06, hz + az, hyaw, 2 * r * (off > 0.5 ? 1.2 : 1), 1, 2 * r); if (K.pool.count > n0) note(K.pool); }
+  const HA = small ? K.HS : K.H; rec.halo = [HA, HA.length]; haloAdd(HA, gx, gy1, gz, r);   // (its glow just under the glass)
+  if (r > 0) p(K.pool, hx + ax, y + 0.06, hz + az, hyaw, 2 * r * (off > 0.5 ? 1.2 : 1), 1, 2 * r);
   (K.reg || (K.reg = [])).push(rec);
 }
 // (V333, ユーザー: 電柱が家の軒先に食い込んでいる) the chunk's lamps (each kit's, handed to the chunk by kitDone), after
@@ -6208,7 +6263,7 @@ function buildTSig(g, s0, s1, o){
   const ray = new THREE.Raycaster(), _o = new THREE.Vector3(), _dn = new THREE.Vector3(0, -1, 0), solid = [];
   g.traverse(m => { if (m.isMesh && m.visible) solid.push(m); });
   const surf = (s, d, fb) => { const q = at(s, d, o); _o.set(q.x, 60, q.z); ray.set(_o, _dn); ray.far = 120;
-    const h = ray.intersectObjects(solid, false).find(x => x.object.material !== M.pole && x.object.material !== M.lamp); return h ? h.point.y : fb; };
+    const h = ray.intersectObjects(solid, false).find(x => x.object.material !== M.pole && ![M.lamp, M.lampGl, M.lampFl].includes(x.object.material)); return h ? h.point.y : fb; };
   const posts = inst(G.boxB, M.pole, 60), boxes = inst(G.box, M.inst, 60), lens = inst(G.box, TSIG_LENS, 120), marks = inst(G.box, M.inst, 400);
   for (const J of here){
     const lamps = [], s = J.s, Dm = J.Dm(s), mw = J.mw, wk = J.walk, e = J.e, Ee = Dm + e * mw, base = J.sca ? null : -0.17;
@@ -10790,7 +10845,7 @@ function buildStations(g, s0, s1, o){
     // (V525, ユーザー: 汐見中央の山ノ辺方のホーム端に柵が無い — 他駅同様の柵と通行扉を) 汐見中央's too: its platforms' 山ノ辺 ends
     const PF = { fine:fineKit(900), bars:inst(G.plane, PFENCE_MAT, 400) };   // (V246: the platform fences; V254: 本町's ends too)
     PF.bars.userData.noCast = true;
-    if (i > 0){ SK.material = M.pfObj; PF.fine.material = M.pfObj; K.pole.material = K.arm.material = M.pfPole; }   // (V291: lit by the fittings after dark; V293: the lamp posts by their lamps)
+    if (i > 0){ SK.material = M.pfObj; PF.fine.material = M.pfObj; K.pole.material = K.arm.material = K.hd.material = M.pfPole; K.fl.material = M.pfObj; }   // (V291: lit by the fittings after dark; V293: the lamp posts by their lamps)
     const VQ = [];   // (V249: the platform's drinks machines' faces, streetDone)
     const UW = st.style === 'U' ? inst(G.box, M.inst, 160) : null, UQ = [[], []];   // (V253: 本町's back wall, its windows' faces — V255: the platform side's, the outside's)
     const UL = UW ? inst(G.box, uWallMat(), 280) : null;   // (V254: its inner face, lit after dark; V261: 280 with the stair's nosings)
@@ -13893,10 +13948,10 @@ function* buildLandmarks(g, s0, s1, o){
         benchDone(g, BK); }
       // benches facing the front walk, and park lamps along it
       { const BK = benchKit(2); for (const s of [3640, 3694]){ const q = at(s, 84.4, o); benchPut(BK, q.x, gy(s, 84.4), q.z, -q.h + Math.PI); } benchDone(g, BK); }
-      const lp = inst(G.boxB, M.pole, 12), lh = inst(G.box, M.lamp, 12), LK = lampKit(12);
-      for (const s of [3496, 3531, 3557, 3585, 3615, 3637.5, 3694, 3720]){ const q = at(s, 77.6, o), qy = gy(s, 77.6); put(lp, q.x, qy, q.z, -q.h, 0.13, 4, 0.13); put(lh, q.x, qy + 4.05, q.z, -q.h, 0.6, 0.28, 0.6);
+      const LK = lampKit(12);
+      for (const s of [3496, 3531, 3557, 3585, 3615, 3637.5, 3694, 3720]){ const q = at(s, 77.6, o), qy = gy(s, 77.6); lantern(LK, q.x, qy, q.z, -q.h, 4.05, LAN_GREEN);
         lightAt(LK, q.x, qy + 4.0, q.z, qy + 0.1, 6, true); }
-      lp.instanceMatrix.needsUpdate = true; lh.instanceMatrix.needsUpdate = true; g.add(lp, lh); kitDone(g, LK);
+      kitDone(g, LK);
     }
     // (ケヤキ, 12–14 m, each turned its own way, the colour a shade lighter or darker)
     const kw = inst(KEYAKI[0], M.tree, 14), kl = inst(KEYAKI[1], M.tree, 14), rr = mulberry32(3600), kc = new THREE.Color();
@@ -14259,14 +14314,13 @@ function* buildLandmarks(g, s0, s1, o){
     flat(5013, -41, 96, 0.1, 36, '#cfc7b6');
     // lamps: along the line, on the stadium side of the square (either side of the gate, clear of the food trucks
     // and tents) and in front of the gymnasium (either side of its entrance canopy)
-    const lamps = inst(G.boxB, M.pole, 24), heads = inst(G.box, M.lamp, 24), K = lampKit(26);
+    const K = lampKit(26);
     for (const [s, d] of [[4950, -36], [4965, -26], [4980, -26], [4995, -26], [5010, -26], [5025, -26], [5040, -26], [5055, -26],
       [4976, -47], [4992, -47], [5048, -47], [5064, -47],   // (V110: in front of the stadium, clear of its entrance hall)
       [4876, -40], [4886, -40], [4924, -40], [4934, -40]]){   // (V109: clear of the gymnasium's entrance hall)
-      const q = at(s, d, o), qy = gy(s, d); put(lamps, q.x, qy, q.z, -q.h, 0.15, 5, 0.15); put(heads, q.x, qy + 5.1, q.z, -q.h, 0.8, 0.3, 0.8);
+      const q = at(s, d, o), qy = gy(s, d); lantern(K, q.x, qy, q.z, -q.h, 5.05, LAN_GREEN);
       lightAt(K, q.x, qy + 5.0, q.z, qy + 0.1, 7, true);
     }
-    lamps.instanceMatrix.needsUpdate = true; heads.instanceMatrix.needsUpdate = true; g.add(lamps, heads);
     // the car park across the line: two staggered rows of three lamps in the aisles between the parking rows
     for (const [s, d] of PARK_LAMPS){   // (V426: on the medians, PARK_LAMPS — they had stood in the rows)
       const q = at(s, d, o); streetLamp(K, q.x, gy(s, d), q.z, -Math.sin(q.h), Math.cos(q.h), 8, 1.2, 11);
@@ -14666,10 +14720,10 @@ function* buildLandmarks(g, s0, s1, o){
       for (const e of [30, 46, 62]) bench(e, 1.85, R + 0.08);
       benchDone(g, BK);
       // lamps along the terraces
-      const lp = inst(G.boxB, M.pole, 8), lh = inst(G.box, M.lamp, 8), LK = lampKit(8);
-      for (const e of [-72, -40, -27, 27, 48, 72]){ const [x, z] = fpos(mp, e, 21.8); put(lp, x, R, z, -mp.h, 0.12, 3.6, 0.12); put(lh, x, R + 3.65, z, -mp.h, 0.5, 0.25, 0.5);
+      const LK = lampKit(8);
+      for (const e of [-72, -40, -27, 27, 48, 72]){ const [x, z] = fpos(mp, e, 21.8); lantern(LK, x, R, z, -mp.h, 3.65, LAN_GREY);
         lightAt(LK, x, R + 3.6, z, R + 0.1, 5, true); }
-      lp.instanceMatrix.needsUpdate = true; lh.instanceMatrix.needsUpdate = true; g.add(lp, lh); kitDone(g, LK); }
+      kitDone(g, LK); }
     // third and fourth floors either side of the atrium: plain cladding over the window bands, six tenant logo boards
     for (const e of [-45, 45]){ const q = at(MS + e, MD + 23.15, o); put0(g, G.boxB, M.stationBld, q.x, my + 12.5, q.z, -q.h, 59.6, 11.5, 0.3, '#e9e3d6'); }
     [-65, -45, -25, 25, 45, 65].forEach((e, i) => { const q = at(MS + e, MD + 23.33, o);
@@ -14708,8 +14762,8 @@ function* buildLandmarks(g, s0, s1, o){
       const KB = inst(G.box, M.inst, 120), bxc = (ds, dd, yy, sx, sy, sz, col) => { const [x, z] = fpos(cp, ds, dd); put(KB, x, yy, z, -cp.h, sx, sy, sz, col); };
       for (let e = -CW / 2 + 3; e <= CW / 2 - 3; e += 2.5) for (const dd of [-10.5, 10.5]) bxc(e, dd, g0 + RF + 0.02, 0.12, 0.02, 5, '#f1efe8');
       for (const dd of [-8, 8]) bxc(0, dd, g0 + RF + 0.02, CW - 6, 0.02, 0.12, '#f1efe8');
-      const lp = inst(G.boxB, M.pole, 6), lh = inst(G.box, M.lamp, 6), LK = lampKit(8);
-      for (const e of [-45, -27, -9, 9, 27, 45]){ const [x, z] = fpos(cp, e, 0); put(lp, x, g0 + RF, z, -cp.h, 0.15, 6, 0.15); put(lh, x, g0 + RF + 6.05, z, -cp.h, 0.8, 0.3, 0.8); lightAt(LK, x, g0 + RF + 6, z, g0 + RF + 0.05, 9, true); }
+      const LK = lampKit(8);
+      for (const e of [-45, -27, -9, 9, 27, 45]){ const [x, z] = fpos(cp, e, 0); put(LK.pole, x, g0 + RF, z, -cp.h, 0.18, 6.1, 0.18); for (const e2 of [-1, 1]) shortArm(LK, x, g0 + RF + 6, z, -cp.h + e2 * Math.PI / 2, 0.7, 0.85); lightAt(LK, x, g0 + RF + 6, z, g0 + RF + 0.05, 9, true); }
       // the stair and lift towers at the back corners: a glass column on the two outer faces, the
       // mall's pink at the top with a blue P
       const TH = RF + 3.6, tg = wallMat('cpT', 6, TH, '#d6d0c3', (x, w, h, Y) => { x.fillStyle = '#56636e'; x.fillRect(1.6, Y(h - 1.6), 2.8, h - 1.9);
@@ -14731,7 +14785,7 @@ function* buildLandmarks(g, s0, s1, o){
         const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setIndex(idx); geo.computeVertexNormals();
         const hs = CW / 2 + r2 + 0.5, hp = at(CS + hs, CD, o), hm = new THREE.Mesh(geo, M.via); hm.position.set(hp.x, g0 + 0.05, hp.z); hm.rotation.y = -hp.h; g.add(hm);
         SBc(hs, 0, g0, r1 * 2, RF + 1.6, r1 * 2, CL, G.ring); SBc(hs, 0, g0 + RF + 1.6, r1, 1, r1, '#bdbab3', G.disk, M.inst); }
-      kitAdd(KB, lp, lh); kitDone(g, LK);
+      kitAdd(KB); kitDone(g, LK);
       // cars on the roof, nose in to the two rows of bays
       const mr = mulberry32(8080);
       for (let e = -CW / 2 + 4.25; e < CW / 2 - 3; e += 2.5) for (const dd of [-10.5, 10.5]){ if (mr() < 0.45) continue;
@@ -14770,7 +14824,7 @@ function* buildLandmarks(g, s0, s1, o){
       isl.instanceMatrix.needsUpdate = true; isl.instanceColor.needsUpdate = true; g.add(isl);
       // low lamps among the planting
       const K = lampKit(24);
-      for (const e of [-33, 33]){ const l = at(SHINO + e, SQ, o); put0(g, G.boxB, M.pole, l.x, qy + 0.4, l.z, -l.h, 0.18, 1.1, 0.18); put0(g, G.box, M.lamp, l.x, qy + 1.6, l.z, -l.h, 0.35, 0.3, 0.35);
+      for (const e of [-33, 33]){ const l = at(SHINO + e, SQ, o); lantern(K, l.x, qy + 0.4, l.z, -l.h, 1.2, LAN_GREY);
         lightAt(K, l.x, qy + 1.5, l.z, qy + 0.5, 4, true); }
       // street lamps on the pavements round the rotary, arms over the road: every 20 m on the station side (clear of the
       // footbridge column and the taxi sign), five on the mall side between the bus shelters and the stairs, and one
