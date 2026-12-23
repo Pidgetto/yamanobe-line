@@ -12175,7 +12175,9 @@ const CP_UV = { sign:[0, 0, 236, 512], pay:[244, 0, 120, 260], lamp:[376, 200, 6
 const COIN_PARKS = [
   { s:[2454.3, 2463.4], side:-1, d:[17.5, 27], cars:[0, 1, 0], corner:1 },              // before 桜台, on the lane by the line
   { s:[4376.6, 4392.9], side:-1, d:[9.05, 20.5], cars:[1, 0, 1, 1, 0, 0], corner:1 },   // 大学前–運動公園前, beside the shop
-  { s:[8405, 8428.5], side:1, d:[23.6, 11.6], cars:[1, 0, 1, 1, 0, 0, 1, 0], corner:1 } ];   // (V557) 東雲, on the station road beside the station's bicycle stand
+  { s:[8405, 8428.5], side:1, d:[23.6, 11.6], cars:[1, 0, 1, 1, 0, 0, 1, 0], corner:1 },   // (V557) 東雲, on the station road beside the station's bicycle stand
+  { s:[6682, 6698], side:1, d:[26.05, 14.05], cars:[1, 0, 1, 1, 0], corner:-1 },              // (V558) 新田, beyond its bus stop
+  { s:[13250.3, 13269], side:1, d:[26.05, 14.05], cars:[0, 1, 0, 0, 1, 0], corner:1 } ];      // (V558) 山ノ辺, beside its bicycle stand
 const CP_SH = 612;   // the sign's own height as drawn, for 236 across (pressed into its cell, 512)
 function coinParkMat(){
   const F = (x, t, w, size, max, cx, cy, col) => { x.fillStyle = col; cfFit(x, t, w, size, max); x.fillText(t, cx, cy); };
