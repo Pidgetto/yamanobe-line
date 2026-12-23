@@ -15219,6 +15219,12 @@ EDGE_PATHS.push(
   [1, [[3106.4, 4.3], [3106.95, LANE_FENCE_D], [3116.7, LANE_FENCE_D], [3116.7, 6.9]]],
   [1, [[3426.4, 6.9], [3426.5, LANE_FENCE_D]]],                                          // the town's end, to its last house
   [1, [[3532.55, LANE_FENCE_D], [3532.55, 4.3]]], [1, [[3537.45, LANE_FENCE_D], [3537.45, 4.3]]]);
+// (V560: 大学前–運動公園前, as above; the one by the open ground at 4786, no road near it, left as it is)
+EDGE_PATHS.push(
+  [-1, [[3781, LANE_FENCE_D], [3781, 11.05]]],                                           // where the lane begins: in to the last house by the station road
+  [1, [[3808, LANE_FENCE_D], [3808, 6]]],                                                // a dead end with a house on one side: in to its corner
+  [1, [[4586.8, 6.15], [4586.8, LANE_FENCE_D], [4596.3, LANE_FENCE_D], [4596.3, 4.3]]],  // the 4.6 km crossing, right: each side of its road, to its small white fence
+  [1, [[4603.7, 4.3], [4603.7, LANE_FENCE_D], [4613.1, LANE_FENCE_D], [4613.1, 6]]]);
 const EDGE_PF_GAP = 3.5, PF_BACK = 6.55, YARD_X_OUT = 9 + 1.6 + 1.45;   // (yardCrossing: its ramps RL 9, the walk's outer edge)
 const edgeFd = (s, sd) => { let e = 0; for (const L of LOOPS){ const v = sideD(L, s); if (Math.sign(v) === sd) e = Math.max(e, Math.abs(v)); } return sd * (LANE_FENCE_D + e); };
 function buildEdgeFences(g, s0, s1, o){
