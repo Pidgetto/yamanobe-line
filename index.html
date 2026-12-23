@@ -10222,6 +10222,8 @@ function* buildScenery(g, s0, s1, o, rng){
       OCC.push([p0, p1, a0, aF, side]); if (window.__FPLOG) window.__FPLOG.push(['park', pv.x, pv.z, -pv.h, L, aF - a0]); } }
   for (const side of [-1, 1]) yield* rnSpurHouses(side);   // (V436: once every row is up)
   for (const side of [-1, 1]) yield* rnInfill(side);   // (V439: then what is still bare)
+  for (const c of COIN_PARKS){ const [a, b] = c.s, m = (a + b) / 2; if (m < s0 || m >= s1 || occHit(a, b, c.d[0] + 0.3, c.d[1], c.side)) continue;   // (V554)
+    coinPark(g, { misc, flats:park, V }, o, a, b, c.side, c.d[0], c.d[1], surfH(m, c.side * (c.d[0] + c.d[1]) / 2) - 0.03, c.cars, c.corner, true); OCC.push([a, b, c.d[0], c.d[1], c.side]); }
   bldDone(g, BK); signDone(g, SQ);
   for (const m of [wallSets.mesh, roofs, hips, cones, balls, fields, farmRd, azeM, bands, misc, park, ...farmWalls.filter(m => m), hedges, ...pines.flat(), ...keyaki, ...icho]){
     if (m.count){ m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; g.add(m); } else m.dispose();
@@ -12165,6 +12167,10 @@ function chainGlassFront(r, L, W, H, stripes){
 // machine's face, the bays' number plates and the lamp's face in one picture, on one mesh: one draw a car park.
 // CP_UV: each one's place in the picture, in pixels [x, y, w, h]
 const CP_UV = { sign:[0, 0, 236, 512], pay:[244, 0, 120, 260], lamp:[376, 200, 60, 40], n:k => [372 + (k % 2) * 70, 4 + Math.floor(k / 2) * 62, 64, 56] };
+// the others, in the towns' rows (大学前's: CHAINS[3].cp): [from, to] along the line, side, [street's edge, back]
+const COIN_PARKS = [
+  { s:[2454.3, 2463.4], side:-1, d:[17.5, 27], cars:[0, 1, 0], corner:1 },              // before 桜台, on the lane by the line
+  { s:[4376.6, 4392.9], side:-1, d:[9.05, 20.5], cars:[1, 0, 1, 1, 0, 0], corner:1 } ];   // 大学前–運動公園前, beside the shop
 const CP_SH = 612;   // the sign's own height as drawn, for 236 across (pressed into its cell, 512)
 function coinParkMat(){
   const F = (x, t, w, size, max, cx, cy, col) => { x.fillStyle = col; cfFit(x, t, w, size, max); x.fillText(t, cx, cy); };
@@ -12178,9 +12184,11 @@ function coinParkMat(){
     for (const [y0, t, v] of [[208, '30分', '100'], [365, '24時間最大', '600']]){
       x.fillStyle = '#1748a0'; x.fillRect(10, y0, 216, 38); F(x, t, '900', 34, 206, 118, y0 + 21, '#ffffff');
       x.fillStyle = '#ffffff'; x.fillRect(10, y0 + 38, 216, 113);
-      cfFit(x, v, '900', 110, 162); const w = x.measureText(v).width, a = 118 - (w + 44) / 2; x.save(); x.translate(a, y0 + 139); x.scale(1, 1.36);
+      // (V554, ユーザー: 数字がカツカツなので少しだけ余裕を — a little smaller, in the middle of their white)
+      cfFit(x, v, '900', 110, 148); const w = x.measureText(v).width, a = 118 - (w + 40) / 2;
+      x.save(); x.textBaseline = 'alphabetic'; const A = x.measureText(v).actualBoundingBoxAscent * 1.36, y1 = y0 + 38 + (113 + A) / 2; x.translate(a, y1); x.scale(1, 1.36);
       x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = '#d01c1c'; x.fillText(v, 0, 0); x.restore();
-      x.save(); x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.font = '900 42px ' + CF_SANS; x.fillStyle = '#d01c1c'; x.fillText('円', a + w + 3, y0 + 139); x.restore(); }
+      x.save(); x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.font = '900 38px ' + CF_SANS; x.fillStyle = '#d01c1c'; x.fillText('円', a + w + 3, y1); x.restore(); }
     x.restore();
     const [px, py, pw, ph] = CP_UV.pay;                                                               // the pay machine's face
     x.fillStyle = night ? '#000000' : '#e9ebec'; x.fillRect(px, py, pw, ph);
@@ -12196,9 +12204,10 @@ function coinParkMat(){
 // 2.5 x 5 m in a row along its back, the cars backed in; corner: which end (±1) a street across runs by — fenced
 // 4.5 m in from there, the way in clear of the corner, the sign and the machine behind it. K: the chunk's sets
 // { misc, flats (G.box), V (vehParts) }; y: the ground
-function coinPark(g, K, o, sa, sb, sd, da, db, y, cars, corner){
-  const D = db - da, n = cars.length, sm = (sa + sb) / 2, b0 = sm - n * 1.25, bv = D - 5.2, top = y + 0.09;
-  const bx = (m, s, v, yc, ls, h, lv, col, tilt) => { const q = at(s, sd * (da + v), o); putR(m, q.x, y + yc, q.z, -q.h, tilt || 0, ls, h, lv, col); };
+// strip: the bays against the other end, the sign and the machine in what is left at this one, clear of the way in
+function coinPark(g, K, o, sa, sb, sd, da, db, y, cars, corner, strip){
+  const D = db - da, n = cars.length, sm = (sa + sb) / 2, b0 = !strip ? sm - n * 1.25 : corner > 0 ? sa + 0.15 : sb - 0.15 - n * 2.5, bv = D - 5.2, top = y + 0.09;
+  const bx = (m, s, v, yc, ls, h, lv, col, tilt) => { const q = at(s, sd * (da + v), o); putR(m, q.x, y + yc - (m.geometry === G.boxB ? h / 2 : 0), q.z, -q.h, tilt || 0, ls, h, lv, col); };
   bx(K.flats, sm, D / 2, 0.03, sb - sa, 0.12, D, '#54585c');
   for (let k = 0; k <= n; k++) bx(K.flats, b0 + k * 2.5, bv + 2.5, 0.1, 0.1, 0.04, 5, '#e8e8e4');
   const P = [], N = [], U = [], I = [];
@@ -12219,10 +12228,10 @@ function coinPark(g, K, o, sa, sb, sd, da, db, y, cars, corner){
   const FC = '#c9cdd0', run = (s0, v0, s1, v1) => { const L = Math.hypot(s1 - s0, v1 - v0), m = Math.max(1, Math.round(L / 2)), al = Math.abs(s1 - s0) > 0.01;
     for (let i = 0; i <= m; i++) bx(K.misc, s0 + (s1 - s0) * i / m, v0 + (v1 - v0) * i / m, 0.4, 0.06, 0.8, 0.06, FC);
     for (const h of [0.42, 0.78]) bx(K.misc, (s0 + s1) / 2, (v0 + v1) / 2, h, al ? L : 0.05, 0.05, al ? 0.05 : L, FC); };
-  const c1 = corner > 0 ? sb : sa, cf = c1 - corner * 4.5;
+  const c1 = corner > 0 ? sb : sa, cf = c1 - corner * (strip ? 1.7 : 4.5);
   run(sa, D, sb, D); run(sa, 0.2, sa, D); run(sb, 0.2, sb, D); run(cf, 0.2, c1, 0.2);
   // the sign on its post across the street's way, read from both ways along it; the pay machine under a small roof
-  const ss = c1 - corner * 0.45, ms = c1 - corner * 2.2;
+  const ss = c1 - corner * 0.45, ms = c1 - corner * (strip ? 0.8 : 2.2);
   bx(K.misc, ss, 0.95, 0.85, 0.12, 1.7, 0.12, '#8a9096'); const SH = 1.1 * CP_SH / 236, sy = 1.61 + SH / 2;
   bx(K.misc, ss, 0.95, sy, 0.2, SH + 0.07, 1.16, '#1748a0'); face(ss + 0.12, 0.95, sy, 1.1, SH, 's+', CP_UV.sign); face(ss - 0.12, 0.95, sy, 1.1, SH, 's-', CP_UV.sign);
   bx(K.misc, ms, 2.7, 0.84, 0.6, 1.5, 0.45, '#dfe2e4'); bx(K.misc, ms, 2.7, 0.12, 0.9, 0.1, 0.75, '#a9adb0'); face(ms, 2.45, 0.9, 0.56, 1.213, 'st', CP_UV.pay);
