@@ -779,7 +779,7 @@ const crossHit = (c, s, ad, side) => {
 // moved out for the second track.) The houses facing a lane turn their fronts to it (houseFace); its side's rows of
 // houses stand LANE_SHIFT further out (none needed: the first row starts beyond the lane).
 // links: [s, d] a short leg at right angles from the lane out to d (into the town, or into a station road).
-const LANE_D0 = 4.6, LANE_D1 = 9.1, LANE_DC = (LANE_D0 + LANE_D1) / 2, LANE_W = LANE_D1 - LANE_D0, LANE_SHIFT = 0, LANE_FENCE_D = 3.9, LANE_FENCE_FROM = 1680;
+const LANE_D0 = 4.6, LANE_D1 = 9.1, LANE_DC = (LANE_D0 + LANE_D1) / 2, LANE_W = LANE_D1 - LANE_D0, LANE_SHIFT = 0, LANE_FENCE_D = 3.9, LANE_FENCE_FROM = 1660;
 // out: [metres, from s, to s] the lane moved further out up to from, back in to its place by to (beside the viaduct,
 // ±7 m wide to 1660, where the lane runs clear of its edge)
 const LANES = [
@@ -792,6 +792,9 @@ const LANES = [
   { side:-1, a:2440, b:2790, off:8.4, links:[[2442.25, 45], [2685, 45], [2787.75, 45]] }   // (2685: the crossing's road on into the town)
 ];
 const laneAt = (s, side) => LANES.some(L => L.side === side && s > L.a - 6 && s < L.b + 6);
+// (V547) a lane's fence off the line at s: LANE_FENCE_D, out with an off lane, and where the lane bends out beside the
+// viaduct (out) keeping by its edge, as far as the viaduct's own edge (6.9), whose end it meets
+const laneFenceD = (L, s) => LANE_FENCE_D + (L.off || 0) + Math.min(laneOff(L, s) - (L.off || 0), 6.9 - LANE_FENCE_D);
 const laneOff = (L, s) => (L.off || 0) + (L.out ? L.out[0] * (1 - smooth(L.out[1], L.out[2], s)) : 0);
 // (the rows of houses on a lane's side stand beyond it: as far out again as an off lane is)
 const laneOut = (s, side) => { const L = LANES.find(L => L.side === side && s > L.a - 6 && s < L.b + 6); return L && L.off || 0; };
@@ -6853,6 +6856,13 @@ const RN = RN_AREAS.map(A => {
   }
   return { style:A.style, sides, rural:!!A.rural, city:!!A.city };
 });
+// (V547, ユーザー: 両側が家の突き当たり道路は手前で止め、柵と両脇の家で蓋を) a street across ending by the line with a row of
+// houses by the line on both sides of it (its own area's and the next one's): it stops DEAD_D out, short of the line-side
+// walls of the houses beside it, the fence across its end from wall to wall (EDGE_PATHS)
+const DEAD_D = 7.7;
+for (const A of RN) for (const sg of [-1, 1]){ const S = A.sides[sg]; if (!S) continue;
+  const row = s => RN.some(B => { const Q = B.sides[sg]; return Q && s > Q.a - 1 && s < Q.b + 1 && Q.plan.rows.length && Q.plan.rows[0].lo <= HOUSE_BACK_MIN; });
+  for (const x of S.X) if (!x.k && x.d0 === HOUSE_BACK_MIN && row(x.s - RN_XW / 2 - 3) && row(x.s + RN_XW / 2 + 3)) x.d0 = DEAD_D; }
 // (V441) a station town square at its ends (no XA) whose areas have their own outer street (out): its ground out to that
 // street's far edge and 1.5 m on, from the areas as laid out — the fields and farm roads beyond it (V440 had it given)
 for (const T of STN_TOWNS){ if (T[4]) continue; const sg = T[3] > 0 ? 1 : -1; let e = 0;
@@ -15057,10 +15067,10 @@ function buildLanes(g, s0, s1, o){
         if (a >= c - rr && b <= c + rr){ b = a; break; }
         if (a < c - rr){ b = c - rr; cutB = true; } else { a = c + rr; cutA = true; } }
       if (b - a < 0.3) continue;
-      const fd = sg * (LANE_FENCE_D + (L.off || 0)), m = (a + b) / 2, q = at(m, fd, o), y = gH(m, fd);
-      for (const ry of [1.17, 0.6]) put(panels, q.x, y + ry, q.z, -q.h, b - a, 0.04, 0.04);   // (two rails)
+      const fa = sg * laneFenceD(L, a), fb = sg * laneFenceD(L, b), m = (a + b) / 2, y = gH(m, (fa + fb) / 2), A = at(a, fa, o), B = at(b, fb, o), yaw = Math.atan2(-(B.z - A.z), B.x - A.x);
+      for (const ry of [1.17, 0.6]) put(panels, (A.x + B.x) / 2, y + ry, (A.z + B.z) / 2, yaw, Math.hypot(B.x - A.x, B.z - A.z), 0.04, 0.04);   // (two rails)
       const ps = []; for (let e = a + 0.375; e < b - 0.1; e += 0.75) ps.push(e); if (cutA) ps.push(a + 0.02); if (cutB) ps.push(b - 0.02);
-      for (const e of ps){ const r = at(e, fd, o); put(posts, r.x, y - 0.3, r.z, -r.h, 0.04, 1.5, 0.04); }
+      for (const e of ps){ const r = at(e, fa + (fb - fa) * (e - a) / (b - a), o); put(posts, r.x, y - 0.3, r.z, yaw, 0.04, 1.5, 0.04); }
     }
     // (V333, ユーザー: 電柱が家の軒先に食い込んでいる) on the lane's line side, between its fence and its edge (the houses
     // facing it stand 0.6–1.6 m beyond its far edge, their eaves over where the lamps were), the arm out over the lane;
@@ -15085,21 +15095,31 @@ function buildLanes(g, s0, s1, o){
 // line), a paddy's edge or the line's lane ending.
 const EDGE_FENCES = [
   [1, 2463, 2550, 0, 1],   [1, 2662, 2746.7, 1, 0],  [1, 3426.5, 3550, 0, 1], [1, 3662, 3808, 1, 0],
-  [1, 4786, 5222, 0, 0],   [1, 5494, 5500.3, 0, 0],  [1, 5814.4, 5822, 0, 0], [1, 6420, 6600, 0, 1],
+  [1, 4786, 5222, 0, 0],   [1, 5814.4, 5822, 0, 0], [1, 6420, 6600, 0, 1],
   [1, 8072, 8167, 0, 0],   [1, 8590, 8596.7, 0, 0],  [1, 8834.6, 8852, 0, 0], [1, 10237, 10450, 0, 1],
-  [-1, 2001, 2007, 0, 0],  [-1, 3781, 3790, 0, 0],   [-1, 4597, 4860, 0, 1], [-1, 5012, 5308.9, 1, 0],
+  [-1, 3781, 3790, 0, 0],   [-1, 4597, 4860, 0, 1], [-1, 5012, 5308.9, 1, 0],
   [-1, 5545, 5553, 0, 0],  [-1, 6357, 6420, 0, 0],   [-1, 8080, 8154.8, 0, 0], [-1, 8570, 8780, 0, 0],
   [-1, 10290, 10450, 0, 1]];
 // (ユーザー: 大学前のホーム向かいは線路沿いでなく道路沿いに — 保留中の空き地を鉄道の用地に) from the 3.5 km footpath
 // crossing's road out to the station road, along that road's near side (stRoad, edge 24.2 m) to the first house's side
 // (3651.5), and in along it to the line's fence line: [s, |d|] corners, left
 const EDGE_DAIGAKU = [[3537.45, LANE_FENCE_D], [3537.45, 23.7], [3651.5, 23.7], [3651.5, LANE_FENCE_D]];
+// (V547, ユーザー: 柵は線路への侵入を防ぐ物、隙間を無くす) fences given by their corners [s, |d|], on side sd, each from a wall
+// (or another fence) to the next: so none can walk round an end
+const EDGE_PATHS = [
+  [-1, EDGE_DAIGAKU],
+  [-1, [[1660, 6.9], [1660, 8.6]]],                                                      // the viaduct's end to the block beside it
+  [-1, [[2001.1, DEAD_D - 0.55], [2007, DEAD_D - 0.55]]], [1, [[5493.9, DEAD_D - 0.55], [5500.4, DEAD_D - 0.55]]],   // dead ends, wall to wall
+  [-1, [[2186.6, 6.4], [2186.6, LANE_FENCE_D], [2196.3, LANE_FENCE_D], [2196.3, 4.3]]],  // the 2.2 km crossing: each side of its road, to its small white fence
+  [-1, [[2203.7, 4.3], [2203.7, LANE_FENCE_D], [2212.8, LANE_FENCE_D], [2212.8, 6.2]]],
+  [-1, [[2411.7, 13.6], [2411.7, 14.1], [2439.6, 14.1], [2439.6, 12.3], [2440, 12.3]]]]; // 桜台's turnout: along the road (railway land inside), on into the lane's
 const EDGE_PF_GAP = 3.5, PF_BACK = 6.55, YARD_X_OUT = 9 + 1.6 + 1.45;   // (yardCrossing: its ramps RL 9, the walk's outer edge)
 const edgeFd = (s, sd) => { let e = 0; for (const L of LOOPS){ const v = sideD(L, s); if (Math.sign(v) === sd) e = Math.max(e, Math.abs(v)); } return sd * (LANE_FENCE_D + e); };
 function buildEdgeFences(g, s0, s1, o){
-  const near = EDGE_FENCES.filter(F => F[2] > s0 - 5 && F[1] < s1 + 5), dg = EDGE_DAIGAKU[2][0] > s0 && EDGE_DAIGAKU[0][0] < s1;
-  if (!near.length && !dg) return;
-  let len = dg ? 160 : 0; for (const F of near) len += Math.min(F[2], s1) - Math.max(F[1], s0) + 2 * EDGE_PF_GAP + 12;
+  const near = EDGE_FENCES.filter(F => F[2] > s0 - 5 && F[1] < s1 + 5), dg = EDGE_PATHS.filter(([, P]) => P[P.length - 1][0] > s0 - 1 && P[0][0] < s1 + 1);
+  if (!near.length && !dg.length) return;
+  let len = 0; for (const [, P] of dg) for (let k = 0; k + 1 < P.length; k++) len += Math.hypot(P[k + 1][0] - P[k][0], P[k + 1][1] - P[k][1]) + 6;
+  for (const F of near) len += Math.min(F[2], s1) - Math.max(F[1], s0) + 2 * EDGE_PF_GAP + 12;
   const n = Math.ceil(len / 3) + 8, panels = inst(G.box, M.pole, 2 * n), posts = inst(G.boxB, M.pole, 5 * n);
   const gH = (s, d) => Math.max(groundH(s, d), surfH(s, d));
   // a straight piece (s, d) a → b, up to 3 m: two rails, posts 0.75 m apart (one at each cut end)
@@ -15128,9 +15148,9 @@ function buildEdgeFences(g, s0, s1, o){
     run(ra, rb, sd);
     for (const [E, R, on] of [[a, ra, pa], [b, rb, pb && !yb]]) if (on && R >= s0 && R < s1){ const db = pfBack(E, sd), df = edgeFd(R, sd);
       piece(R, df, R, db, true, true); piece(Math.min(E, R), db, Math.max(E, R), db, true, true); } }
-  if (dg) for (let k = 0; k + 1 < EDGE_DAIGAKU.length; k++){ const [sa, da] = EDGE_DAIGAKU[k], [sb, db] = EDGE_DAIGAKU[k + 1], m = Math.max(1, Math.ceil(Math.hypot(sb - sa, db - da) / 3));
+  for (const [sd, P] of dg) for (let k = 0; k + 1 < P.length; k++){ const [sa, da] = P[k], [sb, db] = P[k + 1], m = Math.max(1, Math.ceil(Math.hypot(sb - sa, db - da) / 3));
     for (let j = 0; j < m; j++){ const f0 = j / m, f1 = (j + 1) / m, sm = sa + (sb - sa) * (f0 + f1) / 2; if (sm < s0 || sm >= s1) continue;
-      piece(sa + (sb - sa) * f0, -(da + (db - da) * f0), sa + (sb - sa) * f1, -(da + (db - da) * f1), j === 0, j === m - 1); } }
+      piece(sa + (sb - sa) * f0, sd * (da + (db - da) * f0), sa + (sb - sa) * f1, sd * (da + (db - da) * f1), j === 0, j === m - 1); } }
   for (const m of [panels, posts]){ if (m.count){ m.instanceMatrix.needsUpdate = true; g.add(m); } else m.dispose(); }
 }
 // (試作: 道路の骨組み) the areas' streets (RN): asphalt as the lanes', in pieces of up to 6 m along the ground, the
