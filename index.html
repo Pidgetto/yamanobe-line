@@ -10225,8 +10225,8 @@ function* buildScenery(g, s0, s1, o, rng){
       OCC.push([p0, p1, a0, aF, side]); if (window.__FPLOG) window.__FPLOG.push(['park', pv.x, pv.z, -pv.h, L, aF - a0]); } }
   for (const side of [-1, 1]) yield* rnSpurHouses(side);   // (V436: once every row is up)
   for (const side of [-1, 1]) yield* rnInfill(side);   // (V439: then what is still bare)
-  for (const c of COIN_PARKS){ const [a, b] = c.s, m = (a + b) / 2; if (m < s0 || m >= s1 || occHit(a, b, c.d[0] + 0.3, c.d[1], c.side)) continue;   // (V554)
-    coinPark(g, { misc, flats:park, V }, o, a, b, c.side, c.d[0], c.d[1], surfH(m, c.side * (c.d[0] + c.d[1]) / 2) - 0.03, c.cars, c.corner, true); OCC.push([a, b, c.d[0], c.d[1], c.side]); }
+  for (const c of COIN_PARKS){ const [a, b] = c.s, m = (a + b) / 2; if (m < s0 || m >= s1 || occHit(a, b, Math.min(...c.d) + 0.3, Math.max(...c.d) - (c.d[1] < c.d[0] ? 0.3 : 0), c.side)) continue;   // (V554)
+    coinPark(g, { misc, flats:park, V }, o, a, b, c.side, c.d[0], c.d[1], surfH(m, c.side * (c.d[0] + c.d[1]) / 2) - 0.03, c.cars, c.corner, true); OCC.push([a, b, Math.min(...c.d), Math.max(...c.d), c.side]); }
   bldDone(g, BK); signDone(g, SQ);
   for (const m of [wallSets.mesh, roofs, hips, cones, balls, fields, farmRd, azeM, bands, misc, park, ...farmWalls.filter(m => m), hedges, ...pines.flat(), ...keyaki, ...icho]){
     if (m.count){ m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; g.add(m); } else m.dispose();
@@ -12169,11 +12169,13 @@ function chainGlassFront(r, L, W, H, stripes){
 // (V549, ユーザー: 半端な空き地をコインパーキングに) a small coin car park (V550, ユーザー: 名前はごちゃごちゃして見づらい — no name on it). Its sign, the pay
 // machine's face, the bays' number plates and the lamp's face in one picture, on one mesh: one draw a car park.
 // CP_UV: each one's place in the picture, in pixels [x, y, w, h]
-const CP_UV = { sign:[0, 0, 236, 512], pay:[244, 0, 120, 260], lamp:[376, 200, 60, 40], n:k => [372 + (k % 2) * 70, 4 + Math.floor(k / 2) * 62, 64, 56] };
+const CP_UV = { sign:[0, 0, 236, 512], pay:[244, 0, 120, 260], lamp:[376, 200, 60, 40], n:k => k < 6 ? [372 + (k % 2) * 70, 4 + Math.floor(k / 2) * 62, 64, 56] : [244 + (k - 6) * 70, 272, 64, 56] };
 // the others, in the towns' rows (大学前's: CHAINS[3].cp): [from, to] along the line, side, [street's edge, back]
+// (back nearer the line than the street: the lot between the line and its street)
 const COIN_PARKS = [
   { s:[2454.3, 2463.4], side:-1, d:[17.5, 27], cars:[0, 1, 0], corner:1 },              // before 桜台, on the lane by the line
-  { s:[4376.6, 4392.9], side:-1, d:[9.05, 20.5], cars:[1, 0, 1, 1, 0, 0], corner:1 } ];   // 大学前–運動公園前, beside the shop
+  { s:[4376.6, 4392.9], side:-1, d:[9.05, 20.5], cars:[1, 0, 1, 1, 0, 0], corner:1 },   // 大学前–運動公園前, beside the shop
+  { s:[8405, 8428.5], side:1, d:[23.6, 11.6], cars:[1, 0, 1, 1, 0, 0, 1, 0], corner:1 } ];   // (V557) 東雲, on the station road beside the station's bicycle stand
 const CP_SH = 612;   // the sign's own height as drawn, for 236 across (pressed into its cell, 512)
 function coinParkMat(){
   const F = (x, t, w, size, max, cx, cy, col) => { x.fillStyle = col; cfFit(x, t, w, size, max); x.fillText(t, cx, cy); };
@@ -12199,7 +12201,7 @@ function coinParkMat(){
     x.fillStyle = night ? '#9fd4ff' : '#7fb4dc'; x.fillRect(px + 16, py + 46, 88, 54);
     if (!night){ x.fillStyle = '#4a5056'; x.fillRect(px + 12, py + 110, 96, 60); x.fillStyle = '#15181a'; x.fillRect(px + 22, py + 120, 44, 6); x.fillRect(px + 80, py + 118, 5, 14); x.fillRect(px + 22, py + 140, 60, 20);
       x.fillStyle = '#c9ced2'; x.fillRect(px + 8, py + 196, 104, 3); }
-    for (let k = 0; k < 6; k++){ const [a, b, w, h] = CP_UV.n(k); x.fillStyle = night ? '#000000' : '#ffffff'; x.fillRect(a, b, w, h); if (!night) F(x, String(k + 1), '900', 46, 50, a + w / 2, b + h / 2 + 2, '#1748a0'); }
+    for (let k = 0; k < 8; k++){ const [a, b, w, h] = CP_UV.n(k); x.fillStyle = night ? '#000000' : '#ffffff'; x.fillRect(a, b, w, h); if (!night) F(x, String(k + 1), '900', 46, 50, a + w / 2, b + h / 2 + 2, '#1748a0'); }
     const L = CP_UV.lamp; x.fillStyle = '#fff6df'; x.fillRect(L[0], L[1], L[2], L[3]); x.restore(); };
   return litPanelMat('coinPark', 1024, 1024, paint(false), '#ffffff', paint(true));
 }
@@ -12209,14 +12211,14 @@ function coinParkMat(){
 // { misc, flats (G.box), V (vehParts) }; y: the ground
 // strip: the bays against the other end, the sign and the machine in what is left at this one, clear of the way in
 function coinPark(g, K, o, sa, sb, sd, da, db, y, cars, corner, strip){
-  const D = db - da, n = cars.length, sm = (sa + sb) / 2, b0 = !strip ? sm - n * 1.25 : corner > 0 ? sa + 0.15 : sb - 0.15 - n * 2.5, bv = D - 5.2, top = y + 0.09;
-  const bx = (m, s, v, yc, ls, h, lv, col, tilt) => { const q = at(s, sd * (da + v), o); putR(m, q.x, y + yc - (m.geometry === G.boxB ? h / 2 : 0), q.z, -q.h, tilt || 0, ls, h, lv, col); };
+  const D = Math.abs(db - da), e = db < da ? -1 : 1, n = cars.length, sm = (sa + sb) / 2, b0 = !strip ? sm - n * 1.25 : corner > 0 ? sa + 0.15 : sb - 0.15 - n * 2.5, bv = D - 5.2, top = y + 0.09;
+  const bx = (m, s, v, yc, ls, h, lv, col, tilt) => { const q = at(s, sd * (da + e * v), o); putR(m, q.x, y + yc - (m.geometry === G.boxB ? h / 2 : 0), q.z, -q.h, tilt || 0, ls, h, lv, col); };
   bx(K.flats, sm, D / 2, 0.03, sb - sa, 0.12, D, '#54585c');
   for (let k = 0; k <= n; k++) bx(K.flats, b0 + k * 2.5, bv + 2.5, 0.1, 0.1, 0.04, 5, '#e8e8e4');
   const P = [], N = [], U = [], I = [];
   // a picture on (s, v), yc its middle's height, facing f: 's+', 's-' or 'st' (the street)
-  const face = (s, v, yc, w, h, f, [px, py, pw, ph]) => { const q = at(s, sd * (da + v), o), c = Math.cos(q.h), sn = Math.sin(q.h);
-    const [nx, nz] = f === 's+' ? [c, sn] : f === 's-' ? [-c, -sn] : [sd * sn, -sd * c], b = P.length / 3;
+  const face = (s, v, yc, w, h, f, [px, py, pw, ph]) => { const q = at(s, sd * (da + e * v), o), c = Math.cos(q.h), sn = Math.sin(q.h);
+    const [nx, nz] = f === 's+' ? [c, sn] : f === 's-' ? [-c, -sn] : [sd * e * sn, -sd * e * c], b = P.length / 3;
     for (const [i, j] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]){ P.push(q.x + nz * i * w / 2, y + yc + j * h / 2, q.z - nx * i * w / 2); N.push(nx, 0, nz);
       U.push((px + pw * (i + 1) / 2) / 512, 1 - (py + ph * (1 - j) / 2) / 512); }
     I.push(b, b + 1, b + 2, b, b + 2, b + 3); };
@@ -12225,8 +12227,8 @@ function coinPark(g, K, o, sa, sb, sd, da, db, y, cars, corner, strip){
     bx(K.misc, s, bv + 2.6, 0.12, 1.0, 0.06, 0.55, '#8a9096');                                             // the lock plate: up under a car
     if (cars[k]) bx(K.misc, s, bv + 2.6, 0.2, 0.5, 0.03, 0.5, '#e0b828', 0.45); else bx(K.misc, s, bv + 2.6, 0.16, 0.9, 0.03, 0.45, '#e0b828');
     bx(K.misc, s, D - 0.1, 0.8, 0.44, 0.38, 0.03, '#ffffff'); face(s, D - 0.13, 0.8, 0.4, 0.35, 'st', CP_UV.n(k));
-    if (cars[k]){ const q = at(s, sd * (da + bv + 2.45), o), h = hash2(Math.round(s * 3) + 5, Math.round(da) + 13);
-      vehicle(K.V, q.x, top, q.z, -q.h + Math.PI / 2 * sd, h < 0.4 ? 'tall' : 'car', PAL.car[Math.floor(hash2(Math.round(s * 5) + 3, 59) * PAL.car.length)]); } }
+    if (cars[k]){ const q = at(s, sd * (da + e * (bv + 2.45)), o), h = hash2(Math.round(s * 3) + 5, Math.round(da) + 13);
+      vehicle(K.V, q.x, top, q.z, -q.h + Math.PI / 2 * sd * e, h < 0.4 ? 'tall' : 'car', PAL.car[Math.floor(hash2(Math.round(s * 5) + 3, 59) * PAL.car.length)]); } }
   // the fence, 0.8 m: along the back and both ends, and the corner's front
   const FC = '#c9cdd0', run = (s0, v0, s1, v1) => { const L = Math.hypot(s1 - s0, v1 - v0), m = Math.max(1, Math.round(L / 2)), al = Math.abs(s1 - s0) > 0.01;
     for (let i = 0; i <= m; i++) bx(K.misc, s0 + (s1 - s0) * i / m, v0 + (v1 - v0) * i / m, 0.4, 0.06, 0.8, 0.06, FC);
