@@ -12232,8 +12232,9 @@ function coinPark(g, K, o, sa, sb, sd, da, db, y, cars, corner, strip){
   run(sa, D, sb, D); run(sa, 0.2, sa, D); run(sb, 0.2, sb, D); run(cf, 0.2, c1, 0.2);
   // the sign on its post across the street's way, read from both ways along it; the pay machine under a small roof
   const ss = c1 - corner * 0.45, ms = c1 - corner * (strip ? 0.8 : 2.2);
-  bx(K.misc, ss, 0.95, 0.85, 0.12, 1.7, 0.12, '#8a9096'); const SH = 1.1 * CP_SH / 236, sy = 1.61 + SH / 2;
-  bx(K.misc, ss, 0.95, sy, 0.2, SH + 0.07, 1.16, '#1748a0'); face(ss + 0.12, 0.95, sy, 1.1, SH, 's+', CP_UV.sign); face(ss - 0.12, 0.95, sy, 1.1, SH, 's-', CP_UV.sign);
+  const sv = strip ? 0.6 : 0.95;   // (V555, ユーザー: 隣の家の影で見えない — between houses the board right at the street's edge, as real ones)
+  bx(K.misc, ss, sv, 0.85, 0.12, 1.7, 0.12, '#8a9096'); const SH = 1.1 * CP_SH / 236, sy = 1.61 + SH / 2;
+  bx(K.misc, ss, sv, sy, 0.2, SH + 0.07, 1.16, '#1748a0'); face(ss + 0.12, sv, sy, 1.1, SH, 's+', CP_UV.sign); face(ss - 0.12, sv, sy, 1.1, SH, 's-', CP_UV.sign);
   bx(K.misc, ms, 2.7, 0.84, 0.6, 1.5, 0.45, '#dfe2e4'); bx(K.misc, ms, 2.7, 0.12, 0.9, 0.1, 0.75, '#a9adb0'); face(ms, 2.45, 0.9, 0.56, 1.213, 'st', CP_UV.pay);
   for (const e of [-0.6, 0.6]) bx(K.misc, ms + e, 3.0, 1.1, 0.06, 2.2, 0.06, '#8a9096');
   bx(K.misc, ms, 2.55, 2.23, 1.4, 0.08, 1.2, '#1748a0');
