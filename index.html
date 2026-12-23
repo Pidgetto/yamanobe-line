@@ -617,7 +617,7 @@ const STATIONS = [
   { name:'新田',       kana:'しんでん',               roman:'Shinden',      stop:6700, depot:true, bus:'empty', road:{ a:-228, b:240, tee:true, screen:true, cap:true, gap:[6420] } },   // (V440: b 140 → 240, the town on to 6.896 km on the right)   // (its road from the crossing, 6420)
   { name:'東雲',       kana:'しののめ',               roman:'Shinonome',      stop:8500, mall:true, deck:true, style:'B', road:{ a:-140, b:140, tee:true, screen:true, out:0, inset:3, cap:true, style:'town' } },   // (V425: out 50 → 0 — beyond the road's ends the area's rows, RN_AREAS)
   { name:'川原',       kana:'かわはら',               roman:'Kawahara',       stop:10550, side:'L', bus:true, road:{ a:-140, b:140, cap:true, screen:true, gap:[10415] }, fillOpp:true },   // (fillOpp: its town on the side track's side up beside the platform)
-  { name:'山ノ辺',     kana:'やまのべ',               roman:'Yamanobe',       stop:13350, bus:true, road:{ a:-140, b:100, turn:40, screen:true, town:{ main:6, opp:-27, oppSt:-70, end:150 } } }   // (town: STATION_TOWN)
+  { name:'山ノ辺',     kana:'やまのべ',               roman:'Yamanobe',       stop:13350, bus:true, cpBefore:true, road:{ a:-140, b:100, turn:40, screen:true, town:{ main:6, opp:-27, oppSt:-70, end:150 } } }   // (town: STATION_TOWN; V559, cpBefore: a car park right by the forecourt on its 汐見 side — no pavement strip there, the bicycle stand on the other side)
 ];
 const LAST = STATIONS.length - 1;
 // (V257, ユーザー: 本町のホームから改札へ下りる階段、折り返さずまっすぐ) 本町's stair, from its stop: the way in at the
@@ -10391,11 +10391,11 @@ function buildStations(g, s0, s1, o){
       face(lampWashOnce(entranceMat('stationA', 2, '出入口', LINE_COL, '#e8e4dc')), s, pf, y0 + 1.35, 4.2, 2.7, sgn);
       { const q = at(s, pf + sgn * 0.82, o), cm = new THREE.Mesh(G.plane, clockFace.mat); cm.scale.set(0.9, 0.9, 1);   // on the porch gable
         cm.position.set(q.x, y0 + 4.55, q.z); cm.rotation.y = Math.atan2(-Math.sin(q.h) * sgn, Math.cos(q.h) * sgn); g.add(cm); }
-      forecourt(s, pf, w, y0, sgn);
+      forecourt(s, pf, w, y0, sgn, st.cpBefore ? s + w / 2 + 7 : undefined);
       // opp: the road runs on the far side of the line (no forecourt there), at the ground's own height
       // (V335: its inner edge stRoadIn — the net's as well)
       if (st.road) st.road.opp ? stationRoad(s, -sgn * stRoadIn(st), groundH(s, -sgn * 27), -sgn, st.road) : stationRoad(s, sgn * stRoadIn(st), y0, sgn, st.road);
-      if (st.bus) busStopAt(s, pf + sgn * 9, y0, sgn, st.bus !== 'empty');
+      if (st.bus) busStopAt(s, pf + sgn * 9, y0, sgn, st.bus !== 'empty', st.cpBefore ? 0 : -30);
       // walk: a footpath along the line from the forecourt to the crossing at s = walk, with two lamps
       if (st.walk){ const a = st.walk + (CROSSING_ROAD[st.walk] ? CROSSING_ROAD[st.walk].w / 2 : 3), b = s - w / 2 - 5, q = at((a + b) / 2, sgn * 20, o);
         put0(g, G.box, M.asphalt, q.x, y0 + 0.05, q.z, -q.h, b - a + 0.5, 0.1, 3, '#cfc7b6');
@@ -10713,9 +10713,9 @@ function buildStations(g, s0, s1, o){
       for (const m of [asp, ln]){ m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; g.add(m); }
     }
     // bus stop by the station road: a strip of pavement on the forecourt side, the shelter and sign 20 m along, a lamp
-    // over the stop, and a bus waiting (bus = false: the stop only)
-    function busStopAt(s, dIn, y0, sgn, bus){
-      const pv = at(s, dIn - sgn * 1.5, o); put0(g, G.box, M.asphalt, pv.x, y0 + 0.05, pv.z, -pv.h, 60, 0.1, 3, '#cfc7b6');
+    // over the stop, and a bus waiting (bus = false: the stop only); the strip from s + sa (V559) to s + 30
+    function busStopAt(s, dIn, y0, sgn, bus, sa = -30){
+      const pv = at(s + (sa + 30) / 2, dIn - sgn * 1.5, o); put0(g, G.box, M.asphalt, pv.x, y0 + 0.05, pv.z, -pv.h, 30 - sa, 0.1, 3, '#cfc7b6');
       busShelter(g, o, s + 20, dIn - sgn * 1.6, y0 + 0.1, -sgn, -6);
       const l = at(s + 28, dIn - sgn * 0.6, o), a = at(s + 20, dIn + sgn * 1.5, o), L = Math.hypot(a.x - l.x, a.z - l.z);
       streetLamp(K, l.x, y0 + 0.1, l.z, (a.x - l.x) / L, (a.z - l.z) / L, 7, 1.5, 8, [a.x, a.z]);
@@ -12177,7 +12177,7 @@ const COIN_PARKS = [
   { s:[4376.6, 4392.9], side:-1, d:[9.05, 20.5], cars:[1, 0, 1, 1, 0, 0], corner:1 },   // 大学前–運動公園前, beside the shop
   { s:[8405, 8428.5], side:1, d:[23.6, 11.6], cars:[1, 0, 1, 1, 0, 0, 1, 0], corner:1 },   // (V557) 東雲, on the station road beside the station's bicycle stand
   { s:[6682, 6698], side:1, d:[26.05, 14.05], cars:[1, 0, 1, 1, 0], corner:-1 },              // (V558) 新田, beyond its bus stop
-  { s:[13250.3, 13269], side:1, d:[26.05, 14.05], cars:[0, 1, 0, 0, 1, 0], corner:1 } ];      // (V558) 山ノ辺, beside its bicycle stand
+  { s:[13267.25, 13285.95], side:1, d:[26.05, 14.05], cars:[0, 1, 0, 0, 0, 1], corner:1 } ];   // (V558) 山ノ辺, (V559) right by its forecourt (cpBefore)
 const CP_SH = 612;   // the sign's own height as drawn, for 236 across (pressed into its cell, 512)
 function coinParkMat(){
   const F = (x, t, w, size, max, cx, cy, col) => { x.fillStyle = col; cfFit(x, t, w, size, max); x.fillText(t, cx, cy); };
