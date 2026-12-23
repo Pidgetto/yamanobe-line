@@ -14172,7 +14172,7 @@ function* buildLandmarks(g, s0, s1, o){
   // escalators beside them (esc: their middles), all under a roof of their own (roof: its d range), a sign over the foot.
   const footBridge = (FB, W, d0, d1, cols, jt, out) => {
     const p = at(FB, 0, o), yaw = -p.h, fy = p.y + FOOTBRIDGE_Y, yF = fy + 0.3, hw = W / 2, dm = (d0 + d1) / 2, len = d1 - d0;
-    const K = inst(G.box, M.inst, 620), KG = inst(G.box, FB_GL, 80), KI = inst(G.box, FB_IN, 12), KS = inst(G.box, FB_ST, 170), KL = inst(G.box, M.lamp, 60);
+    const K = inst(G.box, M.inst, 700), KC = inst(new THREE.CircleGeometry(0.31, 12, -Math.PI / 2, Math.PI), FB_GL, 8), KG = inst(G.box, FB_GL, 80), KI = inst(G.box, FB_IN, 12), KS = inst(G.box, FB_ST, 170), KL = inst(G.box, M.lamp, 60);
     const WL = '#ebe8e0', ST = '#8a9299', CC = '#cfcac0', DK = '#39424a';
     // a box centred at (ds along the line from FB, dd across, y up), turned up by tl toward higher s
     const bx = (k, ds, dd, y, sx, sy, sz, col, tl) => { const [x, z] = fpos(p, ds, dd); putR(k, x, y, z, yaw, tl || 0, sx, sy, sz, col); };
@@ -14218,8 +14218,11 @@ function* buildLandmarks(g, s0, s1, o){
     for (const d of out.esc || []){ const x1 = x0 - 1.6, run = rise / Math.tan(Math.PI / 6), xl = x1 - run, xe = xl - 2.2, tl = Math.PI / 6, L = Math.hypot(run, rise), cx = (x1 + xl) / 2, cy = (yF + yB) / 2, n = Math.round(rise / 0.2);
       bx(K, cx, d, cy - 0.5, L + 0.2, 0.8, 1.5, '#bcc3c7', tl); bx(K, (x0 + x1) / 2, d, yF - 0.42, 1.6, 0.8, 1.5, '#bcc3c7'); bx(K, (x0 + x1) / 2, d, yF + 0.0, 1.6, 0.06, 1.05, '#5a6369'); bx(K, (xl + xe) / 2, d, yB + 0.04, 2.3, 0.1, 1.54, '#5a6369');
       for (let i = 0; i < n; i++) bx(KS, x1 - (i + 0.5) * run / n, d, yF - (i + 1) * rise / n - 0.02, run / n + 0.02, 0.24, 1.0, i % 2 ? '#4a5257' : '#3f464b');
-      for (const e of [-0.64, 0.64]) for (const [a, ya, b, yb] of [[xl, yB, x1, yF], [x1, yF, x0 + 0.5, yF], [xe, yB, xl, yB]]){ const l = Math.hypot(b - a, yb - ya), t = Math.atan2(yb - ya, b - a), mx = (a + b) / 2, my = (ya + yb) / 2;
-        bx(K, mx, d + e, my + 0.12, l, 0.34, 0.16, '#d5dadd', t); bx(KG, mx, d + e, my + 0.58, l, 0.62, 0.05, null, t); bx(K, mx, d + e, my + 0.93, l + 0.05, 0.1, 0.12, '#1f2428', t); } }
+      for (const e of [-0.64, 0.64]) for (const [a, ya, b, yb] of [[xl, yB, x1, yF], [x1, yF, x0 + 0.17, yF], [xe + 0.33, yB, xl, yB]]){ const l = Math.hypot(b - a, yb - ya), t = Math.atan2(yb - ya, b - a), mx = (a + b) / 2, my = (ya + yb) / 2;
+        bx(K, mx, d + e, my + 0.12, l, 0.34, 0.16, '#d5dadd', t); bx(KG, mx, d + e, my + 0.58, l, 0.62, 0.05, null, t); bx(K, mx, d + e, my + 0.93, l + 0.05, 0.1, 0.12, '#1f2428', t); }
+      // at either end the handrail turns down in a half circle and back into the skirt, the glass rounded with it (V568)
+      for (const e of [-0.64, 0.64]) for (const [c, yc, q] of [[x0 + 0.17, yF, 1], [xe + 0.33, yB, -1]]){ bx(KC, c, d + e, yc + 0.58, 1, 1, 1, null, q > 0 ? 0 : Math.PI);
+        for (let i = 0; i < 8; i++){ const a = Math.PI * (0.5 - (i + 0.5) / 8); bx(K, c + q * 0.33 * Math.cos(a), d + e, yc + 0.6 + 0.33 * Math.sin(a), 0.155, 0.1, 0.12, '#1f2428', q * (a - Math.PI / 2)); } } }
     // the roof over them, down along the stairs, on posts either side with a beam across at each pair
     { const [ra, rb] = out.roof, xs = x0 - 0.4, xf = foot + 1, xz = foot - 1.6, yT = yF + 2.76, yL = yB + 3.2, yAt = q => q > xs ? yT : q < xf ? yL : yT + (yL - yT) * (xs - q) / (xs - xf);
       roofPc(xs, yT, -hw - 0.2, yT, ra, rb, 0.16); roofPc(xf, yL, xs, yT, ra, rb, 0.16); roofPc(xz, yL, xf, yL, ra, rb, 0.16);
@@ -14236,7 +14239,7 @@ function* buildLandmarks(g, s0, s1, o){
       for (const q of [yB + 2.75, yF - 0.2, yF + 2.9]) for (const e of [-1, 1]){ bx(K, c, d + e * S, q, 2 * S, 0.3, 0.14, ST); bx(K, c + e * S, d, q, 0.14, 0.3, 2 * S, ST); }
       bx(K, c, d, T + 0.12, 2 * S + 0.6, 0.24, 2 * S + 0.6, '#7b8791'); bx(KI, c, d, yF + 1.15, 1.9, 2.3, 1.9, '#dfe3e2');
       bx(K, c, d + S + 0.02, yB + 1.12, 1.5, 2.3, 0.16, '#9fb0ba'); bx(K, c, d + S + 0.11, yB + 1.1, 0.04, 2.1, 0.02, DK); }
-    kitAdd(K, KI, KS, KL, KG);
+    kitAdd(K, KI, KS, KL, KG); if (KC.count) kitAdd(KC);
     return { p, yF, fy, bx, KI };
   };
   // 運動公園前: from the station building (left) a promenade to the square in front of 汐見スタジアム, the stadium's
