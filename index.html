@@ -11057,7 +11057,8 @@ function buildStations(g, s0, s1, o){
           for (const x of [G0, G1]) post(P(x), 1.05, 0.08);
           panel(P(X0), P(G0), 1.1, 1.0, 1); panel(P(G1), P(-2.0), 1.1, 1.0, 3);
           panel(P(G0 + 0.04), P(G1 - 0.04), 1.12, 0.95, 1);                                    // the gate, hung a little clear of the floor
-          { const q = at(Es - e * 0.04, D((G0 + G1) / 2), o); g.add(faceMesh(pfSignMat(), 0.36, 0.24, q.x, q.y + 1.1 + 0.62, q.z, -q.dx * e, -q.dz * e)); }
+          { const q = at(Es - e * 0.04, D((G0 + G1) / 2), o); g.add(faceMesh(pfSignMat(), 0.36, 0.24, q.x, q.y + 1.1 + 0.62, q.z, -q.dx * e, -q.dz * e));
+            const b = at(Es - e * 0.028, D((G0 + G1) / 2), o); put(FK, b.x, b.y + 1.1 + 0.62, b.z, -b.h, 0.012, 0.24, 0.36, '#b4babd'); }   // (V571, ユーザー: 外側から見ると描かれていない) its plate, seen from outside through the bars
           // the stair: from the platform's top down to the ground beyond the end, 0.8 m wide behind the gate
           const xm = D((G0 + G1) / 2), top = at(E, xm, o), yTop = top.y + 1.1;
           // (V254: at 本町, on the viaduct, down to its deck beyond the end — VIA_TOP, 0.65 under the rails)
@@ -11744,7 +11745,7 @@ function depotYard(g, c, o){
       for (const t of [0.1, 1.9]) put(SC, m.x, y + t, m.z, yaw, gB - gA - 0.3, 0.06, 0.06, FCOL);
       box(SC, (gA + gB) / 2, dF, y + 1.0, 0.06, 1.9, 0.06, FCOL);
       for (const [u, uv] of [[gA + 1.2, [0, 0, 0.5, 0.5]], [gA + 2.3, [0.5, 0, 1, 0.5]]]){ const p = at(u, dF - 0.06, o), ch = Math.cos(p.h), sh = Math.sin(p.h);
-        SS.push({ x:p.x, y:y + 1.35, z:p.z, nx:sh, nz:-ch, w:0.6, h:0.6, uv }); } }
+        SS.push({ x:p.x, y:y + 1.35, z:p.z, nx:sh, nz:-ch, w:0.6, h:0.6, uv }); box(SC, u, dF - 0.045, y + 1.35, 0.6, 0.6, 0.012, '#b4babd'); } }   // (V571: their plates, seen from inside)
     // the drive from the street (its edge 46 m out) to the gate
     { const d0 = -46.5, sm = (gA + gB) / 2; box(SB, sm, (dF + d0) / 2, Math.min(gyS(sm, dF), gyS(sm, d0)) - 0.28, gB - gA + 1, 0.34, dF - d0, '#5d6165'); }
     const tm = textMat('ssSigns1', 512, 512, (cx, w, h) => {
