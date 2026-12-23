@@ -12161,7 +12161,7 @@ function chainGlassFront(r, L, W, H, stripes){
   if (stripes) for (const a of [0, W - 0.6]){ r(a, 0, 0.6, gt, L('#1f2f6b')); r(a + 0.2, 0, 0.2, gt, L('#ef6a2b')); }
 }
 // one shop front, W x H metres: by day as painted, after dark only the glass (and whatever L gives a night colour)
-// (V549, ユーザー: 半端な空き地をコインパーキングに) クイックパーキング (a made-up name), a small coin car park. Its sign, the pay
+// (V549, ユーザー: 半端な空き地をコインパーキングに) a small coin car park (V550, ユーザー: 名前はごちゃごちゃして見づらい — no name on it). Its sign, the pay
 // machine's face, the bays' number plates and the lamp's face in one picture, on one mesh: one draw a car park.
 // CP_UV: each one's place in the picture, in pixels [x, y, w, h]
 const CP_UV = { sign:[0, 0, 236, 512], pay:[244, 0, 120, 260], lamp:[376, 200, 60, 40], n:k => [372 + (k % 2) * 70, 4 + Math.floor(k / 2) * 62, 64, 56] };
@@ -12169,11 +12169,11 @@ function coinParkMat(){
   const F = (x, t, w, size, max, cx, cy, col) => { x.fillStyle = col; cfFit(x, t, w, size, max); x.fillText(t, cx, cy); };
   const paint = night => x => {
     const S = 2; x.save(); x.scale(S, S); x.textAlign = 'center'; x.textBaseline = 'middle';
-    x.fillStyle = '#ffd21e'; x.fillRect(0, 0, 236, 512);                                                // the sign: P, the name, the prices, 空
-    x.fillStyle = '#1748a0'; x.fillRect(10, 10, 216, 178); F(x, 'P', '900', 176, 200, 118, 106, '#ffffff');
-    F(x, 'クイック', '900', 50, 206, 118, 218, '#1748a0'); F(x, 'パーキング', '900', 46, 212, 118, 264, '#1748a0');
-    x.fillStyle = '#ffffff'; x.fillRect(10, 294, 216, 122);
-    F(x, '30分 100円', '900', 42, 204, 118, 322, '#d01c1c'); F(x, '最大料金 24時間', '700', 24, 200, 118, 358, '#222222'); F(x, '600円', '900', 48, 200, 118, 391, '#d01c1c');
+    x.fillStyle = '#ffd21e'; x.fillRect(0, 0, 236, 512);                                                // the sign: P, the prices, 空
+    x.fillStyle = '#1748a0'; x.fillRect(10, 10, 216, 192); F(x, 'P', '900', 196, 200, 118, 114, '#ffffff');
+    x.fillStyle = '#ffffff'; x.fillRect(10, 210, 216, 204);
+    F(x, '30分', '800', 38, 200, 118, 234, '#222222'); F(x, '100円', '900', 72, 204, 118, 284, '#d01c1c');
+    x.fillStyle = '#c8ccd0'; x.fillRect(22, 320, 192, 2); F(x, '24時間最大', '800', 34, 200, 118, 342, '#222222'); F(x, '600円', '900', 66, 204, 118, 386, '#d01c1c');
     x.fillStyle = '#101412'; x.fillRect(10, 424, 216, 80); F(x, '空', '900', 70, 200, 118, 466, '#3dff7a');
     const [px, py, pw, ph] = CP_UV.pay;                                                               // the pay machine's face
     x.fillStyle = night ? '#000000' : '#e9ebec'; x.fillRect(px, py, pw, ph);
