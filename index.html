@@ -12170,11 +12170,17 @@ function coinParkMat(){
   const paint = night => x => {
     const S = 2; x.save(); x.scale(S, S); x.textAlign = 'center'; x.textBaseline = 'middle';
     x.fillStyle = '#ffd21e'; x.fillRect(0, 0, 236, 512);                                                // the sign: P, the prices, 空
-    x.fillStyle = '#1748a0'; x.fillRect(10, 10, 216, 192); F(x, 'P', '900', 196, 200, 118, 114, '#ffffff');
-    x.fillStyle = '#ffffff'; x.fillRect(10, 210, 216, 204);
-    F(x, '30分', '800', 38, 200, 118, 234, '#222222'); F(x, '100円', '900', 72, 204, 118, 284, '#d01c1c');
-    x.fillStyle = '#c8ccd0'; x.fillRect(22, 320, 192, 2); F(x, '24時間最大', '800', 34, 200, 118, 342, '#222222'); F(x, '600円', '900', 66, 204, 118, 386, '#d01c1c');
-    x.fillStyle = '#101412'; x.fillRect(10, 424, 216, 80); F(x, '空', '900', 70, 200, 118, 466, '#3dff7a');
+    x.fillStyle = '#1748a0'; x.fillRect(10, 10, 105, 104); F(x, 'P', '900', 108, 96, 62, 67, '#ffffff');
+    x.fillStyle = '#101412'; x.fillRect(121, 10, 105, 104); F(x, '空', '900', 82, 96, 173, 65, '#3dff7a');
+    // (V551, ユーザー: 料金部分の見やすさを工夫 — each price a block of its own: what it is for white on a blue band, the
+    // figures red on white as large as the board takes, drawn taller than wide, 円 small beside them)
+    for (const [y0, t, v] of [[122, '30分', '100'], [316, '24時間最大', '600']]){
+      x.fillStyle = '#1748a0'; x.fillRect(10, y0, 216, 46); F(x, t, '900', 38, 206, 118, y0 + 25, '#ffffff');
+      x.fillStyle = '#ffffff'; x.fillRect(10, y0 + 46, 216, 142);
+      cfFit(x, v, '900', 110, 162); const w = x.measureText(v).width, a = 118 - (w + 44) / 2; x.save(); x.translate(a, y0 + 172); x.scale(1, 1.36);
+      x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.fillStyle = '#d01c1c'; x.fillText(v, 0, 0); x.restore();
+      x.save(); x.textAlign = 'left'; x.textBaseline = 'alphabetic'; x.font = '900 42px ' + CF_SANS; x.fillStyle = '#d01c1c'; x.fillText('円', a + w + 3, y0 + 172); x.restore(); }
+
     const [px, py, pw, ph] = CP_UV.pay;                                                               // the pay machine's face
     x.fillStyle = night ? '#000000' : '#e9ebec'; x.fillRect(px, py, pw, ph);
     x.fillStyle = '#1748a0'; x.fillRect(px, py, pw, 34); F(x, '精算機', '800', 24, 100, px + pw / 2, py + 18, '#ffffff');
