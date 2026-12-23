@@ -1542,9 +1542,13 @@ scene.fog = new THREE.Fog(0xcfe0ea, 250, 1800);
 // shares the one object (UniformsUtils.clone keeps a plain object by reference).
 // (V565) FOGSUN: x, y the sun's bearing, z how far the haze takes FOGANTI's colour away from it (the evening: orange only
 // toward the sun, violet across from it, as the sky's foot there, TOD.eve skyB); elsewhere 0, one colour all round.
+// (V566, ユーザー: 大雨は雨に煙るように) FOGRAIN: the rain itself between the eye and things, from close by on (FOGRAIN.w: how
+// thick, per metre; 0 = no rain): thicker near the ground, where it splashes up, and uneven, in sheets that drift by
+// (x, y, z: where the three waves of them stand, moved on by rainFx). The far end of the haze stays where it was.
+const FOGRAIN = { x:0, y:0, z:0, w:0 };
 const FOGMTN = { x:0, y:0, z:0, w:0 }, FOGSUN = { x:0, y:0, z:0, w:0 }, FOGANTI = { x:0, y:0, z:0 };
 const SUNWARD = [-0.35, 0.85];   // (cosine of the bearing from the sun: all the far side's colour below the first, all the sun's above the second)
-for (const k in THREE.ShaderLib){ const u = THREE.ShaderLib[k].uniforms; if (u && u.fogNear){ u.fogMtn = { value:FOGMTN }; u.fogSun = { value:FOGSUN }; u.fogAnti = { value:FOGANTI }; } }
+for (const k in THREE.ShaderLib){ const u = THREE.ShaderLib[k].uniforms; if (u && u.fogNear){ u.fogMtn = { value:FOGMTN }; u.fogSun = { value:FOGSUN }; u.fogAnti = { value:FOGANTI }; u.fogRain = { value:FOGRAIN }; } }
 THREE.ShaderChunk.fog_pars_vertex += '\n#ifdef USE_FOG\nvarying vec3 vFogW;\n#endif';
 THREE.ShaderChunk.fog_vertex += '\n#ifdef USE_FOG\n  vec3 fogT = mvPosition.xyz - viewMatrix[3].xyz;\n' +
   '  vFogW = vec3(dot(viewMatrix[0].xyz, fogT), dot(viewMatrix[1].xyz, fogT), dot(viewMatrix[2].xyz, fogT));\n#endif';
@@ -1552,11 +1556,14 @@ THREE.ShaderChunk.fog_vertex += '\n#ifdef USE_FOG\n  vec3 fogT = mvPosition.xyz 
 // past 600 m goes on as the scene's (slope 0.81 there) and levels off toward 600 + 894 m — as haze does, growing fast near
 // and slowly far: a wooded slope at 500 m and a mountain at 1.5–2 km now differ clearly (fog 0.1 against 0.55–0.65),
 // while the far ridges keep what they had (4 km 0.87, as with the quarter). fogSat: that distance, for weight w.
-THREE.ShaderChunk.fog_pars_fragment += '\n#ifdef USE_FOG\nvarying vec3 vFogW;\nuniform vec4 fogMtn, fogSun;\nuniform vec3 fogAnti;\n' +
+THREE.ShaderChunk.fog_pars_fragment += '\n#ifdef USE_FOG\nvarying vec3 vFogW;\nuniform vec4 fogMtn, fogSun, fogRain;\nuniform vec3 fogAnti;\n' +
+  'float fogAmt(float dE, float d){ float f = smoothstep(fogNear, fogFar, dE); if (fogRain.w > 0.0){ vec2 q = vFogW.xz * 0.6;\n' +
+  '  float n = sin(q.x * 0.045 + q.y * 0.02 + fogRain.x) + sin(q.y * 0.05 - q.x * 0.025 + fogRain.y) + sin((q.x + q.y) * 0.11 + fogRain.z) * 0.6;\n' +
+  '  f = 1.0 - (1.0 - f) * exp(-d * fogRain.w * (1.0 + 0.22 * n) * (1.0 + 0.7 * exp(-max(0.0, vFogW.y + 2.5) / 2.5))); }\n  return f; }\n' +
   'vec3 fogHor(){ return mix(fogColor, fogAnti, fogSun.z * (1.0 - smoothstep(-0.35, 0.85, dot(normalize(vFogW.xz + 1e-4), fogSun.xy)))); }\n' +
   'float fogSat(float d, float w){ return d < 600.0 ? d : mix(d, 600.0 + 894.0 * (1.0 - exp(-(d - 600.0) / 1100.0)), w); }\n' +
   'float fogDE(float d){ return fogSat(d, smoothstep(0.0, 800.0, dot(vFogW.xz - fogMtn.xy, fogMtn.zw))); }\n#endif';
-THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('smoothstep( fogNear, fogFar, fogDepth )', 'smoothstep( fogNear, fogFar, fogDE( fogDepth ) )').replace('gl_FragColor.rgb, fogColor', 'gl_FragColor.rgb, fogHor()');
+THREE.ShaderChunk.fog_fragment = THREE.ShaderChunk.fog_fragment.replace('smoothstep( fogNear, fogFar, fogDepth )', 'fogAmt( fogDE( fogDepth ), fogDepth )').replace('gl_FragColor.rgb, fogColor', 'gl_FragColor.rgb, fogHor()');
 function setFogMtn(){ const p = P(9500); FOGMTN.x = p.x - W.x; FOGMTN.y = p.z - W.z; FOGMTN.z = Math.cos(p.h); FOGMTN.w = Math.sin(p.h); }
 
 const skyGeo = new THREE.SphereGeometry(3500, 24, 36);   // rings 5° apart, fine enough for the evening glow
@@ -1618,7 +1625,7 @@ const WEATHER = {
   fair:{ name:'晴れ', cloud:0.34, sunK:1, shadow:true },
   cloudy:{ name:'曇り', cloud:1, sunK:0.15, shadow:false, dark:0, fogN:200, fogF:1500 },
   drizzle:{ name:'小雨', cloud:1, sunK:0.08, shadow:false, dark:0.22, fogN:120, fogF:1000, rain:0.4, grip:{ pow:3.0, brk:3.8 } },
-  rain:{ name:'大雨', cloud:1, sunK:0.05, shadow:false, dark:0.4, fogN:60, fogF:550, rain:1, grip:{ pow:2.5, brk:3.5 } }
+  rain:{ name:'大雨', cloud:1, sunK:0.05, shadow:false, dark:0.4, fogN:60, fogF:550, rain:1, mist:1 / 160, grip:{ pow:2.5, brk:3.5 } }
 };
 // Slipping and sliding on wet rails (a car of the Shōwa era): the grip varies a little along the line (GRIP_WOB, every
 // few tens of metres: how wet the rails are). Asked for more power than it gives, the wheels slip and the slip
@@ -1787,11 +1794,11 @@ const rainFx = (() => {
   g.setAttribute('pick', new THREE.Float32BufferAttribute(pick, 1));
   const mat = new THREE.ShaderMaterial({
     uniforms:{ camW:{ value:new THREE.Vector3() }, camL:{ value:new THREE.Vector3() }, fall:{ value:0 }, streak:{ value:new THREE.Vector3(0, 0.4, 0) },
-      amount:{ value:0 }, col:{ value:new THREE.Color('#c8d0d8') }, alpha:{ value:0.35 } },
-    vertexShader:`attribute float end, pick; uniform vec3 camW, camL, streak; uniform float fall, amount; varying float vA;
+      amount:{ value:0 }, col:{ value:new THREE.Color('#c8d0d8') }, alpha:{ value:0.35 }, box:{ value:RAIN_BOX } },
+    vertexShader:`attribute float end, pick; uniform vec3 camW, camL, streak; uniform float fall, amount, box; varying float vA;
       void main(){
-        const float B = ${RAIN_BOX.toFixed(1)};
-        vec3 p = vec3(mod(position.x - camW.x, B), mod(position.y - fall, B), mod(position.z - camW.z, B)) - vec3(B * 0.5, B * 0.35, B * 0.5);
+        float B = box, k = B / ${RAIN_BOX.toFixed(1)};
+        vec3 p = vec3(mod(position.x * k - camW.x, B), mod(position.y * k - fall, B), mod(position.z * k - camW.z, B)) - vec3(B * 0.5, B * 0.35, B * 0.5);
         vec3 w = camL + p + streak * end;
         vA = (1.0 - end * 0.7) * (1.0 - smoothstep(B * 0.3, B * 0.5, length(p.xz)));
         gl_Position = pick < amount ? projectionMatrix * viewMatrix * vec4(w, 1.0) : vec4(2.0, 2.0, 2.0, 1.0);
@@ -1804,6 +1811,11 @@ const rainFx = (() => {
     transparent:true, depthWrite:false
   });
   const lines = new THREE.LineSegments(g, mat); lines.frustumCulled = false; lines.visible = false; lines.renderOrder = 5; scene.add(lines);
+  // (V566) heavy rain: the same drops once more over a box three times as wide, the fine streaks of the rain farther
+  // off (all uniforms shared but how strong and how wide)
+  const farMat = mat.clone(); for (const k of ['camW', 'camL', 'fall', 'streak', 'amount', 'col']) farMat.uniforms[k] = mat.uniforms[k];
+  farMat.uniforms.box.value = RAIN_BOX * 3;
+  const far = new THREE.LineSegments(g, farMat); far.frustumCulled = false; far.visible = false; far.renderOrder = 4; scene.add(far);
   // the cab's windscreen (cab view only): drops gathering on the glass, and a wiper sweeping them off. Drawn after
   // the view (render): the view just drawn is copied to a texture (fb), and each drop, a little board on the screen,
   // shows the view round it upside down and shrunk, as a drop of water on glass does (a lens), with a darker rim and
@@ -1814,7 +1826,8 @@ const rainFx = (() => {
   // well: out and a little down near the edges, still straight down in the middle.
   // wiper: its angle from upright (rad, + to the right), the time into its stroke, whether it is moving; flips counts
   // its reversals (for the sound)
-  const DROPS = 1200, drops = [], wiper = { ang:-1.2, t:0, moving:false, flips:0, dir:1 };
+  const DROPS = 4200, drops = [], wiper = { ang:-1.2, t:0, moving:false, flips:0, dir:1 };
+  const GLASS_D = 1250;   // (mm: the eye 1.2 m behind the car's front, placeCamera)
   const WIPE_A = 1.2, STROKE = 0.7;   // (a stroke each way: 0.7 s)
   const oScene = new THREE.Scene(), oCam = new THREE.OrthographicCamera(0, 1, 1, 0, -1, 1), bufSize = new THREE.Vector2();
   let fb = null, show = false;
@@ -1878,7 +1891,8 @@ const rainFx = (() => {
   // (tx, ty: where its laid wet lines end; live: the line it is drawing on from there to itself; rot: the turn of
   // its board; dead: gone from the glass; run: how far it has run (its wander goes by it); wk: this line's width, a
   // little more or less)
-  const newDrop = (x, y, r) => ({ x, y, r, a:0, seed:rnd(), tear:0, kind:0, len:1, life:0, rot:0, tx:x, ty:y, live:null, dead:false, run:0, wk:1, hold:rnd() * 2, go:0.5 + rnd() });
+  // (new: just come, moved or grown: only these are tried for touching others)
+  const newDrop = (x, y, r) => ({ fresh:true, x, y, r, a:0, seed:rnd(), tear:0, kind:0, len:1, life:0, rot:0, tx:x, ty:y, live:null, dead:false, run:0, wk:1, hold:rnd() * 2, go:0.5 + rnd() });
   // a wet line s from (x0, y0) to (x1, y1), w wide (a little over at the ends, so the lines join)
   function lay(s, x0, y0, x1, y1, w){
     const lx = x1 - x0, ly = y1 - y0, ll = Math.hypot(lx, ly);
@@ -1886,22 +1900,27 @@ const rainFx = (() => {
   }
   function step(dt, amt, v){
     renderer.getDrawingBufferSize(bufSize); const Wd = bufSize.x, Hd = bufSize.y, dpr = renderer.getPixelRatio();
+    // (V566, ユーザー: 雨粒の大きさは運転士からガラスまでの距離を基準に) mm: the buffer's pixels to a millimetre on the glass,
+    // GLASS_D before the driver's eye — every size below goes by it, so drops are as big against the view on any screen
+    // (they went by the screen's pixels: some 4 times too big on a PC, 8 on a phone)
+    const mm = (camera.view ? camera.view.fullHeight : Hd / dpr) * dpr / 2 / Math.tan(camera.fov * Math.PI / 360) / GLASS_D, big = amt > 0.7;
     // new drops, small (the big ones come of drops running together): more when running into the rain, and twice
-    // as many in heavy rain (drizzle at 80 km/h some 55 a second, heavy rain some 270)
-    let n = dt * amt * (22 + v * 0.4) * (amt > 0.7 ? 5 : 2.5);
-    while (n > 0){ if (n >= 1 || rnd() < n) drops.push(newDrop(rnd() * Wd, rnd() * Hd, (2.5 + rnd() * rnd() * 7.5) * dpr)); n -= 1; }
+    // as many in heavy rain. On the glass 4–8 mm across in drizzle, mostly 5; 5–13 in heavy rain, mostly 6–7: a real
+    // drop of 1–2 mm spreads to 2–4 mm, a little more here so that it is still seen as a drop on a phone
+    let n = dt * amt * (22 + v * 0.4) * (big ? 26 : 24);
+    while (n > 0){ if (n >= 1 || rnd() < n) drops.push(newDrop(rnd() * Wd, rnd() * Hd, (big ? 2.4 + rnd() * rnd() * 4 : 2 + rnd() * rnd() * 2.2) * mm)); n -= 1; }
     // drops that touch run together (the size from the water in both, the place weighted by it), each looked for
     // only among the drops in its own and the next squares of a grid (cell) over the glass
-    const cell = 40 * dpr, grid = new Map(), key = (cx, cy) => (cx + 8) * 4096 + cy + 8;
+    const cell = 16 * mm, grid = new Map(), key = (cx, cy) => (cx + 8) * 4096 + cy + 8;
     for (const d of drops){ if (d.kind) continue; const k = key(Math.floor(d.x / cell), Math.floor(d.y / cell)); let g = grid.get(k); if (!g) grid.set(k, g = []); g.push(d); }
     let merged = false;
-    for (const A of drops){ if (A.kind || A.dead) continue; const cx = Math.floor(A.x / cell), cy = Math.floor(A.y / cell);
+    for (const A of drops){ if (A.kind || A.dead || !A.fresh) continue; A.fresh = false; const cx = Math.floor(A.x / cell), cy = Math.floor(A.y / cell);
       for (let ox = -1; ox <= 1; ox++) for (let oy = -1; oy <= 1; oy++){ const g = grid.get(key(cx + ox, cy + oy)); if (!g) continue;
         for (const B of g){ if (B === A || B.dead) continue;
           const dx = A.x - B.x, dy = A.y - B.y, rr = (A.r + B.r) * 0.8;
           if (dx * dx + dy * dy < rr * rr){ const wa = A.r ** 3, wb = B.r ** 3;   // (by the water in them: two alike, 1.26 times as big)
             A.x = (A.x * wa + B.x * wb) / (wa + wb); A.y = (A.y * wa + B.y * wb) / (wa + wb); A.r = Math.cbrt(wa + wb); A.a = Math.max(A.a, B.a);
-            A.seed = (A.seed + B.seed) % 1; A.tx = A.x; A.ty = A.y; A.live = null; B.dead = true; merged = true; } } } }
+            A.seed = (A.seed + B.seed) % 1; A.tx = A.x; A.ty = A.y; A.live = null; A.fresh = true; B.dead = true; merged = true; } } } }
     if (merged){ let j = 0; for (const d of drops) if (!d.dead) drops[j++] = d; drops.length = j; }
     // the bigger drops run, in fits and starts (hold: time left standing, go: time left running), the bigger and
     // the faster the train the faster, drawn out into a tear: straight down when standing; when running, out to
@@ -1909,16 +1928,16 @@ const rainFx = (() => {
     // the wet line runs on unbroken into its tail: the line it is drawing reaches to it every frame, and every half
     // a radius or so is left lying where it is and a new one begun, the drop a little smaller for it. (Its lines
     // fresh while it is drawing them, a little stronger at first, then fading.)
-    const f = Math.min(1, v / 80), rMin = (7 - 3 * f) * dpr;
+    const f = Math.min(1, v / 80), rMin = (5 - 2 * f) * mm;   // (runs from 10 mm across standing, 6 at 80 km/h)
     for (let i = drops.length - 1; i >= 0; i--){ const d = drops[i];
-      if (d.kind){ d.life -= dt; d.a = 0.85 * Math.min(1, d.life / 3); if (d.life <= 0){ d.dead = true; drops.splice(i, 1); } continue; }
+      if (d.kind){ d.life -= dt; d.a = 0.85 * Math.min(1, d.life / 2); if (d.life <= 0){ d.dead = true; drops.splice(i, 1); } continue; }
       d.a = Math.min(1, d.a + dt * 6);
       if (d.live && d.live.dead){ d.live = null; d.tx = d.x; d.ty = d.y; }
-      if (d.live) d.live.life = 4;
+      if (d.live) d.live.life = 2.5;
       let k = 0;
       if (d.r > rMin){
         if (d.hold > 0) d.hold -= dt;
-        else { k = ((d.r - rMin) / dpr + 1) * (2.6 + v * 0.06) * dpr * dt; d.go -= dt;
+        else { k = ((d.r - rMin) / mm * 0.6 + 1) * (4.4 + v * 0.1) * mm * dt; d.go -= dt;
           if (d.go <= 0){ d.hold = (0.3 + rnd() * 1.7) * (1 - 0.7 * f); d.go = 0.4 + rnd() * 1.6; } }
       }
       // (drawn out while it has a wet line behind it, even standing a moment between runs)
@@ -1930,15 +1949,15 @@ const rainFx = (() => {
         d.run += k;
         const wan = 0.2 * Math.sin(d.run / (d.r * 4) + d.seed * 6.3) + 0.1 * Math.sin(d.run / (d.r * 1.5) + d.seed * 17);
         const th = Math.max(-1, Math.min(1, (d.x - Wd / 2) / (Wd / 2))) * 1.2 * f + wan, ux = Math.sin(th), uy = -Math.cos(th);
-        d.x += ux * k; d.y += uy * k;
+        d.x += ux * k; d.y += uy * k; d.fresh = true;
         // the tear lies along its wet line (from where the line it is drawing begins), turning smoothly to it; just
         // set going, or the line still too short to tell, it takes the way it runs
         const lx = d.x - d.tx, ly = d.y - d.ty, ll = Math.hypot(lx, ly);
         if (d.tear < 0.1) d.rot = Math.atan2(-ux, uy);
         else if (ll > d.r * 0.15){ let da = Math.atan2(-lx / ll, ly / ll) - d.rot; da = Math.atan2(Math.sin(da), Math.cos(da)); d.rot += da * Math.min(1, dt * 10); }
-        if (!d.live){ d.live = Object.assign(newDrop(d.x, d.y, 1), { kind:1, life:4, a:0.85, rot:d.rot }); drops.push(d.live); d.wk = 0.85 + rnd() * 0.3; }
-        lay(d.live, d.tx, d.ty, d.x, d.y, Math.max(1.2 * dpr, d.r * 0.6 * d.wk));
-        if (Math.hypot(d.x - d.tx, d.y - d.ty) > d.r * 0.5){ d.tx = d.x; d.ty = d.y; d.live = null; d.r *= 0.99; }
+        if (!d.live){ d.live = Object.assign(newDrop(d.x, d.y, 1), { kind:1, life:2.5, a:0.85, rot:d.rot }); drops.push(d.live); d.wk = 0.85 + rnd() * 0.3; }
+        lay(d.live, d.tx, d.ty, d.x, d.y, Math.max(0.6 * dpr, d.r * 0.6 * d.wk));
+        if (Math.hypot(d.x - d.tx, d.y - d.ty) > d.r * 2.5){ d.tx = d.x; d.ty = d.y; d.live = null; d.r *= 0.951; }
       }
       if (d.y < -30 || d.x < -30 || d.x > Wd + 30){ d.dead = true; drops.splice(i, 1); }
     }
@@ -1961,7 +1980,8 @@ const rainFx = (() => {
     // (the wet lines first, under the drops)
     const arr = dAttr.array, sh = sAttr.array, ro = rAttr.array; let at = 0;
     for (const pass of [1, 0]) for (const d of drops){ if (d.kind !== pass) continue;
-      arr.set([d.x, d.y, d.r, d.a], at * 4); sh.set([d.seed, d.tear, d.kind, d.kind ? d.len : 1 + d.tear * 0.6], at * 4); ro[at] = d.rot; at++; }
+      const o = at * 4; arr[o] = d.x; arr[o + 1] = d.y; arr[o + 2] = d.r; arr[o + 3] = d.a;
+      sh[o] = d.seed; sh[o + 1] = d.tear; sh[o + 2] = d.kind; sh[o + 3] = d.kind ? d.len : 1 + d.tear * 0.6; ro[at] = d.rot; at++; }
     dg.instanceCount = drops.length; dAttr.needsUpdate = true; sAttr.needsUpdate = true; rAttr.needsUpdate = true;
     for (const [m, w, a, b] of [[arm, 7, 0, 1], [blade, 11, 0.3, 1]]){
       m.position.set(px + Math.sin(ang) * L * a, py + Math.cos(ang) * L * a, 0); m.rotation.z = -ang; m.scale.set(w * dpr, L * (b - a), 1); }
@@ -1972,16 +1992,19 @@ const rainFx = (() => {
       dMat.uniforms.fb.value = fb; dMat.uniforms.res.value.set(Wd, Hd);
     }
   }
-  let lineA = 0.35;
+  let lineA = 0.35, gust = 0;
   return {
-    lines, wiper,
+    lines, wiper, count: () => dg.instanceCount,
     // each frame (tick): dt, and whether this frame is drawn
     frame(dt, draw){
       const amt = wx().rain || 0, u = mat.uniforms, v = st ? st.v : 0, heavy = amt > 0.7;
-      lines.visible = amt > 0;
+      if (amt > 0){ // (V566) the sheets of rain: standing in the world, the wind carrying them across at some 9 m/s (their waves as fogAmt's)
+        gust += dt; const x = (camera.position.x + W.x) * 0.6 - gust * 5, z = (camera.position.z + W.z) * 0.6 - gust * 3, T = 2 * Math.PI;
+        FOGRAIN.x = (x * 0.045 + z * 0.02) % T; FOGRAIN.y = (z * 0.05 - x * 0.025) % T; FOGRAIN.z = ((x + z) * 0.11 + gust * 0.8) % T; }
+      lines.visible = amt > 0; far.visible = heavy;
       if (amt > 0){
         // heavy rain: all the streaks, a little longer and stronger; drizzle: about 2400 of them
-        u.amount.value = heavy ? 1 : 0.15; u.alpha.value = lineA * (heavy ? 1.3 : 1); u.fall.value += dt * 9;
+        u.amount.value = heavy ? 1 : 0.15; u.alpha.value = lineA * (heavy ? 1.3 : 1); farMat.uniforms.alpha.value = lineA * 0.8; u.fall.value += dt * 9;
         u.camL.value.copy(camera.position); u.camW.value.set(camera.position.x + W.x, camera.position.y, camera.position.z + W.z);
         // the streak: where the drop was a moment ago, relative to the train (falling 9 m/s, the train running at v)
         const tt = heavy ? 0.055 : 0.04, p0 = P(st.s), p1 = P(st.s + st.dir), ms = v / 3.6 * tt;
@@ -2205,6 +2228,7 @@ function applyTOD(key){
   // lt: the lights are on (windows, lamps, headlight, carriage lights, lit signs): after dark, and on an overcast or
   // rainy evening too (the night's tone curve, stars and the like stay with nt)
   const lt = nt || (key === 'eve' && !!oc);
+  FOGRAIN.w = w.mist || 0;   // (V566)
   scene.fog.near = Math.min(t.fogN || 250, w.fogN || 1e9); scene.fog.far = Math.min(t.fogF || 1800, w.fogF || 1e9, lowQ ? LOWQ.fogFar : 1e9);
   // (the headlight on an overcast evening weaker: no night tone curve to hold it, and the day still light)
   stars.visible = nt && !oc; headlight.intensity = nt ? 1.8 : lt ? 0.6 : 0;
@@ -16584,7 +16608,7 @@ function buildFarMtn(){
     sh.fragmentShader = 'varying float vD;\n' + sh.fragmentShader.replace('#include <fog_fragment>',
       '#ifdef USE_FOG\n  float wM = max(vD, smoothstep(0.0, 800.0, dot(vFogW.xz - fogMtn.xy, fogMtn.zw)));\n' +
       '  float dE = fogSat(fogDepth, wM);\n' +
-      '  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogHor(), smoothstep(fogNear, fogFar, dE));\n#endif'); };
+      '  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogHor(), fogAmt(dE, fogDepth));\n#endif'); };
   mat.customProgramCacheKey = () => 'farmtn';
   const m = new THREE.Mesh(geo, mat); m.userData.backdrop = true; m.position.set(-W.x, 0, -W.z); scene.add(m); FARMTN.mesh = m; setFogMtn();
 }
