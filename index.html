@@ -6522,7 +6522,7 @@ for (const t of STATIONS){ const r = t.road; if (!r || r.opp) continue;
     else if (Z.k === 'screen' || (Z[2] === 9 && Z[3] === 21)){ Z.k = 'screen'; Z[3] = dIn - 1.2; } } }
 const RN_AREAS = [
   { style:'irr', seed:7, sides:{ [-1]:{ a:3106.5, b:3400, start:'x', end:'A', xd:RN_XD_W, pat:true }, [1]:{ a:3106.5, b:3438, start:'x', end:'X', xd:RN_XD_W, pat:true } } },   // 3.1 km crossing – 学園前 (left: on into its station road; right: up to the campus)
-  { style:'irr', seed:11, sides:{ [-1]:{ a:2002, b:2440, start:'X', end:2442.25, x1:SCR.fo[1], xd:RN_XD_W, pat:true }, [1]:{ a:2002, b:2458, start:'X', end:'A', xd:RN_XD_W, pat:true } } },   // from the city's edge (2.0 km) to 桜台 (left: to the lane's first leg; right: on into its station road; V308: the left's first street across out past 大通りA's end, x1)
+  { style:'irr', seed:11, sides:{ [-1]:{ a:2002, b:2440, start:'X', end:2442.25, bend:[20, 13], x1:SCR.fo[1], xd:RN_XD_W, pat:true }, [1]:{ a:2002, b:2458, start:'X', end:'A', xd:RN_XD_W, pat:true } } },   // from the city's edge (2.0 km) to 桜台 (left: to the lane's first leg; right: on into its station road; V308: the left's first street across out past 大通りA's end, x1)
   { style:'irr', seed:13, sides:{ [-1]:{ a:2444.5, b:2785.5, start:'J', end:2787.75, xd:RN_XD_W, pat:true } } },   // 桜台, left: along the lane behind the passing loop, between its legs
   // (ユーザー: 段差 — left, street A 1.8 m off the lane it carries on and the second street 1.6 m off the one before:
   // street A on the lane's line (13–17.5), the block beyond it 25 m to meet the second street there, 42.5)
@@ -6671,6 +6671,9 @@ const BM_ZONE = new Map();
 for (const z of LANDMARK_ZONES) if (z.k === 'man') BM_ZONE.set(z.man, z);   // (V336+: by its name, no longer its numbers)
 const RN_NARROWED = new Set();
 function rnAll(){ return RN; }   // (V333: the areas' plans, where a local RN hides them — 汐見中央's rotary)
+// (V556, ユーザー: 駅前通りから区画の道への食い違い — bend [m, d]: street A's last m metres before the area's end brought over
+// so its inner edge is at d there, on into the lane beyond) how far street i of side S stands from its own line at s
+const rnBend = (S, i, s) => i === 0 && S.bend ? (S.bend[1] - S.st[0][0]) * smooth(S.b - S.bend[0], S.b, s) : 0;
 const RN = RN_AREAS.map(A => {
   const sides = {};
   for (const sg of [-1, 1]){ const S = A.sides[sg]; if (!S) continue;
@@ -6840,7 +6843,7 @@ const RN = RN_AREAS.map(A => {
     let sr = null;
     if (S.end === 'A'){ const t = STATIONS.find(t => t.road && b > t.stop - 50 + t.road.a - 15 && b < t.stop - 50 + t.road.b);
       if (t) sr = { d:stRoadEdge(t.stop - 50), s:Math.max(b, t.stop - 50 + t.road.a) + 1 }; }
-    sides[sg] = { a, b, start:S.start, end:S.end, plan:P, st, X, te, ra, rb, pa, pb, road, from:S.from || {}, outer, sr, bands:bandL.length ? bandL : null, tee:null, seed:A.seed * 7 + sg, spurs:null };
+    sides[sg] = { a, b, start:S.start, end:S.end, plan:P, st, X, te, ra, rb, pa, pb, road, bend:S.bend, from:S.from || {}, outer, sr, bands:bandL.length ? bandL : null, tee:null, seed:A.seed * 7 + sg, spurs:null };
     // (V441: tee — the station road's road out to the 国道 through the area, cutting its rows and its wide block as a
     // street across does: [from s, to s, from d, to d])
     if (S.tee){ const t = STATIONS.find(t => t.road && t.road.tee && t.stop - 50 > a && t.stop - 50 < b);
@@ -7914,7 +7917,7 @@ function* netPlain(){
     S.st.forEach(([p, q, thru], i) => { if (thru) return; const dc = (p + q) / 2;   // (V440: thru — the 国道, drawn as it is)
       const end = XE ? rnXc(XE, dc) : (i === 0 && S.end === 'A') || S.end === 'x' ? S.b : typeof S.end === 'number' ? S.te - LANE_W / 2 : S.te - RN_XW / 2;
       const b0 = S.from[i] != null ? S.from[i] : XS ? rnXc(XS, dc) : beg, tp = i === 0 && S.sr, e1 = tp ? S.sr.s - 12.5 : end;
-      if (e1 > b0 + 1) specs.push({ tag:'rnSt', pts:netPts(s => [s, sg * dc], b0, e1, A.city ? 18 : NET_STEP), w:q - p, kind:'town', rank:4, lines:true, fix:[false, !!tp] });
+      if (e1 > b0 + 1) specs.push({ tag:'rnSt', pts:netPts(s => [s, sg * (dc + rnBend(S, i, s))], b0, e1, A.city ? 18 : NET_STEP), w:q - p, kind:'town', rank:4, lines:true, fix:[false, !!tp] });
       // (V181) its taper into the station road (buildRoadnet draws it): met, its two pieces as drawn, 0.2 m in
       if (tp){ const tA = S.sr.s - 13, [r0, r1] = S.sr.d, wd = Math.max(q - p, r1 - r0) / 2 + 0.6;
         for (const [e0, e1_, inw] of [[p, r0, 1], [q, r1, -1]]){ const L = Math.hypot(S.sr.s - tA, e1_ - e0), ns = -(e1_ - e0) / L * inw, nd = (S.sr.s - tA) / L * inw;
@@ -15200,7 +15203,7 @@ const EDGE_PATHS = [
   [-1, [[2001.1, DEAD_D - 0.55], [2007, DEAD_D - 0.55]]], [1, [[5493.9, DEAD_D - 0.55], [5500.4, DEAD_D - 0.55]]],   // dead ends, wall to wall
   [-1, [[2186.6, 6.4], [2186.6, LANE_FENCE_D], [2196.3, LANE_FENCE_D], [2196.3, 4.3]]],  // the 2.2 km crossing: each side of its road, to its small white fence
   [-1, [[2203.7, 4.3], [2203.7, LANE_FENCE_D], [2212.8, LANE_FENCE_D], [2212.8, 6.2]]],
-  [-1, [[2411.7, 13.6], [2411.7, 14.1], [2439.6, 14.1], [2439.6, 12.3], [2440, 12.3]]]]; // 桜台's turnout: along the road (railway land inside), on into the lane's
+  [-1, [[2411.7, 13.6], [2411.7, 14.1], ...[0, 3, 6, 9, 12, 15, 18, 20].map(u => [2420 + u, 14.1 - 1.8 * smooth(0, 20, u)])]]]; // 桜台's turnout: along the road (railway land inside) and its bend (V556), on into the lane's
 // (V548: 桜台–大学前, as above)
 EDGE_PATHS.push(
   [-1, [[2682.3, 12.3], [2682.3, 9.1]]], [-1, [[2687.7, 12.3], [2687.7, 9.1]]],          // 桜台's crossing: along its road from the lane's fence in to the small white ones
@@ -15322,7 +15325,7 @@ function buildRoadnet(g, s0, s1, o){
       S.st.forEach(([p, q, thru], i) => { if (thru || p > (A.city ? 140 : DETAIL_D)) return; const [b0, end] = spans[i], near = i % 2 === 0, ed = near ? p - 0.35 : q + 0.35;
         for (let s = b0 + 10 + 12 * hash2(Math.round(p * 7) + sg, 41); s < end - 3; s += A.city ? 40 : RN_LAMP){
           if (S.X.some(X => Math.abs(s - rnXc(X, ed)) < ((X.w || RN_XW) / 2 + 3) * rnXsec(X, ed) && X.d0 < ed + 1 && X.d1 > ed - 1)) continue;
-          lampOn(s, ed, s, (p + q) / 2); } });
+          const bn = rnBend(S, i, s); lampOn(s, ed + bn, s, (p + q) / 2 + bn); } });
       for (const X of S.X){ const xw = X.w || RN_XW;
         for (let d = Math.max(X.d0, 8) + 12; d < X.d1 - 3; d += RN_LAMP){
           if (S.st.some(([p, q]) => d > p - 3 && d < q + 3) || (X.ring && d > X.ring[0] - 3)) continue;
