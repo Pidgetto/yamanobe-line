@@ -5213,7 +5213,7 @@ function* weedMap(g, s0, s1, o){
     const x0 = Math.min(T[0][0], T[1][0], T[2][0]), x1 = Math.max(T[0][0], T[1][0], T[2][0]), z0 = Math.min(T[0][1], T[1][1], T[2][1]), z1 = Math.max(T[0][1], T[1][1], T[2][1]);
     for (let i = 0; i < NR; i++){ if (PX[i] < x0 - 9 || PX[i] > x1 + 9 || PZ[i] < z0 - 9 || PZ[i] > z1 + 9) continue; for (const sg of [-1, 1]) for (let j = 0; j < NC; j++){ const d = sg * (D0 + j * DD), x = PX[i] - SI[i] * d, z = PZ[i] + CO[i] * d; if (inTri(x, z, ...T) && y0 < gY(s0 + i * DS, d) + 1.1) hit(i, d, what); } } };
   const near = (x0, x1, z0, z1) => { const u0 = Math.max(0, Math.floor((x0 - bx0) / Q)), u1 = Math.min(nx - 1, Math.floor((x1 - bx0) / Q)), v0 = Math.max(0, Math.floor((z0 - bz0) / Q)), v1 = Math.min(nz - 1, Math.floor((z1 - bz0) / Q)); for (let v = v0; v <= v1; v++) for (let u = u0; u <= u1; u++) if (hint[v * nx + u] >= 0) return true; return false; };
-  const skip = new Set([M.ground, M.ballast, M.railK, M.slp, M.sleeper, M.wire, M.water, M.tree, M_TK, M_TSOL, M_TFAR, M_TREE2, M_TREE2_PRE]);
+  const skip = new Set([M.ground, M.ballast, M.railK, M.slp, M.sleeper, M.wire, M.water, M.tree, M_TK, M_TKF, M_KSW, M_KSL, M_TSOL, M_TFAR, M_TREE2, M_TREE2_PRE]);
   g.updateMatrixWorld(true);
   const list = []; g.traverse(m => { if (m.isMesh && m.visible && !m.userData.backdrop && !Array.isArray(m.material) && !skip.has(m.material) && !skip.has(m.material.userData.base) && !m.material.transparent) list.push(m); });
   const e4 = new THREE.Matrix4(), v3 = new THREE.Vector3(), gInv = new THREE.Matrix4().copy(g.matrixWorld).invert(); let work = 0;
@@ -5359,6 +5359,50 @@ function susuki(sA, sB, sg, put){
       if (s >= sA && s < sB) put(s, a, (1.22 - 0.35 * t) * (0.9 + 0.2 * v[0]), (1.72 - 0.5 * t * t + 0.16 * (v[1] - 0.5)) * tall, v[2], v[3], Math.floor(v[4] * 4)); } }
 }
 // each frame: only the stretches near enough, coarser further off
+// (V579) the woods' trees: the fine shapes (TK.near) are given by how near the LINE a tree stands, so a wood half a
+// kilometre ahead was drawn as finely as the one alongside. A set wholly further off than TK_LOD from the camera drawn
+// with the plain shapes (TK.far) instead: at that range the tree is some twenty pixels high.
+const TK_LOD = 500;
+// (V579) the trees of leaf cards (G4): gathered from the chunks' plain sets when the camera has moved 3 m or turned, a
+// chunk come or gone, or the world shifted — a little more than the shaders' own rule (g4In) shows, so it never lacks
+// one. Nearest first. A shape's inner foliage and cards share one list of places. Drawn before all else (renderOrder): what stands
+// behind a wood is then not worked out
+const g4N = { sets:null, x:NaN, z:NaN, n:-1, wx:NaN, wz:NaN, fx:0, fz:0, pool:[] }, _g4d = new THREE.Vector3();
+const g4Kind = geo => { const q = TK.near.indexOf(geo); return q >= 0 ? q : geo === KEYAKI[1] || geo === KEYAKI_LO[1] ? 4 : geo === SAKURA_LO[1] ? 5 : geo === ICHO[1] || geo === ICHO_LO[1] ? 6 : -1; };
+const g4Mk = (i, cap) => { const im = new THREE.InstancedBufferAttribute(new Float32Array(cap * 16), 16), ic = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3);
+  return G4.geo[i].map((g, j) => { const m = new THREE.InstancedMesh(g, G4.mat[i][j], 1); m.instanceMatrix = im; m.instanceColor = ic; m.count = 0; m.visible = false; m.frustumCulled = false; m.receiveShadow = true; m.renderOrder = -1; m.userData.g4 = true; scene.add(m); return m; }); };
+// (made at the loading's end at the latest, and drawn once there with all else: compileAll)
+function g4Sets(){ if (TREE_G4 && !g4N.sets) g4N.sets = G4.geo.map((_, i) => g4Mk(i, 192)); return g4N.sets || []; }
+// (a chunk's sets of trees and each one's kind, found once, before any is given its far shape: updateTreeLod)
+const treeSets = g => g.userData.treeSets || (g.userData.treeSets = (() => { const a = []; g.traverse(m => { const q = m.isInstancedMesh && m.instanceColor ? g4Kind(m.geometry) : -1; if (q >= 0) a.push([m, q]); }); return a; })());
+function updateTreeG4(){
+  if (!TREE_G4) return;
+  camera.getWorldDirection(_g4d); let fx = _g4d.x, fz = _g4d.z; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
+  const cx = camera.position.x, cz = camera.position.z, tan = Math.tan(camera.fov * Math.PI / 360) * camera.aspect * 1.1;
+  if (Math.hypot(cx - g4N.x, cz - g4N.z) < 3 && fx * g4N.fx + fz * g4N.fz > 0.997 && g4N.n === chunks.size && g4N.wx === W.x && g4N.wz === W.z && G4U.uG4.value.z === tan) return;
+  g4N.x = cx; g4N.z = cz; g4N.fx = fx; g4N.fz = fz; g4N.n = chunks.size; g4N.wx = W.x; g4N.wz = W.z; G4U.uG4.value.set(G4_R1, G4_R2, tan, 0); G4U.uG4F.value.set(fx, fz);
+  g4Sets();
+  const P = g4N.pool, R = G4_R2 + 6; let n = 0;
+  for (const g of chunks.values()){ if (!g.userData.fineList) continue;
+    const l = treeSets(g);
+    for (const [m, q] of l){ m.updateWorldMatrix(true, false); if (m.userData.ibox && _box.copy(m.userData.ibox).applyMatrix4(m.matrixWorld).distanceToPoint(camera.position) > R) continue;
+      const w = m.matrixWorld.elements, e = m.instanceMatrix.array;
+      for (let i = 0; i < m.count; i++){ const dx = e[i * 16 + 12] + w[12] - cx, dz = e[i * 16 + 14] + w[14] - cz, d = Math.hypot(dx, dz); if (d > R) continue;
+        if (d > 36){ const a = dx * fx + dz * fz; if (a < -11 || Math.abs(dx * fz - dz * fx) > a * tan + 45) continue; }
+        const p = P[n] || (P[n] = {}); n++; p.d = d; p.m = m; p.i = i; p.v = q * 2 + (d > G4_FAR + 3.5 ? 1 : 0); } } }
+  const L = P.slice(0, n).sort((a, b) => a.d - b.d), cnt = g4N.sets.map(() => 0); for (const p of L) cnt[p.v]++;
+  g4N.sets.forEach((s, i) => { if (cnt[i] > s[0].instanceMatrix.count){ for (const m of s){ scene.remove(m); m.dispose(); } g4N.sets[i] = g4Mk(i, Math.ceil(cnt[i] * 1.5)); } cnt[i] = 0; });
+  for (const p of L){ const m = g4N.sets[p.v][0], k = cnt[p.v]++, a = p.m.instanceMatrix.array, w = p.m.matrixWorld.elements, b = m.instanceMatrix.array, o = p.i * 16, t = k * 16;
+    for (let j = 0; j < 16; j++) b[t + j] = a[o + j]; b[t + 12] += w[12]; b[t + 13] += w[13]; b[t + 14] += w[14];
+    const c = p.m.instanceColor.array; for (let j = 0; j < 3; j++) m.instanceColor.array[k * 3 + j] = c[p.i * 3 + j]; }
+  for (const p of P) p.m = null;
+  g4N.sets.forEach((s, i) => { for (const m of s){ m.count = cnt[i]; m.visible = cnt[i] > 0; } s[0].instanceMatrix.needsUpdate = true; s[0].instanceColor.needsUpdate = true; });
+}
+function updateTreeLod(){
+  for (const g of chunks.values()){ if (!g.userData.fineList) continue;
+    const l = treeSets(g);
+    for (const [m, q] of l){ if (q > 3 || !m.userData.ibox) continue; const n = _box.copy(m.userData.ibox).translate(g.position).distanceToPoint(camera.position) < TK_LOD ? TK.near[q] : TK.far[q]; if (m.geometry !== n) m.geometry = n; } }
+}
 function updateWeeds(){
   for (const g of chunks.values()) if (g.userData.weeds) for (const e of g.userData.weeds){
     const d = _box.copy(e.box).translate(g.position).distanceToPoint(camera.position), v = e.surf.visible = d < WEED.FAR1; if (e.tips){ let n = 0; for (const q of e.lots) if (d < q[0]){ n = q[1]; break; } e.tips.visible = n > 0; if (n) e.tips.geometry.instanceCount = n; }
@@ -6267,12 +6311,138 @@ const TK = (() => {
     leaf.push(blob(0.01, 0.3, 0, 0.32, 0.34, 0.3, true), blob(-0.02, 0.52, 0.02, 0.31, 0.36, 0.29), blob(0.02, 0.74, -0.01, 0.26, 0.32, 0.25), blob(0, 0.92, 0, 0.17, 0.2, 0.16, true));
     return mesh(wood, leaf, 0); };
   return { near:[zoki(0, false), zoki(1, false), sugi(false), slim(false)], far:[zoki(0, true), zoki(1, true), sugi(true), slim(true)] }; })();
-const M_TK = (() => { const m = phong('#ffffff'); m.vertexColors = true; const b0 = new THREE.Color('#6b4a3a'), b1 = new THREE.Color('#6e6256'), v3 = c => `vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)})`;
-  shaderPatch(m, 'tk', sh => { sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', `vColor = vec3(color.r);
+// (V579) the trees of leaf cards near the camera: G4, below. TREE_G4 = false: the plain trees everywhere, as V578
+const TREE_G4 = true, G4_R1 = 115, G4_R2 = 155, G4_FAR = 101;
+// (uG4: G4_R1, G4_R2 — 0 without them —, the view's half width a metre ahead; uG4F: the camera's way when they were
+// gathered. g4In: whether a tree standing at w is one of them)
+const G4U = { uG4:{ value:new THREE.Vector4(0, 0, 1, 0) }, uG4F:{ value:new THREE.Vector2(0, 1) } };
+const G4_IN = `uniform vec4 uG4; uniform vec2 uG4F;
+bool g4In(vec2 w){ vec2 r = w - cameraPosition.xz; float d = length(r), a = dot(r, uG4F); return d < uG4.y && (d < 30.0 || (a > -5.0 && abs(r.x * uG4F.y - r.y * uG4F.x) < a * uG4.z + 25.0)); }
+`;
+// (a plain tree's part giving way: its wood at once, its crown drawing in from G4_R2 and gone at G4_R1)
+const g4Yield = (sh, leaf) => { Object.assign(sh.uniforms, G4U); sh.vertexShader = G4_IN + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+  { vec2 w = (modelMatrix * instanceMatrix[3]).xz; if (g4In(w)){ float ds = distance(w, cameraPosition.xz); transformed = ds < uG4.x || !(${leaf}) ? vec3(0.0) : mix(vec3(0.0, 0.64, 0.0), transformed, mix(0.7, 1.0, smoothstep(uG4.x, uG4.y, ds))); } }
+#endif`); };
+const M_KSW = (() => { const m = phong('#ffffff'); m.vertexColors = true; shaderPatch(m, 'ksw', sh => g4Yield(sh, 'false')); return m; })(), M_KSL = (() => { const m = phong('#ffffff'); m.vertexColors = true; shaderPatch(m, 'ksl', sh => g4Yield(sh, 'true')); return m; })();
+// (a ケヤキ's, サクラ's or イチョウ's two sets, wood and leaves)
+const ksInst = (geos, cap) => geos.map((g, i) => inst(g, i ? M_KSL : M_KSW, cap));
+const mkTK = (deep => { const m = phong('#ffffff'); m.vertexColors = true; const b0 = new THREE.Color('#6b4a3a'), b1 = new THREE.Color('#6e6256'), v3 = c => `vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)})`;
+  shaderPatch(m, deep ? 'tk' : 'tkg4', sh => { sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', `vColor = vec3(color.r);
 #ifdef USE_INSTANCING_COLOR
   vColor *= color.b > 0.01 ? instanceColor.rgb : mix(${v3(b0)}, ${v3(b1)}, color.g);
-#endif`); });
-  return m; })();
+#endif`); if (!deep) g4Yield(sh, 'color.b > 0.01'); });
+  return m; }), M_TK = mkTK(false), M_TKF = mkTK(true);
+// (M_TKF: the plain shapes of the trees deep in the woods, which stay as they are however near)
+// (V579, ユーザー: 木をもっとリアルに — 木全体の一体感、スギは丸い房の重なり) the trees near the camera, of leaf cards:
+// a dark inner foliage without a break, small pads or one grooved body, and over it cards of leaves facing out (none
+// standing off the crown, none rising steeply: no hair sticking up), their edge-on ones fading out. Seven shapes: the
+// two 雑木, スギ, the garden's slim conifer (as TK), ケヤキ, サクラ, イチョウ. Only the trees within G4_R2 of the camera,
+// gathered from the chunks' own sets (updateTreeG4); a chunk's plain trees (M_TK, M_KSW / M_KSL) give way in their
+// shaders by the same rule. Between G4_R2 and G4_R1 the cards come out one by one over the plain crown, which draws in.
+// The shadows are the plain trees' as before (their depth pass knows nothing of this).
+// To go back to the plain trees: TREE_G4 = false. (The far sets' plainer shapes: TK_LOD = 1e9.)
+const G4 = TREE_G4 ? (() => {
+  const g4Geo = (kind, seed, wide, far = false) => { const r = mulberry32(seed), core = [], cards = [], ad = (a, b, k) => a.map((x, i) => x + b[i] * k), mul = (a, k) => a.map(x => x * k), sb = (a, b) => a.map((x, i) => x - b[i]), dt = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cx = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], un = a => { const l = Math.hypot(...a) || 1; return a.map(x => x / l); };
+    const sugi = kind === 'sugi', K = sugi ? 11.5 : 7.4, V = (p, n, k, uv) => core.push({ position:p, normal:n, color:[k, 0, 1], uv, aC:p, aK:0 });
+    const limb = (a, b, r0, r1, sd, k0, k1) => { if (far && r0 < 0.0065 && !sugi) return; const d = un(sb(b, a)), s = un(cx(d, Math.abs(d[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0])), t = cx(d, s), at = (e, q, i, k) => { const g = i / sd * 6.283, n = ad(mul(s, Math.cos(g)), t, Math.sin(g)), p = ad(e, n, q); return { position:p, normal:n, color:[k, sugi ? 0 : 1, 0], uv:[0, 0], aC:p, aK:0 }; };
+      for (let i = 0; i < sd; i++){ const A = at(a, r0, i, k0), B = at(a, r0, i + 1, k0), C = at(b, r1, i, k1), D = at(b, r1, i + 1, k1); core.push(A, C, B, B, C, D); } };
+    const card = (p, a, b, n, k0, k1) => { const kA = r(), q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => ({ position:p.map((x, i) => x + a[i] * s + b[i] * t), normal:n, color:[s < 0 ? k0 : k1, 0, 1], uv:[(sugi ? 0.5 : 0) + (s + 1) * 0.25, 0.06 + (t + 1) * 0.47], aC:p, aK:kA })); for (const i of [0, 1, 2, 0, 2, 3]) cards.push(q[i]); };
+    const rv = () => [r() - 0.5, r() - 0.5, r() - 0.5], ga = 2.39996;
+    if (!sugi){ const S = { broad:{ y:0.61, rx:0.415, ry:0.335, fork:0.26, n:4, R:0.21, top:0.78, w:0.024, NS:84, s:0.118, cut:1.72, bump:9, amp:0.13 },
+        keyaki:{ y:0.62, rx:0.475, ry:0.36, fork:0.17, n:5, R:0.25, top:0.86, w:0.03, NS:66, s:0.135, cut:1.62, bump:9, amp:0.16, fan:1, up:0.72 },
+        sakura:{ y:0.6, rx:0.56, ry:0.3, fork:0.18, n:4, R:0.38, top:0.68, w:0.036, NS:66, s:0.155, cut:1.62, bump:9, amp:0.16, up:0.5 },
+        icho:{ y:0.57, rx:0.25, ry:0.42, fork:0.24, n:7, R:0.15, top:0.7, w:0.03, NS:64, s:0.108, cut:1.86, bump:9, amp:0.24, col:1 } }[kind], O = [0, S.y, 0], n0 = r() * 6.283;
+      // ふくらみ：全体の丸みの上に、枝の束ごとのゆるい山と谷
+      const bumps = Array.from({ length:S.bump }, (_, i) => { const y = 0.95 - (i + 0.5) / S.bump * 1.6, q = Math.sqrt(Math.max(0, 1 - y * y)), a = n0 + i * ga; return [Math.cos(a) * q, y, Math.sin(a) * q]; }), lob = d => { let m = 0; for (const b of bumps) m = Math.max(m, dt(b, d)); return Math.min(1, Math.max(0, (m - 0.62) / 0.34)); };
+      const WX = y => S.col ? (y > 0 ? 1 - 0.42 * y : 1) : S.fan ? (y < 0 ? 1 + 0.3 * y : 1) : 1, sh = p => { const y = (p[1] - O[1]) / S.ry; return Math.min(1, Math.hypot(p[0] / S.rx / WX(y), y, p[2] / S.rx / WX(y))); }, out = p => un([p[0] / S.rx * 0.4, (p[1] - O[1]) / S.ry * 0.42 + 0.06, p[2] / S.rx * 0.4]);
+      const ends = []; limb([0, 0, 0], [0, S.fork, 0], S.w, S.w * 0.75, 6, 0.9, 0.7); if (S.col) limb([0, S.fork, 0], [0, 0.86, 0], S.w * 0.75, 0.004, 5, 0.7, 0.5);
+      for (let i = 0; i < S.n; i++){ const a = n0 + i * (S.col ? ga : 6.283 / S.n) + (r() - 0.5) * 0.35, R = S.R * (0.9 + r() * 0.22) * (S.col ? 1.1 - i * 0.07 : 1), y0 = S.col ? S.fork + 0.02 + i * 0.075 : S.fork - 0.02, e = [Math.cos(a) * R, S.col ? y0 + 0.14 : S.top + (r() - 0.5) * 0.07, Math.sin(a) * R], s = [0, y0, 0], fe = Math.min(1, 0.72 / sh(e)); e[0] *= fe; e[2] *= fe; e[1] = O[1] + (e[1] - O[1]) * fe; limb(s, e, S.w * (S.col ? 0.35 : 0.58), 0.005, S.col ? 3 : 4, 0.7, 0.45); ends.push(e); if (S.col){ continue; }
+        for (const t of S.fan ? [0.5, 0.78] : [0.42, 0.64, 0.86]){ const b = s.map((c, j) => c + (e[j] - c) * t), a2 = a + (t < 0.6 ? -1 : 1) * (0.4 + r() * 0.5), L = S.rx * (0.34 + r() * 0.18), q = [b[0] + Math.cos(a2) * L, b[1] + 0.05 + r() * 0.05, b[2] + Math.sin(a2) * L], fq = Math.min(1, 0.72 / sh(q)); q[0] *= fq; q[2] *= fq; q[1] = O[1] + (q[1] - O[1]) * fq; limb(b, q, 0.006, 0.003, 3, 0.5, 0.4); ends.push(q); } }
+      if (S.col) for (let i = 0; i < 4; i++) ends.push([Math.cos(i * 2.1) * 0.04, 0.5 + i * 0.12, Math.sin(i * 2.1) * 0.04]);
+      for (const c0 of ends){ const f = Math.min(1, 0.48 / Math.max(0.01, sh(c0))), c = [c0[0] * f, O[1] + (c0[1] - O[1]) * f, c0[2] * f], R = S.rx * (0.2 + r() * 0.07) * (S.col ? 1.25 : 1), ph = r() * 6.283, tx = (r() - 0.5) * 0.7, tz = (r() - 0.5) * 0.7, n = out(c), hy = 0.6 + 0.4 * Math.min(1, Math.max(0, (c[1] - S.y + S.ry) / (2 * S.ry)));
+        const rim = []; for (let i = 0; i < 4; i++){ const a = ph + i * 1.5708, e = R * (0.8 + r() * 0.45), x = Math.cos(a) * e, z = Math.sin(a) * e; const q = [c[0] + x, c[1] + x * tx + z * tz - 0.012, c[2] + z], g = Math.min(1, 0.66 / Math.max(0.01, sh(q))); rim.push([q[0] * g, O[1] + (q[1] - O[1]) * g, q[2] * g]); }
+        const th = S.col ? 0.08 : 0.055, tp = [c[0], c[1] + th, c[2]], bt = [c[0], c[1] - th * 0.8, c[2]], uv = p => [p[0] * K, p[2] * K]; for (let i = 0; i < 4; i++){ const A = rim[i], B = rim[(i + 1) % 4]; V(tp, n, 0.62 * hy, uv(tp)); V(B, n, 0.52 * hy, uv(B)); V(A, n, 0.52 * hy, uv(A)); V(bt, n, 0.32, uv(bt)); V(A, n, 0.4, uv(A)); V(B, n, 0.4, uv(B)); } }
+      const P = []; for (let i = 0; i < S.NS; i++){ const yy = 1 - (i + 0.5) / S.NS * S.cut, q = Math.sqrt(Math.max(0, 1 - yy * yy)), a = i * ga + r() * 0.35, d = [Math.cos(a) * q, yy, Math.sin(a) * q], l = lob(d), f = (1 - S.amp + S.amp * l) * (0.93 + r() * 0.08), w = S.rx * WX(yy); P.push([[d[0] * w * f, O[1] + yy * S.ry * f, d[2] * w * f], l]); }
+      for (let i = 0; i < 26; i++){ const a = i * ga, f = 0.38 + r() * 0.36; P.push([[Math.cos(a) * S.rx * f, O[1] - S.ry * 0.4 + ((i * 7) % 26 + r()) / 26 * S.ry * 1.0, Math.sin(a) * S.rx * f], 0.35]); }
+      if (!S.col) for (let i = 0; i < 9; i++){ const a = i * ga + 1, q = Math.sqrt((i + 0.3) / 9) * 0.62; P.push([[Math.cos(a) * S.rx * q, O[1] + S.ry * (0.8 - 0.42 * q), Math.sin(a) * S.rx * q], 0.55]); }
+      // 跳ね防止：外上がりは約17°まで（てっぺんは傾き約30°まで）、板の端は樹冠の丸みの外へ出さない
+      const env = p => { const y = (p[1] - O[1]) / S.ry, w = S.rx * WX(Math.max(-1, Math.min(1, y))); return Math.hypot(p[0] / w, y, p[2] / w); };
+      // 樹冠の面に対して立つ板（ひれ）も寝かせる：面からの傾きは約57°まで
+      const flat = (m, o) => { const t = dt(m, o); return t >= 0.55 ? m : ad(mul(o, 0.55), un(ad(m, o, -t)), 0.835); };
+      const calm = (m, o) => { const q = Math.hypot(o[0], o[2]) || 1, h = [o[0] / q, 0, o[2] / q], t = dt(m, h), lo = -0.3 * m[1]; if (t < lo) m = un(ad(m, h, lo - t)); const c = 0.5 + 0.36 * Math.max(0, o[1]); if (o[1] > 0.55 && m[1] < c){ const g = Math.hypot(m[0], m[2]) || 1, z = Math.sqrt(1 - c * c) / g; m = [m[0] * z, c, m[2] * z]; } return m; };
+      const tuck = (p, a, b) => { for (let j = 0; j < 12; j++){ let w = 0; for (let i = 0; i < 8; i++){ const g = i * 0.7854; w = Math.max(w, env(ad(ad(p, a, 0.92 * Math.cos(g)), b, 0.92 * Math.sin(g)))); } if (w <= 1.07) break; p = [p[0] * 0.965, O[1] + (p[1] - O[1]) * 0.965, p[2] * 0.965]; } return p; };
+      const settle = (o, m) => calm(flat(calm(flat(m, o), o), o), o);
+      for (const [p, l] of P){ const o = out(p), h = Math.min(1, Math.max(0, (p[1] - S.y + S.ry) / (1.7 * S.ry))), k = (0.5 + 0.56 * sh(p)) * (0.74 + 0.28 * h) * (0.76 + 0.28 * l) * (0.95 + r() * 0.1), s = S.s * (0.88 + r() * 0.36), m = settle(o, un(ad(ad(mul([o[0], 0, o[2]], r() < (S.up || 0.3) ? -0.45 : 0.68), [0, 1, 0], 0.55 + 0.5 * Math.max(0, o[1])), rv(), 1.0 - 0.6 * Math.max(0, o[1])))), t0 = ad([o[0], -0.12, o[2]], rv(), 1.5), a = un(ad(t0, m, -dt(t0, m))), b = cx(m, a), A = mul(a, s * 1.06), B = mul(b, s), pp = tuck(p, A, B); card(pp, A, B, un(ad(ad(o, m, 0.22), [0, 1, 0], 0.3)), k * 0.82, k * 1.03); } }
+    else { const y0 = 0.35, RF = y => { const u = Math.max(0, Math.min(1, (y - y0) / (1 - y0))); return (0.134 * (u < 0.26 ? 0.5 + 0.5 * Math.sin(u / 0.26 * 1.5708) : Math.pow(1 - (u - 0.26) / 0.74, 0.7)) + 0.014) * wide; }; limb([0, 0, 0], [0, 0.6, 0], 0.02, 0.009, 6, 0.9, 0.4);
+      // 枝の束のゆるい山と谷（段にしない）
+      const ph = [r() * 6.283, r() * 6.283, r() * 6.283], lob = (a, y) => 0.5 + 0.28 * Math.sin(a * 2 + y * 17 + ph[0]) + 0.22 * Math.sin(a * 3 - y * 29 + ph[1]);
+      // 奥：幹を包む一続きの暗い葉。縦の谷があり、縁は不揃い
+      const LV = [0.065, 0.125, 0.21, 0.31, 0.43, 0.55, 0.645], S = 6, ring = LV.map((v, j) => Array.from({ length:S }, (_, i) => { const a = i * 6.283 / S + j * 0.52, y = y0 + v + (r() - 0.5) * 0.045 * (j < 6 ? 1 : 0), e = RF(y0 + v) * (j === 0 ? 0.13 : (0.34 + 0.26 * lob(a, y)) * (1 - 0.22 * v / 0.645)); return [Math.cos(a) * e, y, Math.sin(a) * e]; }));
+      const nn = p => un([p[0], 0.03, p[2]]), kk = p => 0.36 + 0.24 * Math.min(1, Math.hypot(p[0], p[2]) / RF(p[1]) / 0.7), uv = (p, i) => [i / S * 5, p[1] * K], tri = (A, ia, B, ib, C, ic) => { V(A, nn(A), kk(A), uv(A, ia)); V(B, nn(B), kk(B), uv(B, ib)); V(C, nn(C), kk(C), uv(C, ic)); };
+      for (let j = 0; j < LV.length - 1; j++) for (let i = 0; i < S; i++){ const i2 = (i + 1) % S, A = ring[j][i], B = ring[j][i2], C = ring[j + 1][i], D = ring[j + 1][i2]; tri(A, i, C, i + 0.5, B, i + 1); tri(B, i + 1, C, i + 0.5, D, i + 1.5); }
+      const bt = [0, y0 + 0.085, 0]; for (let i = 0; i < S; i++){ const A = ring[0][i], B = ring[0][(i + 1) % S]; for (const [p, q] of [[bt, i], [A, i], [B, i + 1]]) V(p, [0, -1, 0], 0.3, uv(p, q)); }
+      // 葉の房：らせんに重なる丸い房。房1つ＝外を向く札1枚＋左右へ回した札2枚（ふくらみになる）。上が明るく下が暗い
+      const puff = (c, R, o, t, k) => { const ce = ad(c, o, -0.35 * R), sg = r() < 0.5 ? 1 : -1; [0, 0.98, -0.98].forEach((th, j) => { const m = un(ad(ad(mul(o, Math.cos(th)), t, Math.sin(th)), [0, 1, 0], 0.22 + r() * 0.3)), u0 = un(sb([0, 1, 0], mul(m, m[1]))), v0 = cx(m, u0), w = (r() - 0.5) * 1.3, a = ad(mul(u0, Math.cos(w)), v0, Math.sin(w)), b = cx(m, a), s = R * (j ? 0.94 : 1.04) * (0.94 + r() * 0.14), p = ad(c, m, R * 0.42), kA = j === 0 ? 0 : j === 1 ? 0.9 : sg > 0 ? 0.9 : 0.1;
+        const q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([x, y]) => { const P = p.map((z, i) => z + (a[i] * x * 1.2 + b[i] * y * 0.92) * s), up = Math.max(-1, Math.min(1, (P[1] - c[1]) / R)); return { position:P, normal:un(ad(un(sb(P, ce)), [0, 1, 0], 0.15)), color:[k * (0.86 + 0.19 * up), 0, 1], uv:[0.5 + (x + 1) * 0.25, 0.06 + (y + 1) * 0.47], aC:p, aK:kA }; }); for (const i of [0, 1, 2, 0, 2, 3]) cards.push(q[i]); }); };
+      const N = 38, W = y => RF(y) + 0.03, y1 = 0.955; let acc = 0; for (let i = 0; i < 400; i++) acc += W(y0 + (i + 0.5) / 400 * (y1 - y0)); let c = 0, i0 = 0;
+      for (let i = 0; i < 400; i++){ const yb = y0 + (i + 0.5) / 400 * (y1 - y0); c += W(yb); while (c > (i0 + 0.5) * acc / N && i0 < N){ const big = r(), y = yb + (r() - 0.5) * 0.055 * Math.min(1, (y1 - yb) / 0.12), a = i0 * ga + (r() - 0.5) * 0.75, o = [Math.cos(a), 0, Math.sin(a)], F = RF(y), R = (0.026 + 0.3 * F) * (0.68 + 0.66 * big), q = Math.max(0.004, F * (0.9 + r() * 0.2) - R * 0.95); puff([o[0] * q, y, o[2] * q], R, o, [-o[2], 0, o[0]], (0.86 + 0.16 * (y - y0) / 0.6) * (0.86 + r() * 0.26)); i0++; } }
+      for (let i = 0; i < 3; i++){ const a = i * 1.047 + 0.4, m = [Math.cos(a), 0, Math.sin(a)], p = [0, 0.965, 0]; card(p, [0, 0.036, 0], mul(cx(m, [0, 1, 0]), 0.024), un([m[0] * 0.5, 0.7, m[2] * 0.5]), 0.8, 1.06); } }
+    const make = L => { const g = new THREE.BufferGeometry(), f = (k, m) => g.setAttribute(k, new THREE.Float32BufferAttribute(L.flatMap(v => v[k]), m)); f('position', 3); f('normal', 3); f('uv', 2); f('color', 3); f('aC', 3); f('aK', 1); return g; }; const cs = far ? cards.filter(v => v.aK <= 0.5).map(v => ({ ...v, aK:2, position:v.aC.map((c, i) => c + (v.position[i] - c) * 1.42) })) : cards; return [make(core), make(cs)]; };
+  const AT = (() => { const W = 1024, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), r = mulberry32(4242), hsl = (h, s, l) => `hsl(${h},${s}%,${l}%)`;
+    const X = v => v * W, Y = v => (1 - v) * H;   // (vは下が0。帯 v<0.06 は使わない)
+    // 雑木
+    const tufts = []; for (let i = 0; i < 15; i++){ const a = i * 2.39996, q = Math.sqrt((i + 0.4) / 15) * 178; tufts.push([256 + Math.cos(a) * q * 1.06 + (r() - 0.5) * 26, 240 + Math.sin(a) * q * 0.94 + (r() - 0.5) * 26, 44 + r() * 20, 0.8 + r() * 0.4]); }
+    x.strokeStyle = '#34442a'; x.lineWidth = 2.4; for (const [u, v] of tufts){ x.beginPath(); x.moveTo(40, 240); x.quadraticCurveTo(150, 240 + (v - 240) * 0.3, u, v); x.stroke(); }
+    for (let pass = 0; pass < 2; pass++) for (const [u, v, R, k] of tufts) for (let i = 0; i < 34; i++){ const a = r() * 6.283, q = Math.sqrt(r()) * R * (pass ? 0.92 : 1.12), px = u + Math.cos(a) * q, py = v + Math.sin(a) * q; if (px < 12 || px > 500 || py < 10 || py > 470) continue; const L = 9 + r() * 4.5, l = (pass ? 40 : 25) * k * (1 - 0.16 * Math.sin(a)) + r() * 9; x.save(); x.translate(px, py); x.rotate(a + (r() - 0.5) * 2); x.fillStyle = hsl(96 + r() * 22, 34, l); x.beginPath(); x.ellipse(0, 0, L, L * 0.44, 0, 0, 6.283); x.fill(); x.restore(); }
+    // スギ
+    const rope = (x0, y0, a, L, w, k) => { let px = x0, py = y0; const n = Math.round(L / 3.2), cv = (r() - 0.5) * 0.03; for (let i = 0; i < n; i++){ const t = i / n, ww = w * (0.75 + 0.5 * Math.sin(Math.min(1, t * 1.25) * 2.6)); for (const s of [-1, 1, -0.4, 0.4]){ const b = a + s * (0.75 - 0.25 * t) + (r() - 0.5) * 0.3, l = (17 + 15 * t + r() * 12) * k; x.strokeStyle = hsl(112 + r() * 16, 36, l); x.lineWidth = 2.1; x.beginPath(); x.moveTo(px, py); x.lineTo(px + Math.cos(b) * ww, py + Math.sin(b) * ww); x.stroke(); } px += Math.cos(a) * 3.2; py += Math.sin(a) * 3.2; a += cv; } };
+    // 丸い房：小さなこぶの集まり。縄状の短い葉が、こぶの中心から主に上（uの大きい側）へ開く
+    const kob = []; for (let i = 0; i < 14; i++){ const a = i * 2.39996 + 0.5, q = Math.sqrt((i + 0.35) / 14) * 158; kob.push([766 + Math.cos(a) * q * 1.04 + (r() - 0.5) * 22, 242 + Math.sin(a) * q * 0.98 + (r() - 0.5) * 22, 0.86 + r() * 0.28]); } kob.sort((p, q) => p[0] - q[0]);
+    for (const [u, v, g] of kob){ x.fillStyle = hsl(120, 34, 13); x.beginPath(); x.arc(u, v, 36, 0, 6.283); x.fill(); }
+    for (let pass = 0; pass < 3; pass++) for (const [u, v, g] of kob) for (let i = 0; i < [18, 16, 11][pass]; i++){ const a = pass ? (r() - 0.5) * [0, 4.4, 3.0][pass] : r() * 6.283, L = (46 + r() * 20) * [1.05, 0.95, 0.72][pass], x0 = u + (r() - 0.5) * 24 - pass * 5, y0 = v + (r() - 0.5) * 30, far = Math.min(1, (238 - Math.hypot(x0 - 766, y0 - 242)) / L); if (far > 0.3) rope(x0, y0, a, L * far, 7.5 + r() * 2.5, [0.62, 0.98, 1.3][pass] * g); }
+    const im = x.getImageData(0, 0, W, H), d = im.data, av = [0, 1].map(h => { const m = [0, 0, 0]; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 3] > 128 && ((i / 4) % W < W / 2 ? 0 : 1) === h){ m[0] += d[i]; m[1] += d[i + 1]; m[2] += d[i + 2]; n++; } return m.map(v => v / n / 255); });
+    const flip = new Uint8Array(d.length); for (let y = 0; y < H; y++) for (let u = 0; u < W; u++){ const i = (y * W + u) * 4, j = ((H - 1 - y) * W + u) * 4, h = u < W / 2 ? 0 : 1; for (let q = 0; q < 3; q++) flip[j + q] = d[i + 3] < 8 ? av[h][q] * 230 : d[i + q]; flip[j + 3] = d[i + 3]; }
+    const t = new THREE.DataTexture(flip, W, H, THREE.RGBAFormat); t.generateMipmaps = true; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.needsUpdate = true; return { tex:t, av }; })();
+  // (the inner foliage's pattern, repeating)
+  const mass = (sugi, rng) => { const W = 256, c = document.createElement('canvas'); c.width = c.height = W; const x = c.getContext('2d'), n = sugi ? 620 : 560;
+    for (let i = 0; i < n; i++){ const px = rng() * W, py = rng() * W, k = 0.5 + 0.62 * i / n + (rng() - 0.5) * 0.2, wm = rng() * rng();
+      if (Math.sin(px / W * 12.566 + 2 * Math.sin(py / W * 6.283)) * Math.cos(py / W * 12.566 + 1.3) < -0.25 - 0.3 * rng()) continue;
+      const a = sugi ? Math.PI / 2 + (rng() - 0.5) * 1.5 : rng() * 6.283, l = sugi ? 26 + rng() * 14 : 19 + rng() * 11, w = sugi ? 5 : 7.5 + rng() * 3;
+      x.fillStyle = `rgb(${Math.min(255, 205 * k + wm * 26)},${Math.min(255, 205 * k)},${Math.max(0, 190 * k - wm * 34)})`;
+      for (const ox of [-W, 0, W]) for (const oy of [-W, 0, W]) if (px + ox > -50 && px + ox < W + 50 && py + oy > -50 && py + oy < W + 50){ x.save(); x.translate(px + ox, py + oy); x.rotate(a); x.beginPath(); x.moveTo(0, 0); x.quadraticCurveTo(l * 0.5, -w, l, 0); x.quadraticCurveTo(l * 0.5, w, 0, 0); x.fill(); x.restore(); } }
+    const D = x.getImageData(0, 0, W, W).data, m = [0, 0, 0]; let q = 0; for (let i = 0; i < D.length; i += 4) if (D[i + 3] > 128){ for (let j = 0; j < 3; j++) m[j] += D[i + j]; q++; }
+    for (let j = 0; j < 3; j++) m[j] /= q; for (let i = 0; i < D.length; i += 4) if (D[i + 3] < 8) for (let j = 0; j < 3; j++) D[i + j] = m[j];
+    const t = new THREE.DataTexture(new Uint8Array(D.buffer.slice(0)), W, W, THREE.RGBAFormat); t.generateMipmaps = true; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.anisotropy = 4; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.needsUpdate = true; return [t, (m[0] + m[1] + m[2]) / 765]; };
+  const v3 = h => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)})`; };
+  // (the leaves look up the sun's shadow from a point outside their own crown, toward the sun: the plain crown that casts
+  // it is not their shape, and would blotch them; other trees' shadows stay on them)
+  const shOff = (sh, k) => { sh.uniforms.uG4S = { value:sunDir }; sh.vertexShader = sh.vertexShader.replace('#include <worldpos_vertex>', `#include <worldpos_vertex>
+#if defined( USE_SHADOWMAP ) || defined( DISTANCE )
+  if (color.b > 0.01) worldPosition.xyz += uG4S * (${k} * length(instanceMatrix[1].xyz));
+#endif`); };
+  const mats = [false, true].map((s, i) => { const [map, mean] = mass(s, mulberry32(4242 + i)), sk = s ? '0.34' : '0.44';
+    const core = new THREE.MeshPhongMaterial({ color:'#ffffff', map, vertexColors:true, specular:0, shininess:0 });
+    shaderPatch(core, 'g4core' + i, sh => { Object.assign(sh.uniforms, G4U); shOff(sh, sk);
+      sh.vertexShader = G4_IN + 'uniform vec3 uG4S; varying float vLf;\n' + sh.vertexShader.replace('#include <color_vertex>', `vLf = step(0.01, color.b); vColor = vec3(color.r) * (color.b > 0.01 ? instanceColor.rgb : mix(${v3('#6b4a3a')}, ${v3('#6e6256')}, color.g));`)
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  if (!g4In((modelMatrix * instanceMatrix[3]).xz)) transformed = vec3(0.0);');
+      sh.fragmentShader = 'varying float vLf;\n' + sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal);')
+        .replace('#include <map_fragment>', `vec4 tx = texture2D(map, vUv); diffuseColor.rgb *= mix(vec3(1.0), tx.rgb * ${(1 / mean).toFixed(3)} * mix(0.5, 1.06, tx.a), vLf);`); });
+    const card = new THREE.MeshPhongMaterial({ color:'#ffffff', map:AT.tex, vertexColors:true, specular:0, shininess:0, side:THREE.DoubleSide, alphaTest:0.5 }); card.extensions = { derivatives:true };
+    shaderPatch(card, 'g4card' + i, sh => { Object.assign(sh.uniforms, G4U); shOff(sh, sk);
+      // (by 45–100 m half the cards draw in and the rest grow; beyond G4_FAR the far shapes, that half left out for good)
+      sh.vertexShader = G4_IN + 'uniform vec3 uG4S; attribute vec3 aC; attribute float aK;\n' + sh.vertexShader.replace('#include <color_vertex>', `vColor = vec3(color.r) * instanceColor.rgb * vec3(${AT.av[i].map(v => (0.92 / v).toFixed(3)).join()});`).replace('#include <begin_vertex>', `#include <begin_vertex>
+  { vec2 w = (modelMatrix * instanceMatrix[3]).xz; float ds = distance(w, cameraPosition.xz), t = smoothstep(45.0, 100.0, ds), k = aK > 1.5 ? 1.0 : aK > 0.5 ? 1.0 - t : 1.0 + 0.42 * t;
+    if (!g4In(w)) k = 0.0; else if (ds > uG4.x){ float q = fract(sin(dot(aC, vec3(12.9898, 78.233, 37.719))) * 43758.5453); k *= smoothstep(0.0, 1.0, clamp((uG4.y - ds) / (uG4.y - uG4.x) * 1.7 - 0.7 * q, 0.0, 1.0)); }
+    transformed = k <= 0.0 ? vec3(0.0) : mix(aC, transformed, k); }`);
+      sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal);').replace('#include <map_fragment>', `#include <map_fragment>
+  { vec2 tp = vUv * vec2(1024.0, 512.0); float ms = max(length(dFdx(tp)), length(dFdy(tp))); vec3 fn = normalize(cross(dFdx(vViewPosition), dFdy(vViewPosition))); diffuseColor.a *= (1.0 + 0.3 * log2(max(ms, 1.0))) * smoothstep(${i ? '0.05, 0.24' : '0.06, 0.28'}, abs(dot(fn, normalize(vViewPosition)))); }`); });
+    return [core, card]; });
+  // (kind → the near shape and the far, each [inner, cards])
+  const kinds = [['broad', 1200, 1], ['broad', 1201, 1], ['sugi', 1202, 1], ['sugi', 1203, 0.8], ['keyaki', 1300, 1], ['sakura', 1301, 1], ['icho', 1302, 1]];
+  const geo = kinds.flatMap(([k, s, w]) => [false, true].map(far => g4Geo(k, s, w, far).map(g => { g.computeBoundingSphere(); return shared(g); })));
+  return { geo, mat:kinds.flatMap(([k]) => { const m = mats[k === 'sugi' ? 1 : 0]; return [m, m]; }), mats }; })() : null;
+
 // a スギ's colour: always a dark green (V216: no more スギ turned to autumn's colours), from where it stands
 const TK_SUGI = ['#34562d', '#3a5e31', '#2f5029', '#3f6235'];
 // (V222) a garden's or a town's tree (not the woods', not a farmhouse's tall one behind): from where it stands, one in
@@ -6310,7 +6480,7 @@ function tree2Kit(cap, capFar, cast = true, plainOf = null){
   K.far.userData.dl = new Float32Array(capFar); K.d = 0;
   // (V212: the plain shapes beyond uT2X, a set each kind: TFAR_GEO; no shadows cast, as the pictures)
   // (V216: TREE_SOLID — the ケヤキ's way, TK / M_TK)
-  K.plain = plainOf ? plainOf.plain : (TREE_SOLID ? TK.far : TFAR_GEO).map(g => { const m = inst(g, TREE_SOLID ? M_TK : M_TFAR, capFar); m.userData.noCast = true; return m; }); K.plainShared = !!plainOf;
+  K.plain = plainOf ? plainOf.plain : (TREE_SOLID ? TK.far : TFAR_GEO).map(g => { const m = inst(g, TREE_SOLID ? M_TKF : M_TFAR, capFar); m.userData.noCast = true; return m; }); K.plainShared = !!plainOf;
   // (V215: TREE_SOLID — the trees within TREE2_LINE solid too: those within TREE2_CAST casting (a casting kit's), the
   // rest not)
   if (TREE_SOLID){ K.sol = TK.near.map(g => { const m = inst(g, M_TK, capFar); if (!cast) m.userData.noCast = true; return m; });
@@ -9425,7 +9595,7 @@ function* buildScenery(g, s0, s1, o, rng){
   cones.userData.noCast = balls.userData.noCast = true;   // (the far trees, the low bushes of the meadow: no shadow)
   const hedges = inst(G.boxB, M.inst, 120);   // (farmHedge)
   const pines = PINE.map(([wood, leaf]) => [inst(wood, M.tree, 12), inst(leaf, M.tree, 12)]);   // (farmHedge)
-  const keyaki = KEYAKI.map(geo => inst(geo, M.tree, 12)), icho = ICHO.map(geo => inst(geo, M.tree, 6));   // (farmKeyaki, houseKeyaki)
+  const keyaki = ksInst(KEYAKI, 12), icho = ksInst(ICHO, 6);   // (farmKeyaki, houseKeyaki)
   // (V294: the shops' sign bands and the lots' small pieces — the petrol stations' canopies, kiosks, sign posts — in the
   // street lamps' light too: M.veh, M.inst with lampWashMat)
   const bands = inst(G.boxB, M.veh, 300), misc = inst(G.boxB, M.veh, 600);
@@ -13306,7 +13476,7 @@ function* buildLandmarks(g, s0, s1, o){
   // random numbers drawn as before. An イチョウ row kept even: its height from where it stands, little varied)
   const grove = (pts, rr, autumn, zelkova = 0, broad = false, kind = null, fine = false) => {
     void autumn;
-    if (kind){ const KK = (kind === 'icho' ? (fine ? ICHO : ICHO_LO) : kind === 'sakura' ? SAKURA_LO : (fine ? KEYAKI : KEYAKI_LO)).map(geo => inst(geo, M.tree, pts.length));
+    if (kind){ const KK = ksInst(kind === 'icho' ? (fine ? ICHO : ICHO_LO) : kind === 'sakura' ? SAKURA_LO : (fine ? KEYAKI : KEYAKI_LO), pts.length);
       const bark = kind === 'icho' ? ICHO_BARK : kind === 'sakura' ? SAKURA_BARK : KEYAKI_BARK;
       for (const [s, d, h] of pts){ const q = at(s, d, o), qy = surfH(s, d) - 0.2; rr(); rr(); rr(); const yaw = rr() * 6;
         const hk = kind === 'icho' ? (fine ? h * 1.25 : 9.5 + hash2(Math.round(s * 3) + 3, Math.round(d * 3)) * 1.2) : kind === 'sakura' ? h * 0.9 : Math.min(16, h * 1.35);
@@ -13316,7 +13486,7 @@ function* buildLandmarks(g, s0, s1, o){
     // (the same trees as by the line: treePut; of the broadleaved ones, about the share zelkova — chosen from where
     // each stands, the random numbers drawn as before — a ケヤキ instead, a third taller than the tree it replaces)
     // (V205: the new trees, tree2Put — those within TREE_SHADOW_D casting a shadow, K; beyond TREE2_D their pictures)
-    const K = tree2Kit(pts.length * 2, pts.length * 2), KF = tree2Kit(pts.length, pts.length, false, K), Z = zelkova ? KEYAKI_LO.map(geo => inst(geo, M.tree, pts.length)) : null;
+    const K = tree2Kit(pts.length * 2, pts.length * 2), KF = tree2Kit(pts.length, pts.length, false, K), Z = zelkova ? ksInst(KEYAKI_LO, pts.length) : null;
     for (const [s, d, h] of pts){
       const q = at(s, d, o), qy = surfH(s, d) - 0.2, c0 = rr() < AUTUMN_P ? pick(rr, PAL.autumn) : pick(rr, PAL.tree);
       // (V222: a town's trees no スギ — a garden's kinds, gardenKind; broad: all deciduous, the campus's walks, V111.
@@ -14306,7 +14476,7 @@ function* buildLandmarks(g, s0, s1, o){
       kitDone(g, LK);
     }
     // (ケヤキ, 12–14 m, each turned its own way, the colour a shade lighter or darker)
-    const kw = inst(KEYAKI[0], M.tree, 14), kl = inst(KEYAKI[1], M.tree, 14), rr = mulberry32(3600), kc = new THREE.Color();
+    const [kw, kl] = ksInst(KEYAKI, 14), rr = mulberry32(3600), kc = new THREE.Color();
     for (const e of [-7.5, 7.5]) for (let d = 36; d <= 75.5; d += 6.5){
       const q = at(3600 + e, d, o), qy = gy(3600 + e, d) - 0.2, h = 12 + rr() * 2, yaw = rr() * 6;
       put(kw, q.x, qy, q.z, yaw, h, h, h, KEYAKI_BARK);
@@ -16746,7 +16916,7 @@ function* chunkSteps(k, job){
   // the ways along the line) nor within 4 m of one; each its height and turn from where it stands
   // (V226: KAWA_SAKURA out, the walk under them on the river side — not a way they keep clear of)
   { const banks = [RIVER - KAWA_SAKURA, RIVER + KAWA_SAKURA].filter(bs => bs >= s0 && bs < s1);
-    if (banks.length){ const sk = SAKURA_LO.map(geo => inst(geo, M.tree, 90));
+    if (banks.length){ const sk = ksInst(SAKURA_LO, 90);
       // (V224, ユーザー: 間隔を空けて、本数は今の2/3程度に) 9 m → 13.5 m apart
       for (const bs of banks) for (const sg of [-1, 1]) for (let ad = 14; ad <= 200; ad += 13.5){
         const d = sg * ad, S = Math.round(bs), D = Math.round(d);
@@ -16769,7 +16939,7 @@ function* chunkSteps(k, job){
   // station road (8–24 m out), either side of the station square — five each, 10 m apart, from 25 m beyond its middle
   { const st = STATIONS[2], sq = st.stop - 50, sg = st.side === 'L' ? -1 : 1, pts = [];
     for (const e of [-1, 1]) for (let i = 0; i < 5; i++){ const s = sq + e * (25 + i * 10) + (hash2(i + 3, e + 9) - 0.5) * 2; if (s >= s0 && s < s1) pts.push([s, sg * (15.5 + (hash2(i, e + 4) - 0.5) * 3)]); }
-    if (pts.length){ const sk = SAKURA_LO.map(geo => inst(geo, M.tree, pts.length));
+    if (pts.length){ const sk = ksInst(SAKURA_LO, pts.length);
       for (const [s, d] of pts){ const S = Math.round(s), D = Math.round(d), q = at(s, d, o), y = surfH(s, d) - 0.2, h = 7.5 + 1.5 * hash2(S + 11, D + 3), yaw = hash2(S + 2, D + 41) * 6;
         put(sk[0], q.x, y, q.z, yaw, h, h, h, SAKURA_BARK); put(sk[1], q.x, y, q.z, yaw, h, h, h, leafCol('sakura', s, d)); }
       for (const m of sk){ m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; g.add(m); } } }
@@ -17277,6 +17447,7 @@ async function preloadRun(){
 }
 function compileAll(){
   const extra = [...stash.values()]; for (const g of extra) addChunk(g);
+  const g40 = g4Sets().flat().filter(m => !m.count); for (const m of g40) m.count = 1;   // (V579: none there yet, one drawn at no size)
   const hid = [], flip = [];
   scene.traverse(o => { if (!o.visible){ o.visible = true; hid.push(o); } if (o.frustumCulled && (o.isMesh || o.isLine || o.isPoints || o.isSprite)){ o.frustumCulled = false; flip.push(o); } });
   const prev = renderer.getRenderTarget(), lm = camera.layers.mask;
@@ -17285,6 +17456,9 @@ function compileAll(){
   try { aaView(camera); } catch (e) {}   // (V127: on the screen: see uploadChunk; V139: or the 中 target; V304: aaView)
   renderer.setRenderTarget(prev); camera.layers.mask = lm;
   for (const o of hid) o.visible = false; for (const o of flip) o.frustumCulled = true;
+  // (V579: once more with the lights as they are: above, those now out are lit too, which makes another kind of shader)
+  const g4a = g4Sets().flat(); for (const m of g4a){ m.visible = true; m.count = Math.max(1, m.count); }
+  if (g4a.length){ try { aaView(camera); } catch (e) {} renderer.setRenderTarget(prev); for (const m of g4a){ m.visible = false; m.count = 0; } g4N.x = NaN; }
   for (const g of extra) scene.remove(g);
 }
 // Warm-up: while the title is shown (or the train stands), build each chunk once off-screen and compile its shaders
@@ -21081,7 +21255,7 @@ function tick(dt, t, draw = true){
   const bell = updateCrossings(dt, t); lastBell = !!bell;
   updateSignals();
   placeCamera(dt, t);
-  placeSun(); updateCasters(); updateFine(); updateWeeds(); updateFasten(); updateTree2Near(); updateLampWash(); updateSmall(); placeClouds(dt); rainFx.frame(dt, draw);
+  placeSun(); updateCasters(); updateFine(); updateWeeds(); updateTreeLod(); updateTreeG4(); updateFasten(); updateTree2Near(); updateLampWash(); updateSmall(); placeClouds(dt); rainFx.frame(dt, draw);
   GLOW.trainHead.visible = GLOW.night && view !== 'cab';   // the headlamps' glow would sit in the cab view's foreground
   sound.frame(t, bell);
   if (draw) watchSound();
