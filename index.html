@@ -16840,6 +16840,56 @@ function* chunkSteps(k, job){
   bb.min.x -= 460; bb.min.z -= 460; bb.max.x += 460; bb.max.z += 460; bb.min.y = -30; bb.max.y += 120;
   g.userData.box = bb;
   yield; mergeSingles(g);
+  yield; mergeSets(g);
+}
+// (V578) then the chunk's small sets (under MERGE_TRIS triangles each) that share all that a draw depends on: instanced
+// ones of one shape and material into one, plain ones of one material into one shape. Left as they are: whatever the
+// chunk's lists hold (userData: signals, barriers, stabled cars…, which move or change), anything see-through, with an
+// order, hooks or data of its own, and whatever casts a shadow.
+const MERGE_TRIS = 3000;
+function mergeSets(g){
+  const held = new Set(), walk = (v, d) => { if (!v || typeof v !== 'object' || d > 6) return; if (v.isObject3D){ held.add(v); return; }
+    if (ArrayBuffer.isView(v) || v.isMaterial || v.isBufferGeometry || v.isTexture || v.isBox3) return;
+    if (v instanceof Map || v instanceof Set){ for (const q of v.values()) walk(q, d + 1); return; } for (const k in v) walk(v[k], d + 1); };
+  for (const k in g.userData) walk(g.userData[k], 0);
+  g.updateMatrixWorld(true);
+  const NOR = Object.prototype.hasOwnProperty, I = new Map(), Q = new Map();
+  g.traverse(m => {
+    if (!m.isMesh || m.children.length || !m.visible || m.isSkinnedMesh) return;
+    const mat = m.material, geo = m.geometry; if (Array.isArray(mat) || mat.transparent || !mat.depthWrite || m.renderOrder || m.customDepthMaterial || NOR.call(m, 'onBeforeRender') || m.layers.mask !== 1 || geo === G.sleeper) return;
+    for (const k in m.userData) if (k !== 'noCast' && k !== 'noRecv') return;
+    for (let p = m; p && p !== g; p = p.parent) if (held.has(p) || !p.visible) return;
+    if (geo.drawRange.start || geo.drawRange.count !== Infinity || m.matrixWorld.determinant() <= 0) return;
+    if (Object.entries(geo.attributes).some(([, a]) => a.isInstancedBufferAttribute || a.isInterleavedBufferAttribute)) return;
+    const n = (geo.index ? geo.index.count : geo.attributes.position.count) / 3 * (m.isInstancedMesh ? m.count : 1); if (!n || n >= MERGE_TRIS) return;
+    markCaster(m); if (m.userData.caster) return;   // (its shadow is drawn within CAST_NEAR of its own box: a bigger box, another shadow)
+    const fl = (m.userData.noCast ? 'n' : '') + (m.userData.noRecv ? 'r' : '') + '|' + m.frustumCulled + '|';
+    if (m.isInstancedMesh){ const k = geo.uuid + mat.uuid + fl + !!m.instanceColor; let L = I.get(k); if (!L) I.set(k, L = []); L.push(m); return; }
+    const at = Object.entries(m.geometry.attributes);
+    const k = mat.uuid + fl + (m.geometry.index ? 'i' : '') + at.map(([q, a]) => q + a.itemSize + a.array.constructor.name + a.normalized).sort();
+    let L = Q.get(k); if (!L) Q.set(k, L = []); L.push([m]); });
+  const _m = new THREE.Matrix4(), _n = new THREE.Matrix3(), _v = new THREE.Vector3();
+  for (const L of I.values()){ if (L.length < 2) continue;
+    const c = L.reduce((t, m) => t + m.count, 0), im = new THREE.InstancedMesh(L[0].geometry, L[0].material, c); im.frustumCulled = L[0].frustumCulled; Object.assign(im.userData, L[0].userData);
+    if (L[0].instanceColor) im.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(c * 3), 3);
+    let i = 0; for (const m of L){ for (let j = 0; j < m.count; j++, i++){ _m.fromArray(m.instanceMatrix.array, j * 16).premultiply(m.matrixWorld).toArray(im.instanceMatrix.array, i * 16); if (im.instanceColor) for (let q = 0; q < 3; q++) im.instanceColor.array[i * 3 + q] = m.instanceColor.array[j * 3 + q]; }
+      m.parent.remove(m); m.dispose(); }
+    im.count = c; g.add(im); }
+  for (const L of Q.values()){ if (L.length < 2) continue;
+    const g0 = L[0][0].geometry, V = L.reduce((t, [m]) => t + m.geometry.attributes.position.count, 0), out = new THREE.BufferGeometry();
+    for (const nm in g0.attributes){ const a0 = g0.attributes[nm], arr = new a0.array.constructor(V * a0.itemSize); let o = 0;
+      for (const [m] of L){ const a = m.geometry.attributes[nm], n = a.count;
+        if (nm === 'position' || nm === 'normal'){ if (nm === 'normal') _n.getNormalMatrix(m.matrixWorld);
+          for (let i = 0; i < n; i++){ _v.fromBufferAttribute(a, i); if (nm === 'position') _v.applyMatrix4(m.matrixWorld); else _v.applyMatrix3(_n).normalize(); const f = a0.normalized ? 127 : 1; arr[o + i * a0.itemSize] = _v.x * f; arr[o + i * a0.itemSize + 1] = _v.y * f; arr[o + i * a0.itemSize + 2] = _v.z * f; } }
+        else arr.set(a.array.subarray ? a.array.subarray(0, n * a.itemSize) : a.array, o);
+        o += n * a0.itemSize; }
+      out.setAttribute(nm, new THREE.BufferAttribute(arr, a0.itemSize, a0.normalized)); }
+    if (g0.index){ const c = L.reduce((t, [m]) => t + m.geometry.index.count, 0), ix = new (V > 65535 ? Uint32Array : Uint16Array)(c); let o = 0, b = 0;
+      for (const [m] of L){ const a = m.geometry.index.array, n = m.geometry.index.count; for (let i = 0; i < n; i++) ix[o + i] = a[i] + b; o += n; b += m.geometry.attributes.position.count; } out.setIndex(new THREE.BufferAttribute(ix, 1)); }
+    const mm = new THREE.Mesh(out, L[0][0].material); Object.assign(mm.userData, L[0][0].userData); mm.frustumCulled = L[0][0].frustumCulled;
+    mm.userData.noCast = true; mm.receiveShadow = !mm.userData.noRecv;   // (none of them casts, however tall together)
+    for (const [m] of L){ m.parent.remove(m); if (!m.geometry.userData.shared) m.geometry.dispose(); }
+    g.add(mm); }
 }
 const _v3 = new THREE.Vector3();
 // A chunk's single pieces (put0, faceMesh and the like: by the stations, the landmarks, the crossings, the lanes; on
@@ -16866,7 +16916,10 @@ function mergeSingles(g){
     if (m.matrixWorld.determinant() <= 0) return;
     const own = mat.userData.base && mat.userData.own, base = own ? mat.userData.base : mat;
     // (V480: the town's light put on by rule, nightLightMats, no hindrance: it works for instances as for single pieces)
-    if ((base.onBeforeCompile !== noHook && !_townLit.has(base)) || (mat.onBeforeCompile !== noHook && !_townLit.has(mat))) return;
+    // (V578: nor a base's own change its copies carry, keepHooks — since V480 M.inst's, and every coloured piece of it stood
+    // alone again, 250–300 draws a frame)
+    const kept = own && base.userData.keepHooks && mat.onBeforeCompile === base.onBeforeCompile;
+    if (!kept && ((base.onBeforeCompile !== noHook && !_townLit.has(base)) || (mat.onBeforeCompile !== noHook && !_townLit.has(mat)))) return;
     if (own && (MERGE_KEEP.has(base) || base.emissiveMap || nightMats.some(e => e[0] === base))) return;
     const geo = m.geometry; if (!geo.boundingBox) geo.computeBoundingBox();
     const e = m.matrixWorld.elements, tall = (geo.boundingBox.max.y - geo.boundingBox.min.y) * Math.hypot(e[4], e[5], e[6]) >= 1;
@@ -16876,7 +16929,7 @@ function mergeSingles(g){
   for (const L of groups.values()){
     if (L.list.length < 2) continue;
     let mat = L.base;
-    if (L.own){ mat = _mergeWhite.get(L.base); if (!mat){ mat = L.base.clone(); mat.color.set('#ffffff'); _mergeWhite.set(L.base, mat); } }
+    if (L.own){ mat = _mergeWhite.get(L.base); if (!mat){ mat = L.base.clone(); mat.color.set('#ffffff'); if (L.base.userData.keepHooks){ mat.onBeforeCompile = L.base.onBeforeCompile; mat.customProgramCacheKey = L.base.customProgramCacheKey; } _mergeWhite.set(L.base, mat); } }
     const im = new THREE.InstancedMesh(L.geo, mat, L.list.length); im.frustumCulled = false;
     if (L.list[0].userData.noCast) im.userData.noCast = true;
     L.list.forEach((m, i) => {
@@ -17094,7 +17147,16 @@ function buildFarMtn(){
       '  float dE = fogSat(fogDepth, wM);\n' +
       '  gl_FragColor.rgb = mix(gl_FragColor.rgb, fogHor(), fogAmt(dE, fogDepth));\n#endif'); };
   mat.customProgramCacheKey = () => 'farmtn';
-  const m = new THREE.Mesh(geo, mat); m.userData.backdrop = true; m.position.set(-W.x, 0, -W.z); scene.add(m); FARMTN.mesh = m; setFogMtn();
+  // (V578: in tiles, all on the same points, so only those in view are drawn: whole, its 109 000 triangles were drawn
+  // every frame, most of them behind or beside the view. The first carries the rest, and with them the place)
+  const TILE = 78, tiles = [];
+  for (let j0 = 0; j0 < ny - 1; j0 += TILE) for (let i0 = 0; i0 < nx - 1; i0 += TILE){ const ix = [], bx = new THREE.Box3(), j1 = Math.min(ny - 1, j0 + TILE), i1 = Math.min(nx - 1, i0 + TILE);
+    for (let j = j0; j < j1; j++) for (let i = i0; i < i1; i++){ const a = j * nx + i, b = a + 1, e = a + nx, f = e + 1; ix.push(a, e, b, b, e, f); }
+    for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++){ const k = (j * nx + i) * 3; bx.expandByPoint(_v3.set(pos[k], pos[k + 1], pos[k + 2])); }
+    const g1 = new THREE.BufferGeometry(); for (const nm in geo.attributes) g1.setAttribute(nm, geo.attributes[nm]); g1.setIndex(new THREE.BufferAttribute(new Uint16Array(ix), 1)); g1.boundingBox = bx; g1.boundingSphere = bx.getBoundingSphere(new THREE.Sphere());
+    const t = new THREE.Mesh(g1, mat); t.userData.backdrop = true; tiles.push(t); }
+  const m = tiles[0]; for (let i = 1; i < tiles.length; i++) m.add(tiles[i]);
+  m.position.set(-W.x, 0, -W.z); scene.add(m); FARMTN.mesh = m; setFogMtn();
 }
 
 // ================= Floating origin & chunk streaming =================
@@ -17183,7 +17245,9 @@ async function preloadRun(){
   if (todo.length){
     loading = true; $('loading').hidden = false;
     const show = i => { $('ldText').textContent = 'Loading......'; $('ldBar').style.width = (100 * i / todo.length).toFixed(1) + '%'; };
-    const nextFrame = () => new Promise(r => requestAnimationFrame(r));
+    // (V578: only yielding, not waiting for the next frame — the waits were half the loading; the browser still paints
+    // the bar in between)
+    const nextFrame = () => new Promise(r => setTimeout(r, 0));
     const kc = Math.floor(st.s / CHUNK); todo.sort((a, b) => Math.abs(a - kc) - Math.abs(b - kc));
     show(0); await nextFrame();
     for (let i = 0; i < todo.length; i++){
