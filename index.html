@@ -5103,7 +5103,7 @@ function makeGround(s0, s1, o){
 const WEEDS_ON = true;
 // (V577, ユーザー: 40m まで近づくと草がニョキニョキ生えてくる) a tip reaches as far as it still stands a pixel or two high: 500 m a
 // metre of it, R0 to R; ススキ to RS; each grows over the whole nearer half of its reach
-const WEED = { R0:70, R:130, RS:360, FAR0:170, FAR1:240, SEG:50, D1:6.9, N:10, DS:0.5, DD:0.25, NC:26, D0:1.75 };   // (NC cells of DD out from D0)
+const STAIR_OUT = 1.0, WEED = { R0:70, R:130, RS:360, FAR0:170, FAR1:240, SEG:50, D1:6.9, N:10, DS:0.5, DD:0.25, NC:26, D0:1.75 };   // (NC cells of DD out from D0)
 const WEED_RND = (() => { const r = mulberry32(5760), a = new Float32Array(4096); for (let i = 0; i < 4096; i++) a[i] = r(); return a; })(), wh = (i, k) => WEED_RND[(Math.imul(i, 374761393) + Math.imul(k, 668265263)) >>> 20];
 const wn1 = (x, k) => { const i = Math.floor(x), f = x - i, u = f * f * (3 - 2 * f); return wh(i, k) * (1 - u) + wh(i + 1, k) * u; };
 const wn2 = (s, d, k) => { const i = Math.floor(d), f = d - i, u = f * f * (3 - 2 * f); return wn1(s, k + i * 7) * (1 - u) + wn1(s, k + i * 7 + 7) * u; };
@@ -5255,7 +5255,11 @@ function* weedMap(g, s0, s1, o){
   const along = new Float32Array(NR).fill(1);
   const keep = (a, b, m) => { for (let i = 0; i < NR; i++){ const s = s0 + i * DS, x = s < a ? a - s : s > b ? s - b : 0; along[i] = Math.min(along[i], smooth(0, m, x)); } };
   keep(-1e4, VIA_END + 1, 6); keep(RIVER - BRIDGE_HW - 2, RIVER + BRIDGE_HW + 2, 6); keep(BUMPER - 4, 1e6, 6);
-  for (const st of STATIONS) keep(st.stop - platLen(st) - 14, st.stop + 16, 8);
+  // (V583, ユーザー: 駅構内にも雑草は同じように) at the stations as elsewhere: but none from the track to the platform's
+  // back along its length, and low, a way people take, about the staff stairs at its ends
+  for (const p of PLATS) if (p.B + 8 > s0 && p.A - 8 < s1){ const k = p.dc > 0 ? 1 : 0, n = Math.min(NC, Math.ceil((Math.abs(p.dc) + 2.8 - D0) / DD));
+    for (let i = Math.max(0, Math.ceil((p.A - s0) / DS)); i <= Math.min(NR - 1, (p.B - s0) / DS); i++) for (let j = 0; j < n; j++) B[k][i * NC + j] = 1;
+    for (const e of [p.A - 2.4, p.B + 2.4]) marks.push([(e - s0) / DS, p.dc + Math.sign(p.dc) * STAIR_OUT, 0.07, 4.6 / DS, 1.9]); }
   // (the depot's gravel: none on its side, all along its fill)
   { const st = STATIONS.find(q => q.depot), a = st.stop + DEPOT_FILL.a - 2, b = st.stop + DEPOT_FILL.b + 2, k = DEPOT_FILL.dn < 0 ? 0 : 1; if (b > s0 && a < s1) for (let i = 0; i < NR; i++){ const s = s0 + i * DS; if (s > a && s < b) for (let j = 0; j < NC; j++) B[k][i * NC + j] = 1; } }
   const xc = new Float32Array(NR).fill(1);
