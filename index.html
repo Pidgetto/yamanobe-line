@@ -6286,21 +6286,21 @@ const TK = (() => {
   const sugi = far => { const R = 0.16, y0 = 0.4, y1 = 1.03, rad = y => R * Math.pow(Math.max(0, (y1 - y) / (y1 - y0)), 0.85), wood = [], leaf = [];
     // (V219, ユーザー: 離れた所のスギは全体の形、円錐を意識して) far: one slender 7-sided cone over the trunk — the
     // crown's whole shape, as the near one's balls make it, open underneath (13 triangles)
-    if (far){ wood.push(limb([0, 0, 0], [0, 0.5, 0], 0.022, 0.012, 3));
+    if (far){ wood.push(limb([0, 0, 0], [0, 0.5, 0], 0.016, 0.01, 3));
       leaf.push(new THREE.CylinderGeometry(0, R * 1.05, y1 - y0 + 0.02, 7, 1, true).translate(0, (y0 + y1) / 2 - 0.02, 0)); }
-    else { const n = 4; wood.push(limb([0, 0, 0], [0, 0.6, 0], 0.022, 0.015, 4), limb([0, 0.6, 0], [0, 0.97, 0], 0.015, 0.006, 3));   // (V218: 4 balls, a 4-sided trunk)
+    else { const n = 4; wood.push(limb([0, 0, 0], [0, 0.6, 0], 0.016, 0.011, 4), limb([0, 0.6, 0], [0, 0.97, 0], 0.015, 0.006, 3));   // (V218: 4 balls, a 4-sided trunk)
       for (let k = 0; k < n; k++){ const t = k / (n - 1), y = y0 + 0.04 + (y1 - y0 - 0.14) * t, r = Math.max(rad(y), 0.03), a = k * 2.4, o = r * 0.18;
         leaf.push(blob(Math.cos(a) * o, y, Math.sin(a) * o, 2 * r, 0.62 / n * 2.2, 2 * r * 0.94)); }
       leaf.push(blob(0, y1 - 0.06, 0, 0.07, 0.14, 0.07, true)); }
     return mesh(wood, leaf, 0); };
   // (far: one ball over one trunk, 26 triangles — some eight thousand of them in a stretch of the woods)
   const zoki = (v, far) => { const wood = [], leaf = [];
-    if (far){ wood.push(limb([0, 0, 0], [0.02, 0.56, 0], 0.04, 0.02, 3)); leaf.push(blob(0, 0.67, 0, 0.72, 0.56, 0.66)); return mesh(wood, leaf, 1); }
+    if (far){ wood.push(limb([0, 0, 0], [0.02, 0.56, 0], 0.023, 0.014, 3)); leaf.push(blob(0, 0.67, 0, 0.72, 0.56, 0.66)); return mesh(wood, leaf, 1); }
     // (V218: the trunks 4- and 3-sided, the low ball under the crown an octahedron)
-    if (v === 0){ wood.push(limb([0, 0, 0], [0.02, 0.32, 0], 0.04, 0.032, 4), limb([0.02, 0.3, 0], [0, 0.56, 0], 0.03, 0.016, 3));
+    if (v === 0){ wood.push(limb([0, 0, 0], [0.02, 0.32, 0], 0.022, 0.017, 4), limb([0.02, 0.3, 0], [0, 0.56, 0], 0.016, 0.011, 3));
       leaf.push(blob(0, 0.72, 0, 0.66, 0.44, 0.62), blob(0.04, 0.5, -0.02, 0.44, 0.28, 0.42, true));
       leaf.push(blob(0.2, 0.6, 0.06, 0.38, 0.34, 0.36), blob(-0.14, 0.64, -0.14, 0.38, 0.34, 0.36)); }
-    else { wood.push(limb([0.01, 0, 0], [0.09, 0.46, 0.03], 0.03, 0.019, 4), limb([-0.01, 0, 0], [-0.08, 0.42, -0.05], 0.028, 0.018, 3));
+    else { wood.push(limb([0.01, 0, 0], [0.09, 0.46, 0.03], 0.018, 0.013, 4), limb([-0.01, 0, 0], [-0.08, 0.42, -0.05], 0.016, 0.011, 3));
       leaf.push(blob(0.02, 0.74, 0, 0.7, 0.42, 0.6), blob(0, 0.52, 0, 0.48, 0.28, 0.44, true));
       leaf.push(blob(0.24, 0.62, 0.06, 0.38, 0.32, 0.36), blob(-0.18, 0.62, -0.1, 0.38, 0.32, 0.36)); }
     return mesh(wood, leaf, 1); };
@@ -6327,7 +6327,7 @@ const g4Yield = (sh, leaf) => { Object.assign(sh.uniforms, G4U); sh.vertexShader
 const M_KSW = (() => { const m = phong('#ffffff'); m.vertexColors = true; shaderPatch(m, 'ksw', sh => g4Yield(sh, 'false')); return m; })(), M_KSL = (() => { const m = phong('#ffffff'); m.vertexColors = true; shaderPatch(m, 'ksl', sh => g4Yield(sh, 'true')); return m; })();
 // (a ケヤキ's, サクラ's or イチョウ's two sets, wood and leaves)
 const ksInst = (geos, cap) => geos.map((g, i) => inst(g, i ? M_KSL : M_KSW, cap));
-const mkTK = (deep => { const m = phong('#ffffff'); m.vertexColors = true; const b0 = new THREE.Color('#6b4a3a'), b1 = new THREE.Color('#6e6256'), v3 = c => `vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)})`;
+const mkTK = (deep => { const m = phong('#ffffff'); m.vertexColors = true; const b0 = new THREE.Color('#7b5f4d'), b1 = new THREE.Color('#80776b'), v3 = c => `vec3(${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)})`;
   shaderPatch(m, deep ? 'tk' : 'tkg4', sh => { sh.vertexShader = sh.vertexShader.replace('#include <color_vertex>', `vColor = vec3(color.r);
 #ifdef USE_INSTANCING_COLOR
   vColor *= color.b > 0.01 ? instanceColor.rgb : mix(${v3(b0)}, ${v3(b1)}, color.g);
@@ -6345,19 +6345,25 @@ const mkTK = (deep => { const m = phong('#ffffff'); m.vertexColors = true; const
 const G4 = TREE_G4 ? (() => {
   const g4Geo = (kind, seed, wide, far = false) => { const r = mulberry32(seed), core = [], cards = [], ad = (a, b, k) => a.map((x, i) => x + b[i] * k), mul = (a, k) => a.map(x => x * k), sb = (a, b) => a.map((x, i) => x - b[i]), dt = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], cx = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]], un = a => { const l = Math.hypot(...a) || 1; return a.map(x => x / l); };
     const sugi = kind === 'sugi', K = sugi ? 11.5 : 7.4, V = (p, n, k, uv) => core.push({ position:p, normal:n, color:[k, 0, 1], uv, aC:p, aK:0 });
-    const limb = (a, b, r0, r1, sd, k0, k1) => { if (far && r0 < 0.0065 && !sugi) return; const d = un(sb(b, a)), s = un(cx(d, Math.abs(d[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0])), t = cx(d, s), at = (e, q, i, k) => { const g = i / sd * 6.283, n = ad(mul(s, Math.cos(g)), t, Math.sin(g)), p = ad(e, n, q); return { position:p, normal:n, color:[k, sugi ? 0 : 1, 0], uv:[0, 0], aC:p, aK:0 }; };
+    const limb = (a, b, r0, r1, sd, k0, k1) => { if (far && r0 < 0.0065 && !sugi) return; const d = un(sb(b, a)), s = un(cx(d, Math.abs(d[1]) > 0.95 ? [1, 0, 0] : [0, 1, 0])), t = cx(d, s), at = (e, q, i, k) => { const g = i / sd * 6.283, n = ad(mul(s, Math.cos(g)), t, Math.sin(g)), p = ad(e, n, q); return { position:p, normal:n, color:[k, sugi ? 0 : 1, 0], uv:[i / sd, e[1]], aC:e, aK:0 }; };
       for (let i = 0; i < sd; i++){ const A = at(a, r0, i, k0), B = at(a, r0, i + 1, k0), C = at(b, r1, i, k1), D = at(b, r1, i + 1, k1); core.push(A, C, B, B, C, D); } };
+    // 幹：点を結ぶ管 [x, y, z, 太さ, 明るさ]。最初の輪は根の張り出しで1つおきに広い。乱数は別（樹冠は変えない）
+    const r2 = mulberry32(seed + 7700), bole = (L, sd) => { const ph = r2() * 6.283, at = (j, i) => { const g = ph + i / sd * 6.283, [x, y, z, w, k] = L[j], q = w * (j ? 1 : i % 2 ? 0.86 : 1.16), n = [Math.cos(g), 0, Math.sin(g)]; return { position:[x + n[0] * q, y, z + n[2] * q], normal:j ? n : un([n[0], 0.45, n[2]]), color:[k, sugi ? 0 : 1, 0], uv:[i / sd, y], aC:[x, y, z], aK:0 }; };
+      for (let j = 0; j < L.length - 1; j++) for (let i = 0; i < sd; i++){ const A = at(j, i), B = at(j, i + 1), C = at(j + 1, i), D = at(j + 1, i + 1); core.push(A, C, B, B, C, D); } };
     const card = (p, a, b, n, k0, k1) => { const kA = r(), q = [[-1, -1], [1, -1], [1, 1], [-1, 1]].map(([s, t]) => ({ position:p.map((x, i) => x + a[i] * s + b[i] * t), normal:n, color:[s < 0 ? k0 : k1, 0, 1], uv:[(sugi ? 0.5 : 0) + (s + 1) * 0.25, 0.06 + (t + 1) * 0.47], aC:p, aK:kA })); for (const i of [0, 1, 2, 0, 2, 3]) cards.push(q[i]); };
     const rv = () => [r() - 0.5, r() - 0.5, r() - 0.5], ga = 2.39996;
-    if (!sugi){ const S = { broad:{ y:0.61, rx:0.415, ry:0.335, fork:0.26, n:4, R:0.21, top:0.78, w:0.024, NS:84, s:0.118, cut:1.72, bump:9, amp:0.13 },
-        keyaki:{ y:0.62, rx:0.475, ry:0.36, fork:0.17, n:5, R:0.25, top:0.86, w:0.03, NS:66, s:0.135, cut:1.62, bump:9, amp:0.16, fan:1, up:0.72 },
-        sakura:{ y:0.6, rx:0.56, ry:0.3, fork:0.18, n:4, R:0.38, top:0.68, w:0.036, NS:66, s:0.155, cut:1.62, bump:9, amp:0.16, up:0.5 },
-        icho:{ y:0.57, rx:0.25, ry:0.42, fork:0.24, n:7, R:0.15, top:0.7, w:0.03, NS:64, s:0.108, cut:1.86, bump:9, amp:0.24, col:1 } }[kind], O = [0, S.y, 0], n0 = r() * 6.283;
+    if (!sugi){ const S = { broad:{ y:0.61, rx:0.415, ry:0.335, fork:0.26, n:4, R:0.21, top:0.78, w:0.0165, lean:0.032, NS:84, s:0.118, cut:1.72, bump:9, amp:0.13 },
+        keyaki:{ y:0.62, rx:0.475, ry:0.36, fork:0.17, n:5, R:0.25, top:0.86, w:0.027, lean:0.012, NS:66, s:0.135, cut:1.62, bump:9, amp:0.16, fan:1, up:0.72 },
+        sakura:{ y:0.6, rx:0.56, ry:0.3, fork:0.18, n:4, R:0.38, top:0.68, w:0.033, lean:0.03, NS:66, s:0.155, cut:1.62, bump:9, amp:0.16, up:0.5 },
+        icho:{ y:0.57, rx:0.25, ry:0.42, fork:0.24, n:7, R:0.15, top:0.7, w:0.025, NS:64, s:0.108, cut:1.86, bump:9, amp:0.24, col:1 } }[kind], O = [0, S.y, 0], n0 = r() * 6.283;
       // ふくらみ：全体の丸みの上に、枝の束ごとのゆるい山と谷
       const bumps = Array.from({ length:S.bump }, (_, i) => { const y = 0.95 - (i + 0.5) / S.bump * 1.6, q = Math.sqrt(Math.max(0, 1 - y * y)), a = n0 + i * ga; return [Math.cos(a) * q, y, Math.sin(a) * q]; }), lob = d => { let m = 0; for (const b of bumps) m = Math.max(m, dt(b, d)); return Math.min(1, Math.max(0, (m - 0.62) / 0.34)); };
       const WX = y => S.col ? (y > 0 ? 1 - 0.42 * y : 1) : S.fan ? (y < 0 ? 1 + 0.3 * y : 1) : 1, sh = p => { const y = (p[1] - O[1]) / S.ry; return Math.min(1, Math.hypot(p[0] / S.rx / WX(y), y, p[2] / S.rx / WX(y))); }, out = p => un([p[0] / S.rx * 0.4, (p[1] - O[1]) / S.ry * 0.42 + 0.06, p[2] / S.rx * 0.4]);
-      const ends = []; limb([0, 0, 0], [0, S.fork, 0], S.w, S.w * 0.75, 6, 0.9, 0.7); if (S.col) limb([0, S.fork, 0], [0, 0.86, 0], S.w * 0.75, 0.004, 5, 0.7, 0.5);
-      for (let i = 0; i < S.n; i++){ const a = n0 + i * (S.col ? ga : 6.283 / S.n) + (r() - 0.5) * 0.35, R = S.R * (0.9 + r() * 0.22) * (S.col ? 1.1 - i * 0.07 : 1), y0 = S.col ? S.fork + 0.02 + i * 0.075 : S.fork - 0.02, e = [Math.cos(a) * R, S.col ? y0 + 0.14 : S.top + (r() - 0.5) * 0.07, Math.sin(a) * R], s = [0, y0, 0], fe = Math.min(1, 0.72 / sh(e)); e[0] *= fe; e[2] *= fe; e[1] = O[1] + (e[1] - O[1]) * fe; limb(s, e, S.w * (S.col ? 0.35 : 0.58), 0.005, S.col ? 3 : 4, 0.7, 0.45); ends.push(e); if (S.col){ continue; }
+      const ends = []; // 雑木2は根元から2本立ち。幹は傾き、途中で少し曲がる（イチョウはまっすぐ）
+      const two = kind === 'broad' && seed % 2 === 1, a9 = r2() * 6.283, stems = (two ? [0, 3.0] : [0]).map((q, i) => { const a = a9 + q, c = Math.cos(a), s = Math.sin(a), w = S.w * (two ? (i ? 0.66 : 0.84) : 1), e = S.col ? 0 : two ? (i ? 0.052 : 0.026) : S.lean, b = S.col ? 0 : two ? 0.004 : S.lean * 0.16, x0 = two ? 0.013 : 0, f = S.fork + (two ? 0.04 * (i ? 1 : -0.5) : 0), T = [c * e, f, s * e];
+        bole([[c * x0, -0.014, s * x0, w * 1.6, 0.8], [c * x0, 0.035, s * x0, w * 1.06, 0.95], [c * (x0 + (e - x0) * 0.4) - s * b, f * 0.55, s * (x0 + (e - x0) * 0.4) + c * b, w * 0.93, 0.95], [...T, w * (S.col ? 0.76 : 0.64), 0.72]], two ? 5 : 6); return T; });
+      if (S.col) limb([0, S.fork, 0], [0, 0.86, 0], S.w * 0.75, 0.004, 5, 0.7, 0.5);
+      for (let i = 0; i < S.n; i++){ const a = n0 + i * (S.col ? ga : 6.283 / S.n) + (r() - 0.5) * 0.35, R = S.R * (0.9 + r() * 0.22) * (S.col ? 1.1 - i * 0.07 : 1), y0 = S.col ? S.fork + 0.02 + i * 0.075 : S.fork - 0.02, e = [Math.cos(a) * R, S.col ? y0 + 0.14 : S.top + (r() - 0.5) * 0.07, Math.sin(a) * R], s0 = stems.reduce((p, q) => q[0] * Math.cos(a) + q[2] * Math.sin(a) > p[0] * Math.cos(a) + p[2] * Math.sin(a) ? q : p), s = S.col ? [0, y0, 0] : [s0[0], s0[1] - 0.012, s0[2]], fe = Math.min(1, 0.72 / sh(e)); e[0] *= fe; e[2] *= fe; e[1] = O[1] + (e[1] - O[1]) * fe; limb(s, e, S.w * (S.col ? 0.35 : 0.58), 0.005, S.col ? 3 : 4, 0.7, 0.45); ends.push(e); if (S.col){ continue; }
         for (const t of S.fan ? [0.5, 0.78] : [0.42, 0.64, 0.86]){ const b = s.map((c, j) => c + (e[j] - c) * t), a2 = a + (t < 0.6 ? -1 : 1) * (0.4 + r() * 0.5), L = S.rx * (0.34 + r() * 0.18), q = [b[0] + Math.cos(a2) * L, b[1] + 0.05 + r() * 0.05, b[2] + Math.sin(a2) * L], fq = Math.min(1, 0.72 / sh(q)); q[0] *= fq; q[2] *= fq; q[1] = O[1] + (q[1] - O[1]) * fq; limb(b, q, 0.006, 0.003, 3, 0.5, 0.4); ends.push(q); } }
       if (S.col) for (let i = 0; i < 4; i++) ends.push([Math.cos(i * 2.1) * 0.04, 0.5 + i * 0.12, Math.sin(i * 2.1) * 0.04]);
       for (const c0 of ends){ const f = Math.min(1, 0.48 / Math.max(0.01, sh(c0))), c = [c0[0] * f, O[1] + (c0[1] - O[1]) * f, c0[2] * f], R = S.rx * (0.2 + r() * 0.07) * (S.col ? 1.25 : 1), ph = r() * 6.283, tx = (r() - 0.5) * 0.7, tz = (r() - 0.5) * 0.7, n = out(c), hy = 0.6 + 0.4 * Math.min(1, Math.max(0, (c[1] - S.y + S.ry) / (2 * S.ry)));
@@ -6374,7 +6380,7 @@ const G4 = TREE_G4 ? (() => {
       const tuck = (p, a, b) => { for (let j = 0; j < 12; j++){ let w = 0; for (let i = 0; i < 8; i++){ const g = i * 0.7854; w = Math.max(w, env(ad(ad(p, a, 0.92 * Math.cos(g)), b, 0.92 * Math.sin(g)))); } if (w <= 1.07) break; p = [p[0] * 0.965, O[1] + (p[1] - O[1]) * 0.965, p[2] * 0.965]; } return p; };
       const settle = (o, m) => calm(flat(calm(flat(m, o), o), o), o);
       for (const [p, l] of P){ const o = out(p), h = Math.min(1, Math.max(0, (p[1] - S.y + S.ry) / (1.7 * S.ry))), k = (0.5 + 0.56 * sh(p)) * (0.74 + 0.28 * h) * (0.76 + 0.28 * l) * (0.95 + r() * 0.1), s = S.s * (0.88 + r() * 0.36), m = settle(o, un(ad(ad(mul([o[0], 0, o[2]], r() < (S.up || 0.3) ? -0.45 : 0.68), [0, 1, 0], 0.55 + 0.5 * Math.max(0, o[1])), rv(), 1.0 - 0.6 * Math.max(0, o[1])))), t0 = ad([o[0], -0.12, o[2]], rv(), 1.5), a = un(ad(t0, m, -dt(t0, m))), b = cx(m, a), A = mul(a, s * 1.06), B = mul(b, s), pp = tuck(p, A, B); card(pp, A, B, un(ad(ad(o, m, 0.22), [0, 1, 0], 0.3)), k * 0.82, k * 1.03); } }
-    else { const y0 = 0.35, RF = y => { const u = Math.max(0, Math.min(1, (y - y0) / (1 - y0))); return (0.134 * (u < 0.26 ? 0.5 + 0.5 * Math.sin(u / 0.26 * 1.5708) : Math.pow(1 - (u - 0.26) / 0.74, 0.7)) + 0.014) * wide; }; limb([0, 0, 0], [0, 0.6, 0], 0.02, 0.009, 6, 0.9, 0.4);
+    else { const y0 = 0.35, RF = y => { const u = Math.max(0, Math.min(1, (y - y0) / (1 - y0))); return (0.134 * (u < 0.26 ? 0.5 + 0.5 * Math.sin(u / 0.26 * 1.5708) : Math.pow(1 - (u - 0.26) / 0.74, 0.7)) + 0.014) * wide; }; bole([[0, -0.014, 0, 0.0215, 0.8], [0, 0.035, 0, 0.0142, 0.95], [0, 0.6, 0, 0.0085, 0.5]], 6);
       // 枝の束のゆるい山と谷（段にしない）
       const ph = [r() * 6.283, r() * 6.283, r() * 6.283], lob = (a, y) => 0.5 + 0.28 * Math.sin(a * 2 + y * 17 + ph[0]) + 0.22 * Math.sin(a * 3 - y * 29 + ph[1]);
       // 奥：幹を包む一続きの暗い葉。縦の谷があり、縁は不揃い
@@ -6424,8 +6430,8 @@ const G4 = TREE_G4 ? (() => {
   const mats = [false, true].map((s, i) => { const [map, mean] = mass(s, mulberry32(4242 + i)), sk = s ? '0.34' : '0.44';
     const core = new THREE.MeshPhongMaterial({ color:'#ffffff', map, vertexColors:true, specular:0, shininess:0 });
     shaderPatch(core, 'g4core' + i, sh => { Object.assign(sh.uniforms, G4U); shOff(sh, sk);
-      sh.vertexShader = G4_IN + 'uniform vec3 uG4S; varying float vLf;\n' + sh.vertexShader.replace('#include <color_vertex>', `vLf = step(0.01, color.b); vColor = vec3(color.r) * (color.b > 0.01 ? instanceColor.rgb : mix(${v3('#6b4a3a')}, ${v3('#6e6256')}, color.g));`)
-        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  if (!g4In((modelMatrix * instanceMatrix[3]).xz)) transformed = vec3(0.0);');
+      sh.vertexShader = G4_IN + 'uniform vec3 uG4S; attribute vec3 aC; varying float vLf;\n' + sh.vertexShader.replace('#include <color_vertex>', `vLf = step(0.01, color.b); vColor = vec3(color.r) * (color.b > 0.01 ? instanceColor.rgb : mix(${v3('#7b5f4d')}, ${v3('#80776b')}, color.g));`)
+        .replace('#include <begin_vertex>', '#include <begin_vertex>\n  if (!g4In((modelMatrix * instanceMatrix[3]).xz)) transformed = vec3(0.0); else if (color.b < 0.01) transformed = aC + (transformed - aC) * ((0.8 + 0.45 * fract(dot(instanceMatrix[0].xz, vec2(3.17, 1.73)))) * min(1.0, length(instanceMatrix[1].xyz) / length(instanceMatrix[0].xyz)));');
       sh.fragmentShader = 'varying float vLf;\n' + sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal);')
         .replace('#include <map_fragment>', `vec4 tx = texture2D(map, vUv); diffuseColor.rgb *= mix(vec3(1.0), tx.rgb * ${(1 / mean).toFixed(3)} * mix(0.5, 1.06, tx.a), vLf);`); });
     const card = new THREE.MeshPhongMaterial({ color:'#ffffff', map:AT.tex, vertexColors:true, specular:0, shininess:0, side:THREE.DoubleSide, alphaTest:0.5 }); card.extensions = { derivatives:true };
