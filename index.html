@@ -10565,10 +10565,10 @@ function* buildScenery(g, s0, s1, o, rng){
     }
     if (here(H.s - 14)) garden(H.s - 14, 27, 12, 9);
     if (here(H.s + 40)) garden(H.s + 40, 24, 9, 7);
-    // the meadow below the line: a few low bushes about it (too low to hide the farm hamlet below)
+    // (V580, ユーザー: 斜面のポリゴンの茂みは消す — the meadow below the line had a few low bushes; their random numbers
+    // still drawn, so all after them stays put)
     for (let s = Math.max(s0, MTN_MEADOW.a + 5); s < Math.min(s1, MTN_MEADOW.b - 5); s += 9){
-      if (rng() > 0.45) continue; const d = -(14 + rng() * (MTN_MEADOW.d(s) - 18)), q = at(s, d, o), h = 1.6 + rng() * 1.8;
-      put(balls, q.x, gh(s, d) - 0.2, q.z, rng() * 6, h * 1.3, h, h * 1.2, pick(rng, PAL.tree));
+      if (rng() > 0.45) continue; rng(); rng(); rng(); pick(rng, PAL.tree);
     }
     // down on the valley floor: the farm hamlet. Six paddies; three farmhouses round them, one at the 山ノ辺 end, one at
     // the 川原 end and one by the track, each with its kitchen garden (toward the line, or beside it) and its trees
