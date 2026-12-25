@@ -5198,6 +5198,23 @@ const vgTall = (s, sg, a) => { const w = hamLow(s, sg, a); return w > 0 ? vgTall
 const vgTall0 = (s, sg, a) => { const L = vgLotW(s, sg, a), n = Math.pow(wn2(s / 6, a / 3.4, 600 + sg), 1.5), m = wn2(s / 1.5, a / 1.3, 620 + sg);
   return L ? L[6] ? 0.07 + 0.09 * n + 0.07 * m : L[5] === 'weed' ? 0.1 + 0.4 * n + 0.12 * m : 0.05 + 0.16 * m : (0.1 + 0.34 * n + 0.1 * m) * (1 - 0.5 * smooth(8, 22, a)); };
 let WEED_KIT = null;
+const RICE_ON = true;
+// (稲のディテール) one picture of rice, T px square: k its number; top: only what stands over the field (ears, the leaves'
+// tips), else the whole plants from the foot, two or three hills side by side. From photographs of ripe rice: the ears
+// brown-gold, bent over in an arc, a hand's length below the leaves' tips; the leaves narrow, still yellow-green,
+// standing slantwise; the stalks greener down to the foot.
+function ricePic(x, T, rng, k, top){
+  const css = (c, b) => 'rgb(' + c.map(v => Math.min(255, Math.round(v * b))).join() + ')', cl = v => Math.max(9, Math.min(T - 9, v));
+  const leaf = (bx, by, tx, ty, w, c) => { const mx = bx + (tx - bx) * 0.3, my = by + (ty - by) * 0.62; x.fillStyle = c; x.beginPath(); x.moveTo(bx - w / 2, by); x.quadraticCurveTo(mx - w / 2, my, tx, ty); x.quadraticCurveTo(mx + w / 2, my, bx + w / 2, by); x.fill(); };
+  const G = [[196, 204, 96], [222, 212, 112], [236, 214, 120], [176, 190, 88]];
+  if (!top) for (let i = 0; i < 210; i++){ const h = [0.14, 0.38, 0.62, 0.86][i % 4], bx = T * (h + (rng() - 0.5) * 0.23), len = T * (0.5 + 0.3 * rng()), b = 0.62 + 0.4 * i / 210, g = x.createLinearGradient(0, T, 0, T - len); g.addColorStop(0, css([150, 160, 70], b)); g.addColorStop(1, css([228, 206, 112], b)); leaf(bx, T, cl(bx + (rng() - 0.5) * T * 0.22), T - len, 3 + rng() * 2, g); }
+  const n = top ? 46 : 60, ears = top ? 22 : 30;
+  for (let i = 0; i < n; i++){ const bx = T * (0.08 + 0.84 * rng()), l = T * (top ? 0.45 + 0.5 * rng() : 0.62 + 0.36 * rng()), a = (rng() - 0.5) * 0.7; leaf(cl(bx), T, cl(bx + a * l), T - l, (top ? 7 : 4) + rng() * 2.5, css(G[Math.floor(rng() * 4)], 0.72 + 0.4 * i / n)); }
+  for (let i = 0; i < ears; i++){ const z = i / ears, sd = rng() < 0.5 ? -1 : 1, u = top ? 1.75 : 1, L = T * 0.2 * u * (0.85 + 0.3 * rng()), x0 = cl(T * (0.12 + 0.76 * rng())), y0 = T * (top ? 0.24 + 0.4 * rng() : 0.13 + 0.17 * rng() + 0.1 * (1 - z)), x1 = cl(x0 + sd * L * 0.75), y1 = y0 + L * 0.72, cx = x0 + sd * L * 0.55, cy = y0 - L * 0.16;
+    x.strokeStyle = css([206, 196, 104], 0.9); x.lineWidth = 2; x.beginPath(); x.moveTo(x0 - sd * L * 0.25, T); x.quadraticCurveTo(x0 - sd * L * 0.2, y0 + L * 0.5, x0, y0); x.stroke();
+    for (let j = 0; j < 30; j++){ const t = Math.min(1, (j + rng()) / 28), p = 1 - t, qx = p * p * x0 + 2 * p * t * cx + t * t * x1, qy = p * p * y0 + 2 * p * t * cy + t * t * y1, w = (1.5 + 2.4 * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.12))) * u, v = 0.8 + 0.28 * rng() + 0.06 * z;
+      x.fillStyle = css(rng() < 0.75 ? [222, 188, 100] : [236, 206, 122], v); x.save(); x.translate(cl(qx + (rng() - 0.5) * w), qy + (rng() - 0.5) * w * 0.7 + t * 2); x.rotate(Math.atan2(y1 - cy, x1 - cx) * t + sd * 0.4); x.beginPath(); x.ellipse(0, 0, 3.0 * u, 1.55 * u, 0, 0, 6.3); x.fill(); x.restore(); } }
+}
 function weedKit(){
   if (WEED_KIT) return WEED_KIT;
   const rng = mulberry32(77);
@@ -5207,7 +5224,7 @@ function weedKit(){
     x.beginPath(); x.moveTo(bx - w / 2, by); x.quadraticCurveTo(mx - w / 2, my, tx, ty); x.quadraticCurveTo(mx + w / 2, my, bx + w / 2, by); x.fill(); };
   // the tips' picture: two rows of four, long grass (above) and ススキ, each clear at its sides; the colour drawn on
   // under the clear pixels too, so no dark or light rim shows further off
-  const T = 256, W = 1024, H = 512, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  const T = 256, W = 1024, ROWS = RICE_ON ? 4 : 2, H = T * ROWS, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
   for (let row = 0; row < 2; row++) for (let k = 0; k < 4; k++){ x.save(); x.beginPath(); x.rect(k * T + 2, row * T + 2, T - 4, T - 2); x.clip(); x.translate(k * T, row * T);
     const lump = u => 0.62 + 0.2 * Math.sin(u * 7 + k * 2.1) + 0.12 * Math.sin(u * 17 + k), side = u => Math.min(1, Math.min(u, 1 - u) * 5 + 0.25);
     if (row === 0) for (let i = 0; i < 760; i++){ const z = i / 760, u = rng(), len = T * lump(u) * side(u) * (1.15 - 0.75 * z) * (0.75 + 0.35 * rng()), b = 0.62 + 0.42 * z + 0.12 * (rng() - 0.5), q = tone(), m = (q[0] + q[1] + q[2]) / 520;
@@ -5217,9 +5234,10 @@ function weedKit(){
       for (let i = 0; i < 10; i++){ const bx = 128 + (rng() - 0.5) * 130, a = (i - 4.5) * 0.075 + (rng() - 0.5) * 0.06 + 0.05, len = T * (0.66 + 0.28 * rng()), tx = Math.max(52, Math.min(236, bx + a * len)), ty = T - len; x.strokeStyle = 'rgb(200,186,130)'; x.lineWidth = 2; x.beginPath(); x.moveTo(bx, T); x.quadraticCurveTo(bx + a * len * 0.4, T - len * 0.6, tx, ty + 20); x.stroke();
         for (let j = 0; j < 30; j++){ const t = rng(), px = tx - a * 44 * (1 - t), py = ty + 46 * (1 - t), v = 225 + rng() * 28; x.strokeStyle = css([v, v - 8, v - 34]); x.lineWidth = 1.7; x.beginPath(); x.moveTo(px, py + 4); x.lineTo(px + 3 + rng() * 9, py - 2 - rng() * 6); x.stroke(); } } }
     x.restore(); }
+  if (RICE_ON) for (let row = 2; row < 4; row++) for (let k = 0; k < 4; k++){ x.save(); x.beginPath(); x.rect(k * T + 2, row * T + 2, T - 4, T - 2); x.clip(); x.translate(k * T, row * T); ricePic(x, T, mulberry32(800 + row * 10 + k), k, row === 3); x.restore(); }
   const D = x.getImageData(0, 0, W, H).data, mean = (D, w, y0, y1) => { const m = [0, 0, 0]; let n = 0; for (let y = y0; y < y1; y++) for (let i = y * w * 4; i < (y + 1) * w * 4; i += 4) if (D[i + 3] > 128){ m[0] += D[i]; m[1] += D[i + 1]; m[2] += D[i + 2]; n++; } return m.map(v => v / Math.max(1, n)); };
-  const mTip = mean(D, W, 0, T), mSus = mean(D, W, T, H);
-  for (let i = 0; i < D.length; i += 4) if (D[i + 3] < 8){ const m = i < W * T * 4 ? mTip : mSus; D[i] = m[0]; D[i + 1] = m[1]; D[i + 2] = m[2]; }
+  const mTip = mean(D, W, 0, T), mSus = mean(D, W, T, 2 * T), mRow = [mTip, mSus, ...(RICE_ON ? [mean(D, W, 2 * T, 3 * T), mean(D, W, 3 * T, H)] : [])];
+  for (let i = 0; i < D.length; i += 4) if (D[i + 3] < 8){ const m = mRow[Math.floor(i / (W * T * 4))]; D[i] = m[0]; D[i + 1] = m[1]; D[i + 2] = m[2]; }
   const tex = new THREE.DataTexture(new Uint8Array(D.buffer), W, H, THREE.RGBAFormat); tex.flipY = true; tex.generateMipmaps = true; tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 4; tex.needsUpdate = true;
   // the surface's: blades lying over each other, a tile of 1.25 m
   const Z = 512, c2 = document.createElement('canvas'); c2.width = c2.height = Z; const y = c2.getContext('2d'); y.fillStyle = 'rgb(92,90,58)'; y.fillRect(0, 0, Z, Z);
@@ -5240,7 +5258,7 @@ function weedKit(){
   const tip = new THREE.MeshPhongMaterial({ map:tex, alphaTest:0.45, side:THREE.DoubleSide, vertexColors:true, specular:0, shininess:0 }); tip.extensions = { derivatives:true };
   shaderPatch(tip, 'weedT', sh => {
     sh.vertexShader = 'attribute vec3 aP; attribute vec4 aQ; attribute vec4 aC; attribute vec4 aN;\n' + sh.vertexShader
-      .replace('#include <uv_vertex>', '#include <uv_vertex>\n  { float k = floor(aC.a * 255.0 + 0.5); vUv = vec2(uv.x + mod(k, 4.0) * 0.25, (uv.y + (k < 3.5 ? 1.0 : 0.0)) * 0.5); }')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\n  { float k = floor(aC.a * 255.0 + 0.5); vUv = vec2(uv.x + mod(k, 4.0) * 0.25, (uv.y + ' + (ROWS - 1) + '.0 - floor(k * 0.25 + 0.01)) / ' + ROWS + '.0); }')
       .replace('#include <color_vertex>', '#include <color_vertex>\n  vColor.rgb *= aC.rgb * (aC.a * 255.0 > 3.5 ? mix(vec3(0.6, 0.68, 0.5), vec3(1.0), smoothstep(0.0, 1.0, position.y)) : vec3(1.0));')
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n  objectNormal = normalize(aN.xyz);')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -5254,7 +5272,7 @@ function weedKit(){
   // two boards crossed, leaning a little
   const V = []; for (const a of [0.2, 1.9]){ const cc = Math.cos(a), sn = Math.sin(a), v = (x, y, z, u, t, k) => [cc * x - sn * z, y, sn * x + cc * z, u, t, k], A = v(-0.5, 0, -0.15, 0.004, 0.008, 0.9), B = v(0.5, 0, -0.15, 0.246, 0.008, 0.9), C = v(0.5, 1, 0.15, 0.246, 0.992, 1.12), E = v(-0.5, 1, 0.15, 0.004, 0.992, 1.12); V.push(A, B, C, A, C, E); }
   const F = (a, b) => new Float32Array(V.flatMap(v => v.slice(a, b))), board = { position:[F(0, 3), 3], uv:[F(3, 5), 2], color:[new Float32Array(V.flatMap(v => [v[5], v[5], v[5]])), 3], normal:[new Float32Array(V.flatMap(() => [0, 1, 0])), 3] };
-  return WEED_KIT = { surf, tip, board, kM:av(mTip) / av(mS), gM:mS.map(v => 255 / v), gT:mTip.map(v => 255 / v) };
+  return WEED_KIT = { surf, tip, board, kM:av(mTip) / av(mS), gM:mS.map(v => 255 / v), gT:mTip.map(v => 255 / v), gR:mRow.slice(2).map(m => m.map(v => 1 / v)) };
 }
 // where the grass may grow in a chunk, from what stands and lies in it: a grid along the line (DS) and out (DD) on
 // either side; cap: how high it may be there. Every flat piece near the ground wider than a post stops it (0, rising
@@ -5440,6 +5458,37 @@ function buildLots(g, s0, s1, o){
     const q = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', pos, 3], ['uv', uv, 2], ['color', col, 3], ['normal', nor, 3]]) q.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); q.setIndex(ix); q.userData.shared = false;
     const m = new THREE.Mesh(q, lotMat(L[5])); m.receiveShadow = true; m.userData.noCast = true; m.userData.lot = true; g.add(m); }
 }
+// (稲のディテール) the rice standing out of the fields' shapes (FIELD_GEO), as the weeds' tips, in the same pieces (no draw
+// call of its own): whole plants along the edge toward the line (to RICE.D1 m out) and at the fields' ends (to D2), and
+// ears over the top's nearest RICE.TOP m, thinner and thinner away from the edge, where the field's own pattern takes
+// over. Taken from the fields as they stand in the chunk (their matrices, their slanted ends aSl). By stretch of WEED.SEG.
+const RICE = { D1:30, D2:15, TOP:2.8, STEP:0.33, R1:130, R2:60 };
+function* riceTips(g, X, NR, s0, K){
+  const out = [], nS = Math.ceil((NR - 1) / Math.round(WEED.SEG / WEED.DS)), sets = []; g.traverse(m => { if (m.isInstancedMesh && m.material === FIELD_MAT && m.count) sets.push(m); });
+  for (let i = 0; i < nS; i++) out.push([]);
+  const q = [0, 0], loc = (x, z, i0) => { let i = i0; if (i < 0){ let b = 1e18; for (let j = 0; j < NR; j += 16){ const e = (x - X.PX[j]) ** 2 + (z - X.PZ[j]) ** 2; if (e < b){ b = e; i = j; } } }
+    let f = i; for (let n = 0; n < 3; n++){ i = Math.max(0, Math.min(NR - 1, Math.round(f))); f = i + ((x - X.PX[i]) * X.CO[i] + (z - X.PZ[i]) * X.SI[i]) / WEED.DS; }
+    q[0] = f; q[1] = -(x - X.PX[i]) * X.SI[i] + (z - X.PZ[i]) * X.CO[i]; return i; };
+  const c = new THREE.Color(); let done = 0;
+  for (const m of sets) for (let n = 0; n < m.count; n++){ const e = m.instanceMatrix.array.subarray(n * 16, n * 16 + 16), a = m.geometry.attributes.aSl ? m.geometry.attributes.aSl.array.subarray(n * 4, n * 4 + 4) : [0, 0, 0, 0];
+    c.fromArray(m.instanceColor.array, n * 3); if (c.g < 0.48) continue;   // (a plot of bare soil)
+    const h0 = loc(e[12], e[14], -1), dc = q[1], LX = Math.hypot(e[0], e[1], e[2]), LZ = Math.hypot(e[8], e[9], e[10]); if (Math.abs(dc) - Math.max(LX, LZ) > RICE.D1) continue;
+    const pt = (u, v) => { const x = u + (0.5 * Math.abs(a[2]) + a[2] * v) * (0.5 - u) - (0.5 * Math.abs(a[3]) + a[3] * v) * (0.5 + u), z = v + (0.5 * Math.abs(a[0]) + a[0] * u) * (0.5 - v) - (0.5 * Math.abs(a[1]) + a[1] * u) * (0.5 + v); return [e[0] * x + e[4] + e[8] * z + e[12], e[1] * x + e[5] + e[9] * z + e[13], e[2] * x + e[6] + e[10] * z + e[14]]; };
+    const r = mulberry32(Math.round(Math.abs(dc) * 100) + Math.round((s0 + q[0] * WEED.DS) * 10) * 7 + 5);
+    const put = (p, y, w, h, R, pic, gk, b, ang = -1) => { const s = s0 + q[0] * WEED.DS, k = Math.max(0, Math.min(nS - 1, Math.floor((s - s0) / WEED.SEG))); out[k].push([p[0], p[1] + y, p[2], ang < 0 ? r() : ang, w / 1.5, h / 2, R / 360, c.r * 255 * gk[0] * b, c.g * 255 * gk[1] * b, c.b * 255 * gk[2] * b, pic, 0, 1, 0, s]); };
+    // its edges: [ends of it in the unit square, outward]
+    for (const [u0, v0, u1, v1] of [[-0.5, -0.5, 0.5, -0.5], [-0.5, 0.5, 0.5, 0.5], [-0.5, -0.5, -0.5, 0.5], [0.5, -0.5, 0.5, 0.5]]){ const A = pt(u0, v0), B = pt(u1, v1), L = Math.hypot(B[0] - A[0], B[2] - A[2]); if (L < 1) continue;
+      loc((A[0] + B[0]) / 2, (A[2] + B[2]) / 2, h0); const dm = q[1]; let nx = (B[2] - A[2]) / L, nz = (A[0] - B[0]) / L; if (nx * ((A[0] + B[0]) / 2 - e[12]) + nz * ((A[2] + B[2]) / 2 - e[14]) < 0){ nx = -nx; nz = -nz; }
+      loc((A[0] + B[0]) / 2 + nx, (A[2] + B[2]) / 2 + nz, h0); const t = Math.abs(q[1]) - Math.abs(dm), lim = t < -0.6 ? RICE.D1 : t < 0.6 ? RICE.D2 : 0; if (!lim) continue;
+      const th = Math.atan2(B[2] - A[2], B[0] - A[0]) - 0.2, cnt = Math.round(L / RICE.STEP); for (let i = 0; i < cnt; i++){ const f = (i + 0.15 + 0.7 * r()) / cnt, uu = u0 + (u1 - u0) * f, vv = v0 + (v1 - v0) * f, P0 = pt(uu, vv), i1 = loc(P0[0], P0[2], h0), ad = Math.abs(q[1]); if (ad > lim || ad < 5 || (ad > 13 && i % 2 === 0)) continue;
+        const in1 = 0.02 + 0.16 * r(); P0[0] -= nx * in1; P0[2] -= nz * in1; const h = 0.8 + 0.12 * r(); put(P0, -0.68, 0.72 + 0.2 * r(), h, ad < 13 ? RICE.R1 : 94, 8 + Math.floor(r() * 4), K.gR[0], 0.93 + 0.12 * r(), ((th + (r() - 0.5) * 0.7 + (r() < 0.5 ? Math.PI : 0)) / (2 * Math.PI) + 2) % 1); } }
+    // its top, nearest the line
+    let dn = 1e9; for (const [u, v] of [[0, -0.5], [0, 0.5], [-0.5, 0], [0.5, 0]]){ const p = pt(u, v); loc(p[0], p[2], h0); dn = Math.min(dn, Math.abs(q[1])); }
+    if (dn < 15){ const area = LX * LZ, cnt = Math.min(20000, Math.round(area * 3.6)); for (let i = 0; i < cnt; i++){ const uu = r() - 0.5, vv = r() - 0.5, k = r(), v1 = r(), P0 = pt(uu * (1 - 0.7 / LX), vv * (1 - 0.7 / LZ)); loc(P0[0], P0[2], h0); const t = (Math.abs(q[1]) - dn) / RICE.TOP; if (t > 1 || k > Math.pow(1 - t, 1.3)) continue;
+        put(P0, -0.16, 0.62 + 0.25 * v1, 0.3 + 0.08 * v1, RICE.R2, 12 + Math.floor(r() * 4), K.gR[1], 0.93 + 0.12 * r()); } }
+    if (++done % 6 === 0) yield; }
+  return out;
+}
 function* buildWeeds(g, s0, s1, o){
   if (s1 <= VIA_END || s0 >= BUMPER) return;
   const K = weedKit(), X = yield* weedMap(g, s0, s1, o), { NR, EX } = X, N0 = WEED.N, N = EX ? N0 + VG_N : N0, cA = new THREE.Color(), D1 = WEED.D1;
@@ -5473,6 +5522,7 @@ function* buildWeeds(g, s0, s1, o){
     // (the numbers only on the graphics card once there: some 30 MB less for the whole line)
     for (const at of [...Object.values(g0.attributes), g0.index]) if (at) at.onUpload(function(){ this.array = new this.array.constructor(0); });
     return m; };
+  const rice = RICE_ON ? yield* riceTips(g, X, NR, s0, K) : null;
   for (let r0 = 0; r0 < NR - 1; r0 += sr){ const r1 = Math.min(NR - 1, r0 + sr), rn = r1 - r0 + 1, V = rn * N * 2, pos = new Float32Array(V * 3), uv = new Float32Array(V * 2), nor = new Int8Array(V * 4), aC = new Uint8Array(V * 4), aG = new Uint8Array(V * 4), aH = new Float32Array(V), box = new THREE.Box3(), idx = [[], [], []];
     side.forEach((S, k) => { const b0 = k * rn * N;
       for (let i = 0; i < rn; i++){ const R = r0 + i, s = s0 + R * WEED.DS; let gA = null;
@@ -5527,6 +5577,7 @@ function* buildWeeds(g, s0, s1, o){
         const up = clamp((x - xw) / 8.5, 0, 1), std = wn2(a / 5.5, e * 3 + sg, 811), tall = x < xw + 1.6 + 2.6 * std && std > 0.34; if (H(3) > (tall ? 0.95 : 0.86 - 0.25 * up)) continue;
         const ear = tall ? H(4) < 0.8 : H(4) < 0.16 * (1 - up), p = at(s, sg * a, o), w = tall ? 1.0 + 0.4 * H(5) : ear ? 0.8 + 0.3 * H(5) : 0.6 + 0.4 * H(5), h = tall ? 1.35 + 0.6 * H(6) : ear ? 0.9 + 0.35 * H(6) : (0.62 - 0.36 * up) * (0.75 + 0.6 * H(6));
         if (ear) cA.copy(WEED_SUS); else weedCol(s, sg, 9, cA); cA.multiplyScalar(0.98 + 0.16 * H(7)); l.push([p.x, surfH(s, sg * a) - 0.06, p.z, H(8), w / 1.5, h / 2, (ear || tall ? WEED.RS : WEED.R * 1.0) / 360, cA.r, cA.g, cA.b, Math.floor(H(9) * 4) + (ear ? 4 : 0), 0, 1, 0, s]); } }
+    if (rice) for (const e of rice[Math.round(r0 / sr)] || []) l.push(e);
     const farT = l.slice(far0);
     if (l.length){   // (in three lots, the furthest-reaching first, so the rest can be left off further away; in each the nearer first, as the train comes to them: less painted over; and after all else)
       const lot = e => e[6] * 360 > WEED.R + 1 ? 0 : e[6] * 360 > 95 ? 1 : 2; l.sort((a, b) => lot(a) - lot(b) || (a[14] - b[14]) * (st.dir < 0 ? -1 : 1));
@@ -8054,7 +8105,7 @@ const FIELD_GEO = (() => {
   const N = 6, per = [];
   for (let k = 0; k < 4; k++) for (let i = 0; i < N; i++){ const t = i / N;
     per.push(k === 0 ? [-0.5 + t, -0.5] : k === 1 ? [0.5, -0.5 + t] : k === 2 ? [0.5 - t, 0.5] : [-0.5, 0.5 - t]); }
-  const RINGS = [[1, 0.35, 0, 0], [1, 0.12, 0.08, 1], [1, 0, 0.3, 1], [0, 0, 0, 0]];
+  const RINGS = RICE_ON ? [[1, 0.52, 0, 0], [1, 0.36, 0.03, 0.4], [1, 0.28, 0.3, 1], [0, 0, 0, 0]] : [[1, 0.35, 0, 0], [1, 0.12, 0.08, 1], [1, 0, 0.3, 1], [0, 0, 0, 0]];   // (behind the plants along it, riceTips)
   const pos = [0, 1, 0], ring = [0, 0, 0], idx = [], P = per.length;
   for (const [y, a, b, j] of RINGS) for (const [x, z] of per){ pos.push(x, y, z); ring.push(a, b, j); }
   const v = (r, i) => 1 + r * P + (i % P);
@@ -8081,6 +8132,8 @@ const FIELD_MAT = (() => { const m = phong('#ffffff'); m.extensions = { derivati
   vFL = vec3(transformed.x * vFS.x, transformed.y, transformed.z * vFS.y);
   transformed.z += (0.5 * abs(aSl.x) + aSl.x * position.x) * (0.5 - position.z) - (0.5 * abs(aSl.y) + aSl.y * position.x) * (0.5 + position.z);
   transformed.x += (0.5 * abs(aSl.z) + aSl.z * position.z) * (0.5 - position.x) - (0.5 * abs(aSl.w) + aSl.w * position.z) * (0.5 + position.x);`);
+    // (the rim and the sides, between and behind the plants, lit nearly as the top: no black line behind them)
+    if (RICE_ON) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(mix(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), 0.75));');
     sh.fragmentShader = sh.fragmentShader.replace('uniform float uTime;', 'uniform float uTime; varying float vDT;')
       .replace('#include <color_fragment>', `#include <color_fragment>
   { float e = min(vFS.x * 0.5 - abs(vFL.x), vFS.y * 0.5 - abs(vFL.z)), aw = max(fwidth(e), 0.01);
@@ -8092,20 +8145,21 @@ const FIELD_MAT = (() => { const m = phong('#ffffff'); m.extensions = { derivati
     // 0.965, without working them out. The derivatives above are taken outside the branch, as they must be)
     float tone = 0.965;
     if (rowF > 0.0){
-      float rowT = 1.0 - 0.16 * smoothstep(0.28, 0.5, abs(fract(g.x) - 0.5));
+      float rowT = 1.0 - ${RICE_ON ? '0.05' : '0.16'} * smoothstep(0.28, 0.5, abs(fract(g.x) - 0.5));
       tone = mix(0.965, rowT, rowF);
       if (hillF > 0.0 || fnF > 0.0){
         float h = fHs(id), h2 = fHs(id + 17.3);
         vec2 q = (fract(g) - 0.5 - (vec2(h, h2) - 0.5) * 0.3) * vec2(0.30, 0.18);
         float hill = 1.0 - smoothstep(0.02, 0.14, length(q * vec2(1.0, 0.75)));
-        tone = mix(tone, mix(0.9, 1.035 * (0.95 + 0.1 * h2), hill), hillF);
+        tone = mix(tone, ${RICE_ON ? 'mix(0.955, 0.985 * (0.93 + 0.14 * h2), hill)' : 'mix(0.9, 1.035 * (0.95 + 0.1 * h2), hill)'}, hillF);
+        ${RICE_ON ? 'tone *= mix(1.0, 0.9 + 0.2 * fNz(vFL.xz * 1.7), hillF);' : ''}
         if (fnF > 0.0) tone *= mix(1.0, 0.88 + 0.24 * fNz(sp), fnF);
         if (flF > 0.0) tone *= 1.0 + 0.1 * step(0.82, fHs(floor(gp))) * hill * flF;
       }
     }
     float w = dot(vFW, vec2(0.8, 0.6));
     float band = sin(w * 0.35 - uTime * 1.6) * 0.6 + sin(w * 0.13 + vFW.y * 0.05 - uTime * 0.9) * 0.4;
-    tone *= 1.0 + 0.06 * band * (0.5 + fNz(vFW * 0.05 + uTime * 0.04));
+    tone *= 1.0 + ${RICE_ON ? '0.022' : '0.06'} * band * (0.5 + fNz(vFW * 0.05 + uTime * 0.04));
     tone *= (0.975 + 0.05 * vSeed) * (0.97 + 0.06 * fNz(vFL.xz * 0.09 + vSeed * 17.0));
     // (V146 試作 A: depth from afar) the edges in the shade of their own plants; brighter with the sun behind the viewer,
     // darker looking into it; looking along the rows (into the gaps) darker than across them; broad patches some 50 m
@@ -8125,13 +8179,14 @@ const FIELD_MAT = (() => { const m = phong('#ffffff'); m.extensions = { derivati
     // ground stands well up on its lower side, up to 2.5 m: below the paddy's level, RICE_H down, that is the terrace's
     // grassy bank, not rice; and the rice's side lighter, the ears hanging over it, darkest only just above the water)
     { float dt = vDT, sw = 0.85 + 0.3 * fNz(vec2((vFL.x + vFL.z) * 7.0, dt * 3.0));
-      vec3 wall = mix(gold * 0.95, vec3(0.46, 0.45, 0.22), smoothstep(0.15, ${RICE_H.toFixed(2)}, dt)) * sw;
+      ${RICE_ON ? `float wx = vFL.x + vFL.z, wF = clamp(1.5 - fwidth(wx) * 30.0, 0.0, 1.0); sw *= mix(1.0, (0.84 + 0.36 * fNz(vec2(wx * 40.0, dt * 2.5))) * mix(1.0, 0.86 + 0.28 * fNz(vec2(wx * 6.0, 3.0)), smoothstep(0.1, 0.5, dt)), wF);` : ''}
+      vec3 wall = mix(gold * 0.95, ${RICE_ON ? 'vec3(0.62, 0.58, 0.27)' : 'vec3(0.46, 0.45, 0.22)'}, smoothstep(0.15, ${RICE_H.toFixed(2)}, dt)) * sw${RICE_ON ? ' * 0.9' : ''};
       vec3 bank = vec3(${VERGE_N ? '0.47, 0.48, 0.25' : '0.40, 0.52, 0.25'}) * (0.88 + 0.24 * fNz(vec2((vFL.x + vFL.z) * 2.0, dt * 4.0)));
       wall = mix(wall, bank, smoothstep(${(RICE_H + 0.02).toFixed(2)}, ${(RICE_H + 0.1).toFixed(2)}, dt));
       diffuseColor.rgb = mix(diffuseColor.rgb, wall, smoothstep(0.0, 0.12, dt)); }
   }`);
   };
-  m.customProgramCacheKey = () => 'field4'; m.userData.ownShader = true; return m; })();   // (ownShader: no twin, twinInstanced)
+  m.customProgramCacheKey = () => RICE_ON ? 'field5' : 'field4'; m.userData.ownShader = true; return m; })();   // (ownShader: no twin, twinInstanced)
 // (V146, ユーザー: あぜ道が板にしか見えない) a 畦道: a grassy bank above the paddies, a trodden earth track down its middle
 // (its edges wandering), tufts in the grass, the sides the bank's darker grass. Its colours are its own.
 // (V146, ユーザー: 土手と水田は段差でなく坂で) its shape: in metres, the top at y 0, 1.1 m across, sloping down 0.16 m to
