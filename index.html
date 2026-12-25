@@ -2102,7 +2102,7 @@ let wetNow = false;
 function applyWet(wet){
   if (wet === wetNow) return; wetNow = wet;
   const k = wet ? 0.72 : 1 / 0.72;
-  for (const m of [M.ground, M.ballast, M.fill, M.platform, M.asphalt, M.deck, M.sleeper, M.slp, M.via, M.xroad, M.weedS, M.weedT, M.lot_path, M.lot_soil, M.lot_gravel, M.lot_weed, M.lot_lawn, M.lot_tile, M.lot_asph]) if (m) m.color.multiplyScalar(k);
+  for (const m of [M.ground, M.ballast, M.fill, M.platform, M.asphalt, M.deck, M.sleeper, M.slp, M.via, M.xroad, M.weedS, M.weedT, M.shrub, M.lot_path, M.lot_soil, M.lot_gravel, M.lot_weed, M.lot_lawn, M.lot_tile, M.lot_asph]) if (m) m.color.multiplyScalar(k);
   for (const m of [M.asphalt, M.platform, M.xroad]){ m.shininess = wet ? 40 : 0; m.specular.set(wet ? 0x3a3f44 : 0x000000); }
 }
 const signMats = [];
@@ -4239,7 +4239,7 @@ function putMansion(K, t, n, f, x, y, z, yaw, tint){
     for (let u = 1; u < n; u++) P(-L / 2 + u * U, yy + 1.0, -z0 - 0.75, 0.05, 1.9, 1.4, '#ffffff', K.frost);
     P(0, yy + 0.55, z0 + 1.35, L, 1.1, 0.16, T.wall); P(0, yy + 1.12, z0 + 1.35, L, 0.06, 0.2, rail);
     P(-L / 2 + 0.08, yy + 0.55, z0 + 0.7, 0.16, 1.1, 1.4, T.wall); }                                   // the corridor's end away from the stair tower
-  P(0, 0.5, -z0 - 2.2, L, 1.0, 0.8, '#4f7a3e');                                                        // a hedge before the ground floor's gardens
+  if (SHRUB_ON && K.hg) hedge(K.hg, x - 1.7 * Math.cos(yaw) + (-z0 - 2.2) * Math.sin(yaw), y, z + 1.7 * Math.sin(yaw) + (-z0 - 2.2) * Math.cos(yaw), yaw, L, 1.0, 0.8, '#4f7a3e'); else P(0, 0.5, -z0 - 2.2, L, 1.0, 0.8, '#4f7a3e');                                                        // a hedge before the ground floor's gardens
   for (const [px, pz, w, d] of [[0, -z0, L, 0.2], [0, z0, L, 0.2], [-L / 2, 0, 0.2, D], [L / 2, 0, 0.2, D]]) P(px, B0 + H + 0.35, pz, w, 0.7, d, T.trim);
   P(L / 2 - 4, B0 + H + 1.3, 1, 3.5, 2.6, 4, T.trim);                                                   // the lift's machine room
   P(L / 2 + 1.7, (B0 + H + 0.9) / 2, z0 - 1.5, 3.4, B0 + H + 0.9, 5, A ? '#e2e0da' : '#97735c');        // the stair tower
@@ -4338,7 +4338,7 @@ function putBigMansion(g, K, type, num, x, y, z, yaw, seed){
     // (V374: 2 cm proud all round — its outer faces had lain in the walls' ends and the top slabs' edges, and flickered)
     for (const [px, pz, w, d] of [[cx, -D / 2 - c.balc + 0.08, L + 0.04, 0.2], [cx, D / 2 + c.corr - 0.08, L + 0.04, 0.2], [xa + 0.08, zm, 0.2, dd + 0.04], [xb - 0.08, zm, 0.2, dd + 0.04]]) box(px, py - 0.22, pz, w, c.parH || 0.75, d, pc);
   };
-  const hedge = (x0, x1, zz) => box((x0 + x1) / 2, 0, zz, x1 - x0, 1.0, 0.8, '#4f7a3e');
+  const hedge = (x0, x1, zz) => SHRUB_ON ? hedgeAt(g, x, y, z, yaw, (x0 + x1) / 2, zz, x1 - x0, 1.0, 0.8, '#4f7a3e') : box((x0 + x1) / 2, 0, zz, x1 - x0, 1.0, 0.8, '#4f7a3e');
   // the way in: a canopy, glazed doors in a frame (the lobby lit after dark), a step
   const entrance = (ex, ez, w, wall, canopy, wood) => {
     box(ex, 2.9, ez + 1.6, w + 1.2, 0.3, 3.2, canopy);
@@ -5215,6 +5215,13 @@ function ricePic(x, T, rng, k, top){
     for (let j = 0; j < 30; j++){ const t = Math.min(1, (j + rng()) / 28), p = 1 - t, qx = p * p * x0 + 2 * p * t * cx + t * t * x1, qy = p * p * y0 + 2 * p * t * cy + t * t * y1, w = (1.5 + 2.4 * Math.sin(Math.PI * Math.min(1, t * 0.9 + 0.12))) * u, v = 0.8 + 0.28 * rng() + 0.06 * z;
       x.fillStyle = css(rng() < 0.75 ? [222, 188, 100] : [236, 206, 122], v); x.save(); x.translate(cl(qx + (rng() - 0.5) * w), qy + (rng() - 0.5) * w * 0.7 + t * 2); x.rotate(Math.atan2(y1 - cy, x1 - cx) * t + sd * 0.4); x.beginPath(); x.ellipse(0, 0, 3.0 * u, 1.55 * u, 0, 0, 6.3); x.fill(); x.restore(); } }
 }
+// (植え込みのディテール) a few leafy twigs, as they stand up out of a clipped hedge
+function twigPic(x, T, r, small){
+  const N = small ? 330 : 150;
+  for (let i = 0; i < N; i++){ const z = i / N, a = (r() - 0.5) * 2.5, q = Math.pow(r(), 0.6) * (1 - 0.32 * z), env = T * (0.72 + 0.2 * Math.sin(a * 5 + 1) * Math.cos(a * 11)) * (1 - 0.12 * Math.abs(a)), px = Math.max(20, Math.min(T - 20, T / 2 + Math.sin(a) * q * env * 0.62 + (r() - 0.5) * T * 0.5 * (1 - q))), py = Math.max(18, T - 4 - Math.cos(a) * q * env), an = -1.57 + a * 0.9 + (r() - 0.5) * 1.7, L = (small ? 15 : 25) * (0.75 + 0.5 * r()), b = 0.5 + 0.3 * z + 0.24 * q + 0.1 * (r() - 0.5), y = r() < 0.12;
+    x.save(); x.translate(px, py); x.rotate(an); x.fillStyle = 'rgb(' + (y ? [226 * b, 226 * b, 160 * b] : [186 * b, 204 * b, 156 * b]).map(v => Math.min(255, Math.round(v))).join() + ')'; x.beginPath(); x.moveTo(-L * 0.5, 0); x.quadraticCurveTo(0, -L * 0.46, L * 0.6, 0); x.quadraticCurveTo(0, L * 0.46, -L * 0.5, 0); x.fill();
+    x.strokeStyle = 'rgba(255,255,235,0.25)'; x.lineWidth = 1; x.beginPath(); x.moveTo(-L * 0.4, 0); x.lineTo(L * 0.5, 0); x.stroke(); x.restore(); }
+}
 function weedKit(){
   if (WEED_KIT) return WEED_KIT;
   const rng = mulberry32(77);
@@ -5234,10 +5241,11 @@ function weedKit(){
       for (let i = 0; i < 10; i++){ const bx = 128 + (rng() - 0.5) * 130, a = (i - 4.5) * 0.075 + (rng() - 0.5) * 0.06 + 0.05, len = T * (0.66 + 0.28 * rng()), tx = Math.max(52, Math.min(236, bx + a * len)), ty = T - len; x.strokeStyle = 'rgb(200,186,130)'; x.lineWidth = 2; x.beginPath(); x.moveTo(bx, T); x.quadraticCurveTo(bx + a * len * 0.4, T - len * 0.6, tx, ty + 20); x.stroke();
         for (let j = 0; j < 30; j++){ const t = rng(), px = tx - a * 44 * (1 - t), py = ty + 46 * (1 - t), v = 225 + rng() * 28; x.strokeStyle = css([v, v - 8, v - 34]); x.lineWidth = 1.7; x.beginPath(); x.moveTo(px, py + 4); x.lineTo(px + 3 + rng() * 9, py - 2 - rng() * 6); x.stroke(); } } }
     x.restore(); }
-  if (RICE_ON) for (let row = 2; row < 4; row++) for (let k = 0; k < 4; k++){ x.save(); x.beginPath(); x.rect(k * T + 2, row * T + 2, T - 4, T - 2); x.clip(); x.translate(k * T, row * T); ricePic(x, T, mulberry32(800 + row * 10 + k), k, row === 3); x.restore(); }
+  if (RICE_ON) for (let row = 2; row < 4; row++) for (let k = 0; k < 4; k++){ x.save(); x.beginPath(); x.rect(k * T + 2, row * T + 2, T - 4, T - 2); x.clip(); x.translate(k * T, row * T); if (SHRUB_ON && row === 3 && k > 1) twigPic(x, T, mulberry32(850 + k), k === 3); else ricePic(x, T, mulberry32(800 + row * 10 + k), k, row === 3); x.restore(); }
   const D = x.getImageData(0, 0, W, H).data, mean = (D, w, y0, y1) => { const m = [0, 0, 0]; let n = 0; for (let y = y0; y < y1; y++) for (let i = y * w * 4; i < (y + 1) * w * 4; i += 4) if (D[i + 3] > 128){ m[0] += D[i]; m[1] += D[i + 1]; m[2] += D[i + 2]; n++; } return m.map(v => v / Math.max(1, n)); };
   const mTip = mean(D, W, 0, T), mSus = mean(D, W, T, 2 * T), mRow = [mTip, mSus, ...(RICE_ON ? [mean(D, W, 2 * T, 3 * T), mean(D, W, 3 * T, H)] : [])];
-  for (let i = 0; i < D.length; i += 4) if (D[i + 3] < 8){ const m = mRow[Math.floor(i / (W * T * 4))]; D[i] = m[0]; D[i + 1] = m[1]; D[i + 2] = m[2]; }
+  const gL = [2, 3].map(k => { const m = [0, 0, 0]; let n = 0; if (SHRUB_ON && ROWS > 3) for (let y = 3 * T; y < H; y++) for (let i = (y * W + k * T) * 4, e = i + T * 4; i < e; i += 4) if (D[i + 3] > 128){ m[0] += D[i]; m[1] += D[i + 1]; m[2] += D[i + 2]; n++; } return m.map(v => v / Math.max(1, n)); });
+  for (let i = 0; i < D.length; i += 4) if (D[i + 3] < 8){ const px = i / 4, m = SHRUB_ON && px >= 3 * T * W && px % W >= 2 * T ? gL[px % W >= 3 * T ? 1 : 0] : mRow[Math.floor(i / (W * T * 4))]; D[i] = m[0]; D[i + 1] = m[1]; D[i + 2] = m[2]; }
   const tex = new THREE.DataTexture(new Uint8Array(D.buffer), W, H, THREE.RGBAFormat); tex.flipY = true; tex.generateMipmaps = true; tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearMipmapLinearFilter; tex.anisotropy = 4; tex.needsUpdate = true;
   // the surface's: blades lying over each other, a tile of 1.25 m
   const Z = 512, c2 = document.createElement('canvas'); c2.width = c2.height = Z; const y = c2.getContext('2d'); y.fillStyle = 'rgb(92,90,58)'; y.fillRect(0, 0, Z, Z);
@@ -5272,7 +5280,7 @@ function weedKit(){
   // two boards crossed, leaning a little
   const V = []; for (const a of [0.2, 1.9]){ const cc = Math.cos(a), sn = Math.sin(a), v = (x, y, z, u, t, k) => [cc * x - sn * z, y, sn * x + cc * z, u, t, k], A = v(-0.5, 0, -0.15, 0.004, 0.008, 0.9), B = v(0.5, 0, -0.15, 0.246, 0.008, 0.9), C = v(0.5, 1, 0.15, 0.246, 0.992, 1.12), E = v(-0.5, 1, 0.15, 0.004, 0.992, 1.12); V.push(A, B, C, A, C, E); }
   const F = (a, b) => new Float32Array(V.flatMap(v => v.slice(a, b))), board = { position:[F(0, 3), 3], uv:[F(3, 5), 2], color:[new Float32Array(V.flatMap(v => [v[5], v[5], v[5]])), 3], normal:[new Float32Array(V.flatMap(() => [0, 1, 0])), 3] };
-  return WEED_KIT = { surf, tip, board, kM:av(mTip) / av(mS), gM:mS.map(v => 255 / v), gT:mTip.map(v => 255 / v), gR:mRow.slice(2).map(m => m.map(v => 1 / v)) };
+  return WEED_KIT = { surf, tip, board, kM:av(mTip) / av(mS), gM:mS.map(v => 255 / v), gT:mTip.map(v => 255 / v), gR:mRow.slice(2).map(m => m.map(v => 1 / v)), gL:gL.map(m => m.map(v => 255 / v)) };
 }
 // where the grass may grow in a chunk, from what stands and lies in it: a grid along the line (DS) and out (DD) on
 // either side; cap: how high it may be there. Every flat piece near the ground wider than a post stops it (0, rising
@@ -5485,10 +5493,15 @@ function* riceTips(g, X, NR, s0, K){
     // its top, nearest the line
     let dn = 1e9; for (const [u, v] of [[0, -0.5], [0, 0.5], [-0.5, 0], [0.5, 0]]){ const p = pt(u, v); loc(p[0], p[2], h0); dn = Math.min(dn, Math.abs(q[1])); }
     if (dn < 15){ const area = LX * LZ, cnt = Math.min(20000, Math.round(area * 3.6)); for (let i = 0; i < cnt; i++){ const uu = r() - 0.5, vv = r() - 0.5, k = r(), v1 = r(), P0 = pt(uu * (1 - 0.7 / LX), vv * (1 - 0.7 / LZ)); loc(P0[0], P0[2], h0); const t = (Math.abs(q[1]) - dn) / RICE.TOP; if (t > 1 || k > Math.pow(1 - t, 1.3)) continue;
-        put(P0, -0.16, 0.62 + 0.25 * v1, 0.3 + 0.08 * v1, RICE.R2, 12 + Math.floor(r() * 4), K.gR[1], 0.93 + 0.12 * r()); } }
+        put(P0, -0.16, 0.62 + 0.25 * v1, 0.3 + 0.08 * v1, RICE.R2, 12 + Math.floor(r() * (SHRUB_ON ? 2 : 4)), K.gR[1], 0.93 + 0.12 * r()); } }
     if (++done % 6 === 0) yield; }
   return out;
 }
+function twigTips(sp, X, NR, K){ const out = [], nS = Math.ceil((NR - 1) / Math.round(WEED.SEG / WEED.DS)); for (let i = 0; i < nS; i++) out.push([]);
+  for (const [x, y, z, nx, ny, nz, w, h, R, pic, r, g, b] of sp){ let i = 0, e = 1e18; for (let j = 0; j < NR; j += 16){ const q = (x - X.PX[j]) ** 2 + (z - X.PZ[j]) ** 2; if (q < e){ e = q; i = j; } } if (e > 3600) continue;
+    const f = (X.PX[i] - x) * nx + (X.PZ[i] - z) * nz; if (ny < 0.6 && f < -0.35 * Math.sqrt(e)) continue;
+    const k = K.gL[pic - 14], f1 = 1 / Math.max(1, r * k[0], g * k[1], b * k[2]), t = hash2(Math.round(x * 50), Math.round(z * 50 + y * 90)); out[Math.min(nS - 1, Math.floor(i * WEED.DS / WEED.SEG))].push([x, y, z, t, w / 1.5, h / 2, R / 360, r * k[0] * f1, g * k[1] * f1, b * k[2] * f1, pic, nx, ny, nz, 0]); }
+  return out; }
 function* buildWeeds(g, s0, s1, o){
   if (s1 <= VIA_END || s0 >= BUMPER) return;
   const K = weedKit(), X = yield* weedMap(g, s0, s1, o), { NR, EX } = X, N0 = WEED.N, N = EX ? N0 + VG_N : N0, cA = new THREE.Color(), D1 = WEED.D1;
@@ -5522,7 +5535,7 @@ function* buildWeeds(g, s0, s1, o){
     // (the numbers only on the graphics card once there: some 30 MB less for the whole line)
     for (const at of [...Object.values(g0.attributes), g0.index]) if (at) at.onUpload(function(){ this.array = new this.array.constructor(0); });
     return m; };
-  const rice = RICE_ON ? yield* riceTips(g, X, NR, s0, K) : null;
+  const rice = RICE_ON ? yield* riceTips(g, X, NR, s0, K) : null, twig = SHRUB_ON && g.userData.shrub && g.userData.shrub.sp.length ? twigTips(g.userData.shrub.sp, X, NR, K) : null;
   for (let r0 = 0; r0 < NR - 1; r0 += sr){ const r1 = Math.min(NR - 1, r0 + sr), rn = r1 - r0 + 1, V = rn * N * 2, pos = new Float32Array(V * 3), uv = new Float32Array(V * 2), nor = new Int8Array(V * 4), aC = new Uint8Array(V * 4), aG = new Uint8Array(V * 4), aH = new Float32Array(V), box = new THREE.Box3(), idx = [[], [], []];
     side.forEach((S, k) => { const b0 = k * rn * N;
       for (let i = 0; i < rn; i++){ const R = r0 + i, s = s0 + R * WEED.DS; let gA = null;
@@ -5578,6 +5591,7 @@ function* buildWeeds(g, s0, s1, o){
         const ear = tall ? H(4) < 0.8 : H(4) < 0.16 * (1 - up), p = at(s, sg * a, o), w = tall ? 1.0 + 0.4 * H(5) : ear ? 0.8 + 0.3 * H(5) : 0.6 + 0.4 * H(5), h = tall ? 1.35 + 0.6 * H(6) : ear ? 0.9 + 0.35 * H(6) : (0.62 - 0.36 * up) * (0.75 + 0.6 * H(6));
         if (ear) cA.copy(WEED_SUS); else weedCol(s, sg, 9, cA); cA.multiplyScalar(0.98 + 0.16 * H(7)); l.push([p.x, surfH(s, sg * a) - 0.06, p.z, H(8), w / 1.5, h / 2, (ear || tall ? WEED.RS : WEED.R * 1.0) / 360, cA.r, cA.g, cA.b, Math.floor(H(9) * 4) + (ear ? 4 : 0), 0, 1, 0, s]); } }
     if (rice) for (const e of rice[Math.round(r0 / sr)] || []) l.push(e);
+    if (twig) for (const e of twig[Math.round(r0 / sr)] || []) l.push(e);
     const farT = l.slice(far0);
     if (l.length){   // (in three lots, the furthest-reaching first, so the rest can be left off further away; in each the nearer first, as the train comes to them: less painted over; and after all else)
       const lot = e => e[6] * 360 > WEED.R + 1 ? 0 : e[6] * 360 > 95 ? 1 : 2; l.sort((a, b) => lot(a) - lot(b) || (a[14] - b[14]) * (st.dir < 0 ? -1 : 1));
@@ -9563,7 +9577,7 @@ GRID_OK = true;
 const CELLS_STEP = 8;   // (buildScenery: plots of a row of houses built between step boundaries)
 function* buildScenery(g, s0, s1, o, rng){
   const BK = bldKit(900), SQ = [];   // (SQ: the chunk's building signs, signDone)
-  const wallSets = houseWalls(700), roofs = inst(G.roof, M.inst, 1300), hips = inst(G.hip, M.inst, 500), bal = balconyKit(160), TBK = tbKit();
+  const wallSets = houseWalls(700), roofs = inst(G.roof, M.inst, 1300), hips = inst(G.hip, M.inst, 500), bal = balconyKit(160), TBK = Object.defineProperty(tbKit(), 'hg', { value:g });
   // the ground the blocks of flats and mansions take in the rows beyond their own: [from s, to s, from |d|, to |d|, side]
   const TBZ = [], tbTaken = (s, d, side) => TBZ.some(z => z[4] === side && s > z[0] && s < z[1] && d + 9 > z[2] && d < z[3]);
   // the ground taken by what has been built in this chunk (houses, blocks, flats, mansions), the same way: a block of
@@ -9795,6 +9809,7 @@ function* buildScenery(g, s0, s1, o, rng){
     // each side a straight piece between its two corners where they actually lie (off a curve, a length along the
     // line is not the length out here), a hedge's thickness longer so the corners close
     const seg = (s1, d1, s2, d2) => { const p = at(s1, sg * d1, o), q = at(s2, sg * d2, o), ms = (s1 + s2) / 2, md = (d1 + d2) / 2;
+      if (SHRUB_ON) hedge(g, (p.x + q.x) / 2, surfH(ms, sg * md) - 0.1, (p.z + q.z) / 2, -Math.atan2(q.z - p.z, q.x - p.x), Math.hypot(q.x - p.x, q.z - p.z) + T, H, T, HEDGE_F, { near:Math.abs(md) < 30 }); else
       put(hedges, (p.x + q.x) / 2, surfH(ms, sg * md) - 0.1, (p.z + q.z) / 2, -Math.atan2(q.z - p.z, q.x - p.x), Math.hypot(q.x - p.x, q.z - p.z) + T, H, T, c); };
     // (each side one piece, the line side too: no gap for a gate)
     seg(s - a, df, s + b, df); seg(s - a, df, s - a, db); seg(s + b, df, s + b, db);
@@ -10260,7 +10275,8 @@ function* buildScenery(g, s0, s1, o, rng){
     // ANYDAY was a corner's gap, filled with trees over its building)
     // (m: a tree's crown, 3 m, kept off it too)
     const lmHit = (s, ad, m = 0) => LANDMARK_ZONES.some(([a, b, d0, d1, zs, nf]) => nf === 'noFill' && s > a - m && s < b + m && ad > d0 - m && ad < d1 + m && !(zs && zs !== sg));
-    const hedge = (da, db) => { if (db - da < 0.5 || lmHit(hs, (da + db) / 2)) return; const p = at(hs, sg * da, o), q = at(hs, sg * db, o), md = (da + db) / 2;
+    const rowHedge = (da, db) => { if (db - da < 0.5 || lmHit(hs, (da + db) / 2)) return; const p = at(hs, sg * da, o), q = at(hs, sg * db, o), md = (da + db) / 2;
+      if (SHRUB_ON){ hedge(g, (p.x + q.x) / 2, yAt(hs, sg * md) - 0.1, (p.z + q.z) / 2, -Math.atan2(q.z - p.z, q.x - p.x), Math.hypot(q.x - p.x, q.z - p.z), 1.2, 0.7, HEDGE_F, { near:Math.abs(md) < 24 }); return; }
       put(hedges, (p.x + q.x) / 2, yAt(hs, sg * md) - 0.1, (p.z + q.z) / 2, -Math.atan2(q.z - p.z, q.x - p.x), Math.hypot(q.x - p.x, q.z - p.z), 1.2, 0.7, RN_HEDGE); };
     // (trees over t0–t1 of the gap; their count, and so the random numbers drawn, from the whole gap)
     let t0 = g0, t1 = g1;
@@ -10308,10 +10324,10 @@ function* buildScenery(g, s0, s1, o, rng){
       if (gap >= 4 && len > 3){
         const sa = edge - dir * 0.5, sb = edge + dir * len, sc = (sa + sb) / 2, q = at(sc, sg * am, o), k = sScale(sc, sg * am);
         put(misc, q.x, yAt(sc, sg * am) - 0.3, q.z, -q.h, Math.abs(sb - sa) * k, 0.36, aw, '#55595d');
-        hedge(g0, am - aw / 2 - 0.15); hedge(am + aw / 2 + 0.15, g1); }
+        rowHedge(g0, am - aw / 2 - 0.15); rowHedge(am + aw / 2 + 0.15, g1); }
       else mode = 'green';
     }
-    if (mode === 'hedge' || mode === 'green') hedge(g0, g1);
+    if (mode === 'hedge' || mode === 'green') rowHedge(g0, g1);
     // (the trees' random numbers drawn whichever way it is filled, so the rest of the chunk stays as it is)
     const tm = treeMute; treeMute = mode !== 'tree' && mode !== 'green' && mode !== 'park'; trees(edge + dir * (mode === 'green' ? 3.2 : 2.5)); treeMute = tm;
   }
@@ -11724,7 +11740,7 @@ function buildStations(g, s0, s1, o){
         const q = new THREE.BufferGeometry(), W3 = P.map(([a, c]) => at(a, c, o)); q.setAttribute('position', new THREE.Float32BufferAttribute(W3.flatMap(p => [p.x, y0 + 0.1, p.z]), 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(P.flatMap(([a, c]) => [a / 4, c / 4]), 2)); q.setAttribute('normal', new THREE.Float32BufferAttribute(P.flatMap(() => [0, 1, 0]), 3)); q.setAttribute('color', new THREE.Float32BufferAttribute(P.flatMap(() => [1, 1, 1]), 3)); q.setIndex(I); q.userData.shared = false;
         const m = new THREE.Mesh(q, lotMat('tile')); m.receiveShadow = true; m.userData.noCast = true; g.add(m); }
       const D0 = dm + w / 2 + 0.4, D1 = 35.2; isl(sc - X + 1.2, pth[0], D0 + 1, D1); isl(pth[1], sc + X - 1.2, D0 + 1, D1);
-      for (const [a, c] of [[sc - X + 2.2, pth[0] - 1], [pth[1] + 1, sc + X - 2.2]]) b((a + c) / 2, -(D1 - 0.9), 0.2, c - a, 0.75, 1, '#4f7a3e');   // a hedge toward the street behind
+      for (const [a, c] of [[sc - X + 2.2, pth[0] - 1], [pth[1] + 1, sc + X - 2.2]]) if (SHRUB_ON){ const q = at((a + c) / 2, -(D1 - 0.9), o); hedge(g, q.x, y0 + 0.2, q.z, -q.h, c - a, 0.75, 1, HEDGE_C, { near:true }); } else b((a + c) / 2, -(D1 - 0.9), 0.2, c - a, 0.75, 1, '#4f7a3e');   // a hedge toward the street behind
       for (let x = -w / 2 + 0.6; x < w / 2; x += 1.0) b(sc - 5, -(dm + x), 0.12, 4, 0.05, 0.5, '#f1efe8');                 // the zebra over the loop
       for (let x = 36.6; x < 42.8; x += 1.0) b(sc - 5, -x, 0.12, 3.6, 0.05, 0.5, '#f1efe8');                              // and over the street behind, to the street out's footway
       KB.instanceMatrix.needsUpdate = true; KB.instanceColor.needsUpdate = true; g.add(KB);
@@ -12331,6 +12347,75 @@ function yardCrossing(g, A, s0, s1, o, L, ms, si){
   }
   g.userData.crossings.push(rec);
 }
+// (植え込みのディテール) clipped hedges and low planting, from photographs (parks', schools' and farmhouses' hedges of
+// サザンカ, カシ and the like; サツキ in masses): a hedge's top level but not quite even, its long edges and ends rounded,
+// dark between the leaves, darker toward its foot; the low planting one close mass, not balls. All of a chunk's in one
+// piece with one leaf picture (shrubKit), built up by hedge() and lowRing(), added by shrubFlush() before the weeds look
+// round what stands there. near: fine enough to be passed close by, twigs along its top edges (buildWeeds).
+const SHRUB_ON = true, HEDGE_C = '#45633a', HEDGE_F = '#3d5a35', SHRUB_RED = '#8a4029', SHRUB_LOW = '#4a6b39', SHRUB_PINK = '#a87a80';
+let SHRUB_KIT = null;
+function shrubKit(){
+  if (SHRUB_KIT) return SHRUB_KIT;
+  const Z = 512, c = document.createElement('canvas'); c.width = c.height = Z; const x = c.getContext('2d'), r = mulberry32(915), N = 3600;
+  x.fillStyle = 'rgb(66,72,50)'; x.fillRect(0, 0, Z, Z);
+  for (let i = 0; i < N; i++){ const z = i / N, px = r() * Z, py = r() * Z, l = 9 + 6 * r(), w = l * (0.42 + 0.14 * r()), a = r() * 6.283, b = 0.5 + 0.5 * z + 0.2 * (r() - 0.5), q = r(), col = q < 0.6 ? [168, 184, 140] : q < 0.9 ? [150, 172, 132] : [214, 210, 150];
+    for (const ox of [-Z, 0, Z]) for (const oy of [-Z, 0, Z]){ const X = px + ox, Y = py + oy; if (X < -18 || X > Z + 18 || Y < -18 || Y > Z + 18) continue;
+      x.save(); x.translate(X, Y); x.rotate(a); x.fillStyle = 'rgb(' + col.map(v => Math.min(255, Math.round(v * b))).join() + ')'; x.beginPath(); x.moveTo(-l, 0); x.quadraticCurveTo(0, -w * 1.25, l, 0); x.quadraticCurveTo(0, w * 1.25, -l, 0); x.fill();
+      x.strokeStyle = 'rgba(255,255,230,' + (0.22 * b).toFixed(2) + ')'; x.lineWidth = 1; x.beginPath(); x.moveTo(-l * 0.8, 0); x.lineTo(l * 0.8, 0); x.stroke(); x.restore(); } }
+  const D = x.getImageData(0, 0, Z, Z).data, m = [0, 0, 0]; for (let i = 0; i < D.length; i += 4) for (let k = 0; k < 3; k++) m[k] += D[i + k];
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4;
+  M.shrub = new THREE.MeshPhongMaterial({ map:t, vertexColors:true, side:THREE.DoubleSide, specular:0x141812, shininess:14 }); if (wetNow) M.shrub.color.multiplyScalar(0.72);
+  return SHRUB_KIT = { mat:M.shrub, k:m.map(v => 255 / (v / (Z * Z))) };
+}
+const shrubBuf = g => g.userData.shrub || (g.userData.shrub = { pos:[], uv:[], col:[], idx:[], sp:[] });
+// (植え込み 2) one clipping, two uses: hedge() a run of a hedge (公園, 学校, 家; no kerb), lowRing() low planting along the
+// inside of a kerb. Level on top, only the corners rounded; each plant (0.55 m) its own shade; dark at the foot. Near the
+// line leafy shoots stand out of its faces, edges and top (B.sp → leafTips), so its outline is leaves, not a line.
+const shrubTone = (x, z) => 0.8 + 0.36 * hash2(Math.round(x / 0.55) + 31, Math.round(z / 0.55) + 17), shrubFoot = q => 0.2 + 0.62 * smooth(0.02, 0.55, q) + 0.16 * smooth(0.6, 1, q);
+// a shoot: its foot, outward (ny > 0.5: on the top), size, reach, which leaves (14 a hedge's, 15 small ones), colour
+const shoot = (B, x, y, z, nx, ny, nz, w, h, R, pic, c, b) => B.sp.push([x, y, z, nx, ny, nz, w, h, R, pic, c.r * b, c.g * b, c.b * b]);
+function hedge(g, x, y, z, yaw, w, h, dep, color, { near = false, ja = false, jb = false, low = false } = {}){
+  if (dep > w){ [w, dep] = [dep, w]; yaw += Math.PI / 2; }
+  const B = shrubBuf(g), K = shrubKit(), cs = Math.cos(yaw), sn = Math.sin(yaw), c = new THREE.Color(color), r = Math.min(0.1, dep * 0.2), T = dep / 2, n = near ? Math.max(1, Math.round(w / 1.1)) : Math.max(1, Math.round(w / 8)), dk = near ? 0.86 : 1, fl = c.b > c.g, kc = fl ? new THREE.Color(SHRUB_LOW) : c;   // (kc: a flowering one, its body green)
+  const half = near ? [[-T * 0.8, 0], [-T * 0.95, h * 0.3], [-T, h * 0.6], [-T, h - r], [-T + r, h]] : [[-T * 0.9, 0], [-T, h * 0.45], [-T, h - r], [-T + r, h]], pr = [...half, ...half.slice().reverse().map(([a, b]) => [-a, b])], m = pr.length;
+  const l0 = ja ? [[-w / 2, 0]] : [[-w / 2, 1], [-w / 2 + r, 0]], l1 = jb ? [[w / 2, 0]] : [[w / 2 - r, 0], [w / 2, 1]], rows = [...l0], a0 = l0[l0.length - 1][0], a1 = l1[0][0]; for (let i = 1; i < n; i++) rows.push([a0 + (a1 - a0) * i / n, 0]); rows.push(...l1);
+  const u0 = hash2(Math.round(x * 3), Math.round(z * 3)), v0 = B.pos.length / 3, len = [0]; for (let i = 1; i < m; i++) len.push(len[i - 1] + Math.hypot(pr[i][0] - pr[i - 1][0], pr[i][1] - pr[i - 1][1]));
+  const X = (lx, lz) => x + lx * cs + lz * sn, Z = (lx, lz) => z - lx * sn + lz * cs;
+  for (const [lx, cap] of rows) for (let i = 0; i < m; i++){ let [lz, ly] = pr[i]; if (cap){ lz *= 1 - r / T; ly = Math.min(ly, h - r); }
+    const wx = X(lx, lz), wz = Z(lx, lz), q = ly / h, s = dk * shrubFoot(q) * (near ? shrubTone(X(lx, 0), Z(lx, 0)) : 1); if (near && q > 0.9) ly += 0.05 * (wn2(X(lx, 0) * 0.8, Z(lx, 0) * 0.8, 917) - 0.5);
+    B.pos.push(wx, y + ly, wz); B.uv.push(u0 + lx, len[i]); B.col.push(kc.r * K.k[0] * s, kc.g * K.k[1] * s, kc.b * K.k[2] * s); }
+  for (let j = 0; j < rows.length - 1; j++) for (let i = 0; i < m - 1; i++){ const a = v0 + j * m + i, b = a + 1, p = a + m, q = p + 1; B.idx.push(a, p, b, b, p, q); }
+  for (const [on, j] of [[!ja, 0], [!jb, rows.length - 1]]) if (on){ const f = B.pos.length / 3; for (let i = 0; i < m; i++){ const o = (v0 + j * m + i) * 3; B.pos.push(B.pos[o], B.pos[o + 1], B.pos[o + 2]); B.uv.push(pr[i][0] + u0, pr[i][1]); B.col.push(B.col[o], B.col[o + 1], B.col[o + 2]); } for (let i = 1; i < m - 1; i++) j ? B.idx.push(f, f + i + 1, f + i) : B.idx.push(f, f + i, f + i + 1); }
+  if (!near) return;
+  const R = mulberry32(Math.round(Math.abs(x) * 10) * 31 + Math.round(Math.abs(z) * 10)), at1 = (lx, lz, ly, nx, ny, nz, ww, hh, rc, b) => shoot(B, X(lx, lz), y + ly, Z(lx, lz), nx * cs + nz * sn, ny, -nx * sn + nz * cs, ww, hh, rc, low ? 15 : 14, low ? shrubMix(cc.copy(ly < h * 0.5 ? kc : c), R()) : c, b * shrubTone(X(lx, 0), Z(lx, 0)) * (0.92 + 0.16 * R())), cc = new THREE.Color();
+  for (let lx = -w / 2 + 0.15; lx < w / 2 - 0.1; lx += 0.4) for (const e of [-1, 1]){
+    for (const q of low ? [0.2] : [0.24, 0.55]) at1(lx + 0.34 * (R() - 0.5), e * (T - 0.05 + 0.06 * R()), h * (q + 0.1 * (R() - 0.5)), 0, 0.45, e, 0.46, low ? h * 0.6 : 0.33 + 0.12 * R(), low ? 100 : 60, 0.47 + 0.68 * q);
+    at1(lx + 0.34 * (R() - 0.5), e * (T - 0.07 + 0.07 * R()), h - 0.15, 0, 0.8, e * 0.6, 0.46, 0.2 + 0.13 * R() * R(), low ? 130 : 94, 1.04); }
+  for (let lx = -w / 2 + 0.2; lx < w / 2; lx += fl ? 0.3 : 0.55) for (let lz = -T + (fl ? 0.2 : 0.3); lz < T - 0.15; lz += fl ? 0.26 : 0.36) at1(lx + 0.3 * (R() - 0.5), lz + 0.2 * (R() - 0.5), h - (fl ? 0.05 : 0.11), 0, 1, 0, 0.44, 0.17 + 0.1 * R() * R(), low ? 130 : 60, 1.06);
+  for (const [on, e] of [[!ja, -1], [!jb, 1]]) if (on) for (let lz = -T + 0.15; lz < T; lz += 0.28) for (const q of low ? [0.2] : [0.24, 0.45, 0.66, 0.84]) at1(e * (w / 2 - 0.07), lz, h * q, e, 0.45, 0, 0.36, low ? h * 0.6 : 0.27, low ? 100 : 60, 0.42 + 0.72 * q);
+}
+// the leaves of a red one (ドウダンツツジ) of several reds with some green left, of one in flower green and pink
+function shrubMix(c, q){ if (c.r > c.g) c.set(c.b > c.g ? (q < 0.16 ? '#4a6b39' : q < 0.7 ? '#d4809c' : '#e6a6ba') : q > 0.9 ? '#5f6c36' : q > 0.62 ? '#b06a35' : q > 0.3 ? '#a04a2c' : '#8a3626'); return c; }
+// low planting in a box or bed: kerb, a stone kerb of its own about it (else it stands in one that is there)
+function lowBox(g, x, y, z, yaw, w, h, dep, color, kerb){
+  if (kerb) put0(g, G.boxB, M.stationBld, x, y - 0.1, z, yaw, w + 0.34, 0.25, dep + 0.34, '#aca89d');
+  hedge(g, x, y + (kerb ? 0.1 : 0), z, yaw, w, h, dep, color, { near:true, low:true }); }
+// low planting along a kerb: pts, the closed line of its middle [x, z, outward x, z]; w wide, h high; col(i) its colour
+function lowRing(g, pts, y, w, h, col, sz, solid){
+  const B = shrubBuf(g), K = shrubKit(), v0 = B.pos.length / 3, n = pts.length, T = w / 2, pr = [[T - 0.1, 0], [T, h * 0.5], [T, h - 0.09], [T - 0.1, h], ...(solid ? [[-T, h]] : [[-T + 0.1, h], [-T, h - 0.09], [-T + 0.06, 0]])], m = pr.length, c = new THREE.Color(), cc = new THREE.Color(), R = mulberry32(n * 7 + 5); let u = 0;
+  for (let i = 0; i <= n; i++){ const p = pts[i % n]; if (i) u += Math.hypot(p[0] - pts[i - 1][0], p[1] - pts[i - 1][1]); c.set(col(i % n)); let v = 0;
+    for (let j = 0; j < m; j++){ const [t, ly] = pr[j], s = 0.88 * shrubFoot(ly / h) * shrubTone(p[0], p[1]); if (j) v += Math.hypot(t - pr[j - 1][0], ly - pr[j - 1][1]); B.pos.push(p[0] + p[2] * t, y + ly + (ly > h * 0.8 ? 0.05 * (hash2(i % n, 77) - 0.5) : 0), p[1] + p[3] * t); B.uv.push(u * 1.3, v * 1.3); B.col.push(c.r * K.k[0] * s, c.g * K.k[1] * s, c.b * K.k[2] * s); } }
+  for (let i = 0; i < n; i++) for (let j = 0; j < m - 1; j++){ const a = v0 + i * m + j, p = a + m; B.idx.push(a, a + 1, p, a + 1, p + 1, p); }
+  for (let i = 0; i < n; i++){ const a = pts[i], b = pts[(i + 1) % n], L = Math.hypot(b[0] - a[0], b[1] - a[1]), k = Math.max(1, Math.round(L / (sz * 1.1)));
+    for (let j = 0; j < k; j++) for (let t = -T; t <= T + 0.01; t += w / 3){ const f = (j + 0.2 + 0.6 * R()) / k, ed = Math.abs(t) > T - 0.1, tt = ed ? Math.sign(t) * (T - 0.08) : t + 0.25 * (R() - 0.5), nx = a[2] + (b[2] - a[2]) * f, nz = a[3] + (b[3] - a[3]) * f, x = a[0] + (b[0] - a[0]) * f + nx * tt, z = a[1] + (b[1] - a[1]) * f + nz * tt, sg = Math.sign(t);
+      cc.set(col(i)); shrubMix(cc, R());
+      const br = shrubTone(x, z) * (0.94 + 0.16 * R()); shoot(B, x, y + h - 0.13, z, ed ? nx * sg * 0.5 : 0, 1, ed ? nz * sg * 0.5 : 0, sz * 1.15, 0.21 + 0.13 * R() * R(), 130, 15, cc, br * 1.04);
+      if (ed) shoot(B, x, y + h * 0.22, z, nx * sg, 0.4, nz * sg, sz, h * 0.62, 100, 15, cc, br * 0.74); } }
+}
+function hedgeAt(g, x, y, z, yaw, lx, lz, w, h, dep, color, o){ hedge(g, x + lx * Math.cos(yaw) + lz * Math.sin(yaw), y, z - lx * Math.sin(yaw) + lz * Math.cos(yaw), yaw, w, h, dep, color, o); }
+function shrubFlush(g){ const B = g.userData.shrub; if (!B || !B.idx.length) return; const q = new THREE.BufferGeometry();
+  q.setAttribute('position', new THREE.Float32BufferAttribute(B.pos, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(B.uv, 2)); q.setAttribute('color', new THREE.Float32BufferAttribute(B.col, 3)); q.setIndex(B.idx); q.computeVertexNormals(); q.userData.shared = false;
+  const m = new THREE.Mesh(q, shrubKit().mat); m.receiveShadow = true; g.add(m); B.pos = B.uv = B.col = B.idx = null; }
 function put0(g, geo, mat, x, y, z, yaw, sx, sy, sz, color){
   const m = new THREE.Mesh(geo, color ? mat.clone() : mat); if (color){ m.material.color.set(color); m.material.userData.own = true; m.material.userData.base = mat; }
   // (V334: a clone drops its shader change; kept where the material asks — keepHooks: the station buildings' lamp wash)
@@ -13905,6 +13990,7 @@ put0.colMats = {};
 function* buildLandmarks(g, s0, s1, o){
   const here = s => s >= s0 && s < s1;
   const gy = (s, d) => groundH(s, d);
+  const low = (s, d, w, th, dep, col, c0) => { if (!SHRUB_ON) return flat(s, d, w, th, dep, c0); const p = at(s, d, o); lowBox(g, p.x, gy(s, d) + 0.05, p.z, -p.h, w, th - 0.1, dep, col, true); };   // (low planting)
   const flat = (s, d, w, th, dep, col, lift) => { const p = at(s, d, o); return put0(g, G.box, M.asphalt, p.x, gy(s, d) + (lift || 0) + th / 2, p.z, -p.h, w, th, dep, col); };
   // a box between two (s, d) points, e.g. a path segment
   const strip = (s1, d1, s2, d2, wd, th, col) => {
@@ -14483,6 +14569,7 @@ function* buildLandmarks(g, s0, s1, o){
     // the square: planters with shrubs, benches, lamps
     const BK = benchKit(7, 3.6);   // (V228: benchPut, its back to the planter)
     for (const [e, d] of [[-22, -48], [-6, -50], [10, -48], [24, -50], [-17, -63], [0, -65], [17, -63]]){ bx(SM + e, d, yD + 0.3, 5, 0.6, 1.6, '#8a8a84');
+      if (SHRUB_ON){ const q = at(SM + e, d, o); lowBox(g, q.x, yD + 0.55, q.z, -q.h, 4.7, 0.5, 1.3, e === -6 || e === 17 ? SHRUB_RED : '#4a6b39'); } else
       for (const k of [-1.6, 0, 1.6]){ const q = at(SM + e + k, d, o); put0(g, G.ball, M.stationBld, q.x, yD + 0.5, q.z, 0, 1.5, 1.1, 1.3, '#5c8a45'); }
       const bq = at(SM + e, d + 1.5, o); benchPut(BK, bq.x, yD, bq.z, -bq.h, 3.6); }
     benchDone(g, BK);
@@ -14922,11 +15009,11 @@ function* buildLandmarks(g, s0, s1, o){
       grove(tp.slice(0, -4), tr, 0, 0, true); grove(tp.slice(-4), tr, 0, 0, true, 'icho', true);   // (V220: the square's four corners — the last four — great イチョウ)
       walk(QS - SX - 1, QS + SX + 1, QD, 3); lane(QS, 83, 131, 3); pflat(QS, QD, 9, 0.13, 9, 0.01);
       pave.instanceMatrix.needsUpdate = true; pave.instanceColor.needsUpdate = true; g.add(pave);
-      { const hb = (s, d, w, dp) => { const q = at(s, d, o); put0(g, G.boxB, M.stationBld, q.x, gy(s, d) - 0.05, q.z, -q.h, w, 0.95, dp, '#4f7a3e'); };
+      { const hb = (s, d, w, dp) => { const q = at(s, d, o); if (SHRUB_ON) hedge(g, q.x, gy(s, d) - 0.05, q.z, -q.h, w, 0.95, dp, HEDGE_C); else put0(g, G.boxB, M.stationBld, q.x, gy(s, d) - 0.05, q.z, -q.h, w, 0.95, dp, '#4f7a3e'); };
         for (const a of [-1, 1]) for (const b of [-1, 1]){ hb(QS + a * (5.1 + SX) / 2, QD + b * 2.3, SX - 5.9, 0.8); hb(QS + a * 2.3, QD + b * 12.0, 0.8, 13.0);
           hb(QS + a * (5.1 + SX) / 2, QD + b * 20.2, SX - 5.9, 0.8); hb(QS + a * SX, QD + b * 11.5, 0.8, 16.5); }
         const bed = at(QS, QD, o), by = gy(QS, QD); put0(g, UOCT, M.stationBld, bed.x, by, bed.z, -bed.h, 2.4, 0.55, 2.4, UNI.stoneD);
-        put0(g, G.ball, M.stationBld, bed.x, by + 0.4, bed.z, 0, 3.4, 1.6, 3.4, '#5c8a45');
+        if (SHRUB_ON) lowRing(g, Array.from({ length:20 }, (_, i) => { const a = -i * Math.PI / 10, c = Math.cos(a), s = Math.sin(a); return [bed.x + c * 1.02, bed.z + s * 1.02, c, s]; }), by + 0.5, 2.03, 0.55, () => SHRUB_LOW, 0.46, true); else put0(g, G.ball, M.stationBld, bed.x, by + 0.4, bed.z, 0, 3.4, 1.6, 3.4, '#5c8a45');
         // (V228: benchPut, each facing the bed)
         const BK = benchKit(4), bench = (s, d, rot, bs) => { const q = at(s, d, o); benchPut(BK, q.x, gy(s, d), q.z, -q.h + (rot ? -bs * Math.PI / 2 : bs > 0 ? Math.PI : 0)); };
         for (const b of [-1, 1]){ bench(QS, QD + b * 3.4, 0, b); bench(QS + b * 3.4, QD, Math.PI / 2, b); }
@@ -14965,17 +15052,18 @@ function* buildLandmarks(g, s0, s1, o){
       grove(pts, cr, 0.3, 0.25); }
     // low hedge round the campus: along the line (open at the gate) and on the two ends facing the houses,
     // in 10 m pieces so it follows the line
-    { const hedge = inst(G.boxB, M.inst, 80), seg = (s, d, w, dep) => { const q = at(s, d, o); put(hedge, q.x, gy(s, d) - 0.2, q.z, -q.h, w, 1.2, dep, '#4f7a3e'); };
-      for (let s = 3440; s < 3800; s += 10){ const m = Math.min(s + 10, 3800), c = (s + m) / 2; if (c < 3591 || c > 3609) seg(c, 26, m - s, 1.5); }
-      for (const e of [3440, 3800]) for (let d = 26; d < 175; d += 10) seg(e, d + 5, 1.5, 10);
-      hedge.instanceMatrix.needsUpdate = true; hedge.instanceColor.needsUpdate = true; g.add(hedge); }
+    { const hedgeI = inst(G.boxB, M.inst, 80), seg = (s, d, w, dep, j) => { const q = at(s, d, o); if (SHRUB_ON) hedge(g, q.x, gy(s, d) - 0.2, q.z, -q.h, w > dep ? w : 0.9, 1.4, w > dep ? 0.9 : dep, HEDGE_C, j); else put(hedgeI, q.x, gy(s, d) - 0.2, q.z, -q.h, w, 1.2, dep, '#4f7a3e'); };
+      const gate = c => c > 3591 && c < 3609;
+      for (let s = 3440; s < 3800; s += 10){ const m = Math.min(s + 10, 3800), c = (s + m) / 2; if (!gate(c)) seg(c, 26, m - s, 1.5, { near:true, ja:s > 3440 && !gate(c - 10), jb:m < 3800 && !gate(c + 10) }); }
+      for (const e of [3440, 3800]) for (let d = 26; d < 175; d += 10) seg(e, d + 5, 1.5, 10, d + 10 < 175 ? { near:d < 40, ja:true, jb:true } : {});
+      if (!SHRUB_ON){ hedgeI.instanceMatrix.needsUpdate = true; hedgeI.instanceColor.needsUpdate = true; g.add(hedgeI); } }
   }
   // 運動公園前: stadium with floodlight towers (left), car park (right)
   yield;   // (a step boundary between landmarks, see chunkSteps)
   if (here(5000)){
     stadiumBuild(g, o);   // (V110: the ballpark, its floodlights and its light after dark)
     const y0 = gy(5000, 68), pk = at(5000, (PK_D0 + 105) / 2, o); put0(g, G.box, M.asphalt, pk.x, y0 + 0.02, pk.z, -pk.h, VERGE_N ? 190 : 170, 0.12, 105 - PK_D0);
-    if (VERGE_ON){ const hd = inst(G.boxB, M.inst, 20); for (let s = VERGE_N ? 4910 : 4920; s < (VERGE_N ? 5095 : 5085); s += 10){ const q = at(s, 8.7, o); put(hd, q.x, gy(s, 8.7) - 0.2, q.z, -q.h, 10, 1.1, 1.2, '#4f7a3e'); } hd.instanceMatrix.needsUpdate = true; hd.instanceColor.needsUpdate = true; g.add(hd); }
+    if (VERGE_ON){ const hd = inst(G.boxB, M.inst, 20); for (let s = VERGE_N ? 4910 : 4920; s < (VERGE_N ? 5095 : 5085); s += 10){ const q = at(s, 8.7, o); if (SHRUB_ON) hedge(g, q.x, gy(s, 8.7) - 0.2, q.z, -q.h, 10, 1.3, 0.85, HEDGE_C, { near:true, ja:s > 4910, jb:s + 10 < 5095 }); else put(hd, q.x, gy(s, 8.7) - 0.2, q.z, -q.h, 10, 1.1, 1.2, '#4f7a3e'); } if (!SHRUB_ON){ hd.instanceMatrix.needsUpdate = true; hd.instanceColor.needsUpdate = true; g.add(hd); } }
     // (V426, ユーザー: 運動公園の駐車場を適切な形に — 車は3割程度) the bays (2.5 × 5 m) in rows square to the line, aisles 6
     // m between them, the middle rows back to back: [near d, the side its aisle is on]; aisles across at both ends (7 m)
     // and in the middle (4996.5–5003.5). The strip by the line (31–38) the bus stop's and the footbridge stairs'. No bay
@@ -15326,7 +15414,7 @@ function* buildLandmarks(g, s0, s1, o){
       const V = vehParts(1), q = at(5010, 34.1 - dI, o); vehicle(V, q.x, gy(5010, 34) + 0.1, q.z, -q.h, 'bus', '#e9e4d6'); vehDone(g, V); }
     kitDone(g, K);
     { const BK = benchKit(4); for (const s of [4972, 4990, 5036, 5054]){ const q = at(s, -29, o); benchPut(BK, q.x, gy(s, -29), q.z, -q.h + Math.PI); } benchDone(g, BK); }   // (V228: benchPut, facing the square)
-    for (const [s, d] of [[4975, -44], [5051, -44]]){ flat(s, d, 7, 0.5, 2.5, '#5f8f45'); flat(s, d, 6.4, 0.12, 1.9, '#e07aa0', 0.5); }
+    for (const [s, d] of [[4975, -44], [5051, -44]]){ if (SHRUB_ON){ const q = at(s, d, o); lowBox(g, q.x, gy(s, d) + 0.05, q.z, -q.h, 7, 0.5, 2.2, SHRUB_PINK, true); } else { flat(s, d, 7, 0.5, 2.5, '#5f8f45'); flat(s, d, 6.4, 0.12, 1.9, '#e07aa0', 0.5); } }
     const V = vehParts(3);
     for (const [s, c] of [[4978, '#f2c230'], [4991, '#e24b4a']]){   // (V110: clear of the stadium's entrance hall)
       const q = at(s, -52, o), qy = gy(s, -52); vehicle(V, q.x, qy + 0.1, q.z, -q.h, 'tall', c);
@@ -15358,7 +15446,7 @@ function* buildLandmarks(g, s0, s1, o){
     if (q < 0){ for (const off of [20.5, 26.5]) for (let dd = d0 - 6; dd <= d1 + 10; dd += 7) pts.push([W + q * off + (rr() - 0.5) * 1.5, dd + (rr() - 0.5) * 2, tr()]); return; }
     const gs = W + q * 28; P(gs - 5, gs + 5, dm - 7, dm + 7, 'tile'); P(gs - 1.2, gs + 1.2, d0 - 6.5, dm - 7, 'tile');
     const BK = benchKit(4); for (const e of [-4]) for (const b of [-4, 4]){ const p = at(gs + e, dm + b, o); benchPut(BK, p.x, gy(gs + e, dm + b) + 0.08, p.z, -p.h - Math.PI / 2); const r = at(gs - e, dm + b, o); benchPut(BK, r.x, gy(gs - e, dm + b) + 0.08, r.z, -r.h + Math.PI / 2); } benchDone(g, BK);
-    for (const b of [-3, 3]) flat(gs, dm + b, 3, 0.5, 2.4, '#5f8f45');
+    for (const b of [-3, 3]) low(gs, dm + b, 3, 0.55, 2.4, b < 0 ? SHRUB_RED : '#4a6b39', '#5f8f45');
     for (const [a, b] of [[-8, -9], [-8, 9], [-8, 0], [8.5, -11], [8.5, -4], [8.5, 4], [8.5, 11], [0, 11], [4, -16], [8.5, 18], [0, 19], [-8, 17]]) pts.push([gs + a + (rr() - 0.5), dm + b + (rr() - 0.5), tr()]);
   };
   const civicGrounds = (s, d, w, dep, seed, eSide, front, bk2 = 0) => {
@@ -15374,8 +15462,8 @@ function* buildLandmarks(g, s0, s1, o){
       const e1 = d1 + bk2, P = (a, b, da, db) => paveSheet(g, o, a, b, da, db, null, 'asph'), V = vehParts(2);
       P(s - w / 2 + 4, s + w / 2 - 4, e1 - 0.2, e1 + 10); P(s - 3, s + 3, e1 + 10, 112.2);
       const t = at(s - eSide * 10, e1 + 3.2, o); vehicle(V, t.x, gy(s, e1 + 3) + 0.1, t.z, -t.h, 'truck', '#e8e8e4'); vehDone(g, V);
-      const HG = inst(G.boxB, M.inst, 4); for (const k of [-1, 1]){ const a = k * (3.8 + w / 2 - 4) / 2, q = at(s + a, e1 + 11.2, o); put(HG, q.x, gy(s + a, e1 + 11), q.z, -q.h, w / 2 - 8, 1.1, 1.1, '#4f7a3e'); }
-      HG.instanceMatrix.needsUpdate = HG.instanceColor.needsUpdate = true; g.add(HG); }
+      const HG = inst(G.boxB, M.inst, 4); for (const k of [-1, 1]){ const a = k * (3.8 + w / 2 - 4) / 2, q = at(s + a, e1 + 11.2, o); if (SHRUB_ON) hedge(g, q.x, gy(s + a, e1 + 11), q.z, -q.h, w / 2 - 8, 1.1, 0.85, HEDGE_C); else put(HG, q.x, gy(s + a, e1 + 11), q.z, -q.h, w / 2 - 8, 1.1, 1.1, '#4f7a3e'); }
+      if (!SHRUB_ON){ HG.instanceMatrix.needsUpdate = HG.instanceColor.needsUpdate = true; g.add(HG); } }
     else if (VERGE_ON){   // behind it: the way in for deliveries and the staff's cars, from the street behind, trees round them
       const Y = gy(s, d1 + 14) + 0.02, sl = (a, b, w, l) => { const q = at(a, b, o); put0(g, G.box, M.asphalt, q.x, Y, q.z, -q.h, w, 0.12, l); };
       sl(s, d1 + 13.5, w - 8, 25); sl(s, (d1 + 26 + 114.3) / 2, 6, 114.3 - d1 - 26);
@@ -15386,7 +15474,7 @@ function* buildLandmarks(g, s0, s1, o){
       LN.instanceMatrix.needsUpdate = true; LN.instanceColor.needsUpdate = true; g.add(LN); vehDone(g, V); }
     for (const dd of VERGE_N ? [d1 + bk2 + 15, d1 + bk2 + 21.5].concat(d1 + bk2 + 28 < 109 ? [d1 + bk2 + 28] : []) : VERGE_ON ? [d1 + 31, d1 + 38, d1 + 45] : [d1 + 5, d1 + 11]) for (let x = x0; x <= x1; x += 7) if (!VERGE_ON || Math.abs(x - s) > 6) pts.push([x + (rr() - 0.5) * 1.5, dd, tr()]);
     grove(pts, rr, 0.3, 0.35);
-    for (let k = 0; k < 3; k++) flat(s - w / 2 + 10 + k * (w - 20) / 2, d0 - 4, 6, 0.8, 2, '#557a43');
+    for (let k = 0; k < 3; k++) low(s - w / 2 + 10 + k * (w - 20) / 2, d0 - 4, 6, 0.65, 2, '#4a6b39', '#557a43');
   };
   // 汐見市民会館 (V109, ユーザー: ホワイエは曲面の案B、看板は舞台の塔の上部＋広場の石の銘板): the hall itself a block of warm
   // tile with slit windows (lit after dark), the fly tower over its stage with the name in cut letters high on its line
@@ -15434,7 +15522,7 @@ function* buildLandmarks(g, s0, s1, o){
     slab(9, 0.7, seg(R + 4, HF + 3), '#f2f0ea');
     for (let k = -(HF > 20 ? 5 : 3), kn = -k; k <= kn; k++){ const an = k * a * (HF > 20 ? 1.02 : 1.05) / kn; put0(fg, G.boxB, M.column, cx + (R + 3.4) * Math.cos(an), 0, (R + 3.4) * Math.sin(an), 0, 0.3, 9, 0.3); }
     // the apron out to the car park, a planter, the stone plaque
-    if (!VERGE_ON) flat(4910, D, 10, 0.1, 40, '#cfc7b6'); else paveSheet(g, o, S + (VERGE_N ? 24 : 33), S + 43, D - HF - 4, D + HF + 4, null, 'tile'); for (const e of VERGE_N ? [12, 22] : [9]) flat(S + 39.5, D + e, 5, 0.7, 2, '#557a43');
+    if (!VERGE_ON) flat(4910, D, 10, 0.1, 40, '#cfc7b6'); else paveSheet(g, o, S + (VERGE_N ? 24 : 33), S + 43, D - HF - 4, D + HF + 4, null, 'tile'); for (const e of VERGE_N ? [12, 22] : [9]) low(S + 39.5, D + e, 5, 0.65, 2, '#4a6b39', '#557a43');
     { const DP = D - (VERGE_N ? 19 : 8), q = at(S + 40, DP, o), qy = gy(S + 40, DP);
       put0(g, G.boxB, M.stationBld, q.x, qy - 0.1, q.z, -q.h, 1.0, 0.25, 11.2, '#9d978a'); put0(g, G.boxB, M.stationBld, q.x, qy, q.z, -q.h, 0.8, 1.5, 11, '#d8d2c6');
       facePanel(wallMat('hallStone', 11, 1.5, '#d8d2c6', (x, w, h, Y) => { wText(x, NM, w / 2, Y(0.92), 0.85, '#3a3430'); wText(x, 'SHIOMI CIVIC HALL', w / 2, Y(0.33), 0.28, '#6a625a'); }, null, 48),
@@ -15496,17 +15584,17 @@ function* buildLandmarks(g, s0, s1, o){
       }
       grove(pts, rr, 0.3, 0.25);
       // hedge: 10 m pieces following the line; along the line side, round the far side and across both ends
-      const hedge = inst(G.boxB, M.inst, 260), seg = (s, d, w, dep) => { const q = at(s, d, o); put(hedge, q.x, gy(s, d) - 0.2, q.z, -q.h, w, 1.2, dep, '#4f7a3e'); };
+      const hedgeI = inst(G.boxB, M.inst, 260), seg = (s, d, w, dep, j) => { const q = at(s, d, o); if (SHRUB_ON) hedge(g, q.x, gy(s, d) - 0.2, q.z, -q.h, w > dep ? w : 0.9, 1.4, w > dep ? 0.9 : dep, HEDGE_C, j); else put(hedgeI, q.x, gy(s, d) - 0.2, q.z, -q.h, w, 1.2, dep, '#4f7a3e'); }, out = c => c < 4842 || c > 5070;
       for (let s = a; s < b; s += 10){
         const m = Math.min(s + 10, b), c = (s + m) / 2;
-        if (c < 4842 || c > 5070) seg(c, VERGE_N ? -8.4 : -20, m - s, 1.5);
-        seg(c, farD(c), m - s, 1.5);
+        if (out(c)) seg(c, VERGE_N ? -8.4 : -20, m - s, 1.5, { near:true, ja:s > PK0 + 1 && out(c - 10), jb:m < PARK_END - 1 && out(c + 10) });
+        seg(c, farD(c), m - s, 1.5, { ja:s > PK0 + 1, jb:m < PARK_END - 1 });
       }
-      for (const e of [PK0, PARK_END]) if (e >= s0 && e < s1) for (let d = VERGE_N ? -13.4 : -25; d > -200; d -= 10) seg(e, d, 1.5, 10);
+      for (const e of [PK0, PARK_END]) if (e >= s0 && e < s1) for (let d = VERGE_N ? -13.4 : -25; d > -200; d -= 10) seg(e, d, 1.5, 10, { near:d > -40, ja:true, jb:true });
       if (VERGE_N) for (const [A, B, C] of [[4609, 4846, 4872], [5082, 5296, 5057]]){ const dv = s => A < 4800 ? -13 - 9 * smooth(B, C, s) : -13 - 12 * (1 - smooth(C, A, s)), a1 = Math.max(s0, Math.min(A, C)), b1 = Math.min(s1, Math.max(B, C)); if (b1 <= a1) continue;
         const n = Math.max(1, Math.round((b1 - a1) / 3)), pos = [], uv = [], col = [], nor = [], ix = []; for (let i = 0; i <= n; i++){ const s = a1 + (b1 - a1) * i / n, d = dv(s); for (const e of [-1.2, 1.2]){ const q = at(s, d + e, o); pos.push(q.x, surfH(s, d + e) + 0.07, q.z); uv.push(s / 4, (d + e) / 4); col.push(1.06, 0.86, 0.74); nor.push(0, 1, 0); } if (i) ix.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i, 2 * i - 1, 2 * i + 1); }
         const q = new THREE.BufferGeometry(); for (const [k, v, w] of [['position', pos, 3], ['uv', uv, 2], ['color', col, 3], ['normal', nor, 3]]) q.setAttribute(k, new THREE.Float32BufferAttribute(v, w)); q.setIndex(ix); q.userData.shared = false; const m = new THREE.Mesh(q, lotMat('asph')); m.receiveShadow = true; m.userData.noCast = true; g.add(m); }
-      hedge.instanceMatrix.needsUpdate = true; hedge.instanceColor.needsUpdate = true; g.add(hedge);
+      if (!SHRUB_ON){ hedgeI.instanceMatrix.needsUpdate = true; hedgeI.instanceColor.needsUpdate = true; g.add(hedgeI); }
     } }
   // 国道: a 12 m road on the right, parallel at ROAD_D through the 新田–東雲 section, swinging away at both ends
   { const a = Math.max(s0, ROAD_A), b = Math.min(s1, ROAD_B);
@@ -15727,7 +15815,7 @@ function* buildLandmarks(g, s0, s1, o){
       // the garden terrace
       SBm(-49, 16.5, R, 46, 0.12, 11, '#8a7763');
       SBm(-61, 5.5, R, 22, 0.1, 9, '#6f9a4e'); SBm(-36.5, 5.5, R, 19, 0.1, 9, '#6f9a4e');
-      for (const e of [-68, -56, -44, -32]){ SBm(e, 0.9, R, 8, 0.6, 1.2, '#8a8a84'); for (const k of [-2.6, 0, 2.6]) SBm(e + k, 0.9, R + 0.5, 1.6, 1.0, 1.0, '#5c8a45', G.ball); }
+      for (const e of [-68, -56, -44, -32]){ SBm(e, 0.9, R, 8, 0.6, 1.2, '#8a8a84'); if (SHRUB_ON){ const [x, z] = fpos(mp, e, 0.9); lowBox(g, x, R + 0.55, z, -mp.h, 7.7, 0.5, 0.95, e === -44 ? SHRUB_RED : '#4a6b39'); } else for (const k of [-2.6, 0, 2.6]) SBm(e + k, 0.9, R + 0.5, 1.6, 1.0, 1.0, '#5c8a45', G.ball); }
       for (const [e, d] of [[-70, 10.5], [-50, 10.5], [-30, 10.5], [-70, 21], [-30, 21]]){ SBm(e, d, R, 1.4, 0.6, 1.4, '#8a8a84'); SBm(e, d, R + 0.6, 0.18, 1.8, 0.18, '#6b5038'); SBm(e, d, R + 1.7, 2.6, 2.4, 2.6, '#5f8f47', G.ball); }
       const BK = benchKit(7), bench = (ds, dd, yy) => { const [x, z] = fpos(mp, ds, dd); benchPut(BK, x, yy, z, -mp.h); };   // (V228: benchPut)
       for (const e of [-64, -58, -40, -34]) bench(e, 12.25, R + 0.12);
@@ -15851,8 +15939,13 @@ function* buildLandmarks(g, s0, s1, o){
         put0(g, G.disk, M.inst, c.x, qy + 0.35, c.z, -c.h, RR - RW / 2, 1, RR - RW / 2, '#d8d3c6');
         put0(g, G.disk, M.inst, c.x, qy + 0.48, c.z, -c.h, RR - RW / 2 - 0.5, 1, RR - RW / 2 - 0.5, '#6f9a4e'); }
       const isl = inst(G.ball, M.inst, 8), ir = mulberry32(8042);
-      for (const e of [-44, -22, 0, 22, 44]){ const t = at(SHINO + e, SQ + (ir() - 0.5) * 4, o); put(isl, t.x, qy + 0.45, t.z, ir() * 6, 3.4, 3.6, 3.4, pick(ir, PAL.tree)); }
-      isl.instanceMatrix.needsUpdate = true; isl.instanceColor.needsUpdate = true; g.add(isl);
+      for (const e of [-44, -22, 0, 22, 44]){ const t = at(SHINO + e, SQ + (ir() - 0.5) * 4, o); if (!SHRUB_ON) put(isl, t.x, qy + 0.45, t.z, ir() * 6, 3.4, 3.6, 3.4, pick(ir, PAL.tree)); }
+      if (SHRUB_ON){ const c0 = at(SHINO, SQ, o), ax = Math.cos(c0.h), az = Math.sin(c0.h), A = RR - RW / 2 - 1.3, pts = [], add = (u, v, nu, nv) => pts.push([c0.x + ax * u - az * v, c0.z + az * u + ax * v, ax * nu - az * nv, az * nu + ax * nv, u, v]);
+        for (let i = 0; i < 40; i++) add(-RL + 2 * RL * i / 40, A, 0, 1); for (let i = 0; i < 12; i++){ const a = Math.PI / 2 - Math.PI * i / 12; add(RL + A * Math.cos(a), A * Math.sin(a), Math.cos(a), Math.sin(a)); }
+        for (let i = 0; i < 40; i++) add(RL - 2 * RL * i / 40, -A, 0, -1); for (let i = 0; i < 12; i++){ const a = -Math.PI / 2 - Math.PI * i / 12; add(-RL + A * Math.cos(a), A * Math.sin(a), Math.cos(a), Math.sin(a)); }
+        lowRing(g, pts, qy + 0.33, 2.0, 0.64, i => Math.abs(Math.abs(pts[i][4]) - 22) < 5 ? SHRUB_RED : SHRUB_LOW, 0.46);
+        grove([[SHINO - 44, SQ, 6], [SHINO, SQ, 6.4], [SHINO + 44, SQ, 5.8]], ir, 0, 0, false, 'keyaki'); }
+      if (!SHRUB_ON){ isl.instanceMatrix.needsUpdate = true; isl.instanceColor.needsUpdate = true; g.add(isl); }
       // low lamps among the planting
       const K = lampKit(24);
       for (const e of [-33, 33]){ const l = at(SHINO + e, SQ, o); lantern(K, l.x, qy + 0.4, l.z, -l.h, 1.2, LAN_GREY);
@@ -15886,7 +15979,7 @@ function* buildLandmarks(g, s0, s1, o){
       const b = at(ss, dd - 1.2, o); const pane = new THREE.Mesh(G.box, MALL.deckGlass); pane.scale.set(8.6, 2.0, 0.06); pane.position.set(b.x, qy + 1.3, b.z); pane.rotation.y = -b.h; g.add(pane);
     }
     // low fence and hedge along the line
-    for (const [dd, hh, c] of VERGE_ON ? [[-6.65, 1.1, '#8d969b'], [-7.75, 1.0, '#557a43']] : [[-10.5, 1.1, '#8d969b'], [-12, 1.0, '#557a43']]){ const q = at(VERGE_ON ? SHINO - 6.7 : SHINO, dd, o); put0(g, G.boxB, M.stationBld, q.x, gy(SHINO, dd) - 0.1, q.z, -q.h, VERGE_ON ? 189.4 : 176, hh, hh === 1.1 ? 0.06 : 1.4, c); }
+    for (const [dd, hh, c] of VERGE_ON ? [[-6.65, 1.1, '#8d969b'], [-7.75, 1.0, '#557a43']] : [[-10.5, 1.1, '#8d969b'], [-12, 1.0, '#557a43']]){ const q = at(VERGE_ON ? SHINO - 6.7 : SHINO, dd, o); if (SHRUB_ON && hh === 1.0) hedge(g, q.x, gy(SHINO, dd) - 0.1, q.z, -q.h, 189.4, 1.2, 0.9, HEDGE_C, { near:true }); else put0(g, G.boxB, M.stationBld, q.x, gy(SHINO, dd) - 0.1, q.z, -q.h, VERGE_ON ? 189.4 : 176, hh, hh === 1.1 ? 0.06 : 1.4, c); }
 
     yield;
     // footbridge from the station building's upper floor, over the line and the square, to the mall (V567: footBridge),
@@ -17515,7 +17608,7 @@ function* chunkSteps(k, job){
   yield;
   yield* buildScenery(g, s0, s1, o, rng);
   yield; lampsClear(g);   // (V333: the lamps kept out of the houses' eaves)
-  buildLots(g, s0, s1, o);
+  buildLots(g, s0, s1, o); shrubFlush(g);
   if (WEEDS_ON){ yield; yield* buildWeeds(g, s0, s1, o); }   // (V576: last, round what stands there)
   // bounds for culling (chunk-local): the track points widened by the scenery's reach (±460 m, 120 m up).
   // The distant mountains (userData.backdrop) reach much further and are never culled.
