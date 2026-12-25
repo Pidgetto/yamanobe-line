@@ -5140,42 +5140,52 @@ const LOT_COL = { soil:[84, 69, 53], path:[132, 113, 86], gravel:[150, 144, 130]
 const PAVED = { tile:1, asph:1 };
 const VG_R = 34, VG_N = 12;
 const GLOTS = [
+  // (V586, ユーザー: 道路との隙間 — a lot is drawn a little past the edge of the road, platform or field it reaches, which covers it: tools/gap-scan.js lists any ground left between)
+  [3532.6, 3537.4, 1, 21.45, 25.6, 'tile'], [4872, 5057, -1, 8.1, 23.2, 'tile'], [8399.6, 8428.8, 1, 7.2, 11.65, 'asph'],   // 大学前: the end of the crossing's footpath; 運動公園前: the square on to the platform; 東雲: the car park's back
+  ...[[9848, 9874.5], [9925.5, 9952]].flatMap(([a, b]) => [1, -1].map(k => [a, b, k, 3.6, 75, 'weed', 'mown'])),   // the river's banks: short grass
+  ...[7700, 9450].flatMap(c => [1, -1].map(k => [c - 11.5, c + 11.5, k, 5, 75, 'weed'])),   // the crossings among the fields, their corners
   [6423, 6593, 1, 8.5, 10.35, 'path'], [10553.8, 10645, -1, 8.5, 10.35, 'path'],                    // (night) trodden short cuts behind the houses, outside the fence: 新田 from its crossing to the station, 川原 from the station to the town's end road
-  [6423, 6592.5, 1, 5, 16.5, 'weed'], [6681.8, 6889.5, 1, 5, 16.5, 'weed'],                         // 新田: behind the houses
-  [10311, 10418.6, -1, 5, 15.8, 'weed'], [10554, 10645, -1, 5, 16, 'weed'],                         // 川原
-  [6423, 6433.5, 1, 16.5, 25.4, 'weed'],
+  [6421, 6592.5, 1, 5, 16.5, 'weed'], [6681.8, 6700, 1, 16.5, 26.3, 'weed'], [6681.8, 6889.5, 1, 5, 16.5, 'weed'],                         // 新田: behind the houses
+  [10311, 10417, -1, 5, 15.8, 'weed'], [10554, 10645, -1, 5, 16, 'weed'],                         // 川原
+  [6421, 6433.5, 1, 16.5, 26.3, 'weed'],
   ...(window.__NONIGHT ? [] : [[2447, 2535, -1, 5, 13, 'weed'], [2688, 2790, -1, 5, 13, 'weed'],                                     // 桜台, left: up to the lane behind the side track
-    [8510, 8772, -1, 5, 12.5, 'weed'], [8789, 8833.5, 1, 5, 15.5, 'weed'],                                                            // 東雲: between the fence and the street; beyond its crossing
-    ...[1, -1].map(k => [9405, 9495, k, 5, 9.6, 'weed']), [10674, 10985, 1, 5, 18, 'weed'], [10646, 10985, -1, 5, 20, 'weed'],         // the corners of the 9.45 km crossing; past 川原, between the fields and the line or the road
+    [8569, 8772, -1, 5, 12.5, 'weed'], [8789, 8833.5, 1, 5, 15.5, 'weed'],                                                            // 東雲: between the fence and the street; beyond its crossing
+    ...[1, -1].map(k => [9405, 9495, k, 5, 9.6, 'weed']), [10674, 10985, 1, 5, 34, 'weed'], [10646, 10985, -1, 5, 34, 'weed'],         // the corners of the 9.45 km crossing; past 川原, between the fields and the line or the road
     [11682, 11815, 1, 5, 62, 'weed']]),                                                                                               // the hill hamlet, below its yards
-  ...(window.__NONIGHT ? [] : [1, -1].flatMap(k => [[10985, 11110, k, 5, 34, 'weed'], [11190, 11345, k, 5, 34, 'weed']])),   // (night) the corners left between the fields and the slanting ways past 川原
+  ...(window.__NONIGHT ? [] : [1, -1].flatMap(k => [[10985, 11420, k, 5, 34, 'weed']])),   // (night) the corners left between the fields and the slanting ways past 川原
   [2688, 2742.4, 1, 5, 17, 'weed'], [8169.4, 8400, 1, 5, 17, 'weed'], [8501.8, 8762.6, 1, 5, 17, 'weed'],
   [2411.8, 2447, -1, 5, 13.4, 'weed'], [13138, 13244.5, 1, 5, 16.5, 'weed'],                        // 桜台 (before its station, left), 山ノ辺
   [1051.2, 1148.8, -1, 7, 13, 'tile'], [1051.2, 1066.5, -1, 13, 35.8, 'tile'], [1133.5, 1148.8, -1, 13, 35.8, 'tile'], ...(window.__NONIGHT ? [[1039.5, 1143, 1, 7, 15.8, 'tile']] : []),                          // 本町: from building to building, by the road
   [2463.65, 2531, 1, 9, 24.5, 'asph'], [2463.65, 2531, 1, 24.5, 26.12, 'tile'], [2531, 2682.75, 1, 17, 26.12, 'tile'], [2579.5, 2621.5, 1, 7, 17, 'tile'],
   [2531, 2579.5, 1, 7, 17, 'soil'], [2621.5, 2682.75, 1, 7, 17, 'soil'],   // (its row of trees in the middle of open soil from the platform to the footway, BEDS)                                                                    // 桜台: its square
-  [3441, 3532, 1, 5, 25.3, 'lawn'], [3538, 3655, 1, 7, 25.3, 'tile'], [3591, 3609, 1, 25.3, 31, 'tile'], [3655, 3799, 1, 5, 25.3, 'lawn'],   // 大学前: one square from the station to the gate, lawns either side
+  [3441, 3533, 1, 5, 25.3, 'lawn'], [3537, 3655, 1, 7, 25.6, 'tile'], [3591, 3609, 1, 25.3, 31, 'tile'], [3655, 3799, 1, 5, 25.3, 'lawn'],   // 大学前: one square from the station to the gate, lawns either side
   [5668, 5682.4, 1, 7.2, 16.4, 'soil'],                                                              // a plot for sale in the row
-  [6355.6, 6416.2, -1, 5, 75, 'weed'], [6384.6, 6416.2, 1, 10.5, 45, 'weed'], [6423, 6434, -1, 5, 46, 'weed'],   // 新田: about its crossing
-  [6592.5, 6626, 1, 7, 25.8, 'gravel'], [6626, 6681.8, 1, 7, 25.8, 'asph'],                          // its station
+  [6352, 6418.4, -1, 5, 75, 'weed'], [6380, 6418.4, 1, 5, 52, 'weed'], [6421.6, 6434, -1, 5, 46, 'weed'],   // 新田: about its crossing
+  [6592.5, 6626, 1, 7, 26.3, 'gravel'], [6626, 6681.8, 1, 7, 26.3, 'asph'],                          // its station
   [6867, 6896, -1, 5, 47, 'weed'], [6896, 6929, -1, 5, 75, 'weed'], [6889.5, 6903, 1, 5, 27, 'weed'],   // all round the substation
-  [7707.8, 7715, 1, 5, 45, 'weed'], [7684.5, 7692, 1, 5, 45, 'weed'], [7707.8, 7715, -1, 5, 75, 'weed'], [7684.5, 7692, -1, 12, 75, 'weed'],   // the 国道's crossing, its corners
   [8073, 8149, 1, 5, 56, 'weed'], [8081, 8137, -1, 5, 75, 'weed'],                               // the expressway
-  [8428.7, 8466.5, 1, 7, 23.4, 'tile'], [8466.5, 8500, 1, 7, 23.4, 'gravel'],                                                              // 東雲
-  [10212, 10310, 1, 5, 16.5, 'weed'], [10310, 10411.6, 1, 5, 18, 'weed'], [10418.6, 10672, 1, 5, 18, 'weed'],   // 川原: the railway's ground behind
-  [10418.6, 10444, -1, 4.1, 17, 'gravel'], [10444, 10470, -1, 4.1, 25.8, 'gravel'], [10470, 10514, -1, 7, 25.8, 'asph'], [10514, 10554, -1, 7, 25.8, 'gravel'],   // its station
-  [13244.5, 13267, 1, 7, 25.8, 'gravel'], [13267, 13286.3, 1, 7, 13.8, 'asph'], [13286.3, 13331, 1, 7, 25.8, 'asph'], [13331, window.__NONIGHT ? 13353.6 : 13402.5, 1, 7, 25.8, 'gravel'],   // 山ノ辺: its station
-  [13150, 13402.5, -1, 5, 32.3, 'weed'], [13402.5, 13446.4, 1, 4.1, 25.8, 'gravel'], [13402.5, 13446.4, -1, 4.1, 23.4, 'gravel'], [13433.6, 13446.4, 1, 0, 4.1, 'gravel'], [13433.6, 13446.4, -1, 0, 4.1, 'gravel']];   // the line's end, both sides alike
-const vgAt = (s0, s1) => VERGE_ON && (s1 > 11360 || GLOTS.some(L => L[1] > s0 && L[0] < s1));
+  [8428.7, 8466.5, 1, 7, 23.8, 'tile'], [8466.5, 8502, 1, 7, 23.8, 'gravel'],                                                              // 東雲
+  [10212, 10310, 1, 5, 16.5, 'weed'], [10310, 10413.4, 1, 5, 18, 'weed'], [10416.6, 10672, 1, 5, 18, 'weed'], [10404, 10426, 1, 18, 26.3, 'weed'], [10404, 10426, -1, 15.8, 26.3, 'weed'],   // 川原: the railway's ground behind
+  [10416.6, 10444, -1, 4.1, 17, 'gravel'], [10444, 10470, -1, 4.1, 26.3, 'gravel'], [10470, 10514, -1, 7, 26.3, 'asph'], [10514, 10554, -1, 7, 26.3, 'gravel'],   // its station
+  [13244.5, 13267, 1, 7, 26.3, 'gravel'], [13267, 13286.3, 1, 7, 13.8, 'asph'], [13286.3, 13331, 1, 7, 26.3, 'asph'], [13331, window.__NONIGHT ? 13353.6 : 13402.5, 1, 7, 26.3, 'gravel'],   // 山ノ辺: its station
+  [13150, 13402.5, -1, 5, 33.4, 'weed'], [13402.5, 13446.4, 1, 4.1, 26.3, 'gravel'], [13402.5, 13446.4, -1, 4.1, 23.4, 'gravel'], [13433.6, 13446.4, 1, 0, 4.1, 'gravel'], [13433.6, 13446.4, -1, 0, 4.1, 'gravel'],
+  [8394, 8568.6, -1, 5, 8.6, 'weed'], [8556.1, 8572, -1, 12.5, 39.5, 'tile'], [8066, 8151, -1, 5, 48, 'weed'], [8068, 8164, 1, 5, 48, 'weed'],
+  ...[1, -1].flatMap(k => [[10286, 10314, k, 5, 34, 'weed'], [10638, 10678, k, 5, 34, 'weed']])];   // the line's end, both sides alike
+// (V586, ユーザー: 踏切周囲で田を縮めてできた隙間も雑草で埋める) among the fields, WILD: what nothing stands on (weedMap), out to
+// 13 m, is grass without being listed — a strip left by a road, a field's end or a crossing can not stay bare
+const WILD = [[-1e9, 1e9, -1, 5, 13, 'weed'], [-1e9, 1e9, 1, 5, 13, 'weed']], WILD_T = [new Map(), new Map()];
+const vgWild = (s, sg) => { if (!VERGE_N || s < (sg < 0 ? 5552 : 5821) || s > 11345) return false; const M = WILD_T[sg > 0 ? 1 : 0], k = Math.round(s); let v = M.get(k); if (v === undefined){ v = ![7, 10, 13].some(a => townAt(k, sg * a) || commAt(k, sg * a) || LANDMARK_ZONES.some(z => (!z[4] || z[4] === sg) && k > z[0] && k < z[1] && a > z[2] && a < z[3])) && !rnPlan(k, sg); M.set(k, v); } return v; };
+const vgLotW = (s, sg, a) => vgLot(s, sg, a) || (a >= 5 && a <= 13 && vgWild(s, sg) ? WILD[sg > 0 ? 1 : 0] : null);
+const vgAt = (s0, s1) => VERGE_ON && (s1 > 11360 || (VERGE_N && s1 > 5552 && s0 < 11345) || GLOTS.some(L => L[1] > s0 && L[0] < s1));
 const vgBed = L => L[5] === 'soil' && BEDS.some(b => b[0] === L[0]);
 const VGB = [new Map(), new Map()]; for (const L of GLOTS){ const m = VGB[L[2] > 0 ? 1 : 0]; for (let b = Math.floor(L[0] / 16); b <= Math.floor(L[1] / 16); b++){ if (!m.has(b)) m.set(b, []); m.get(b).push(L); } }
 const vgLot = (s, sg, a) => { const B = VGB[sg > 0 ? 1 : 0].get(Math.floor(s / 16)); if (B) for (const L of B) if (s >= L[0] && s <= L[1] && a >= L[3] && a <= L[4]) return L; return null; };
 // (how far out from the line grass may stand at s on that side, a little over)
-const vgOut = (s, sg) => { if (s > 11340 && s < 13160) return 99; let m = 0; const M = VGB[sg > 0 ? 1 : 0]; for (const x of [s - 2, s + 2]){ const B = M.get(Math.floor(x / 16)); if (B) for (const L of B) if (s > L[0] - 2 && s < L[1] + 2 && L[4] > m) m = L[4]; } return m; };
+const vgOut = (s, sg) => { if (s > 11340 && s < 13160) return VERGE_N && vgWood(s, sg, 30) > 0.5 ? 24 : 99; let m = vgWild(s, sg) ? 14 : 0; const M = VGB[sg > 0 ? 1 : 0]; for (const x of [s - 2, s + 2]){ const B = M.get(Math.floor(x / 16)); if (B) for (const L of B) if (s > L[0] - 2 && s < L[1] + 2 && L[4] > m) m = L[4]; } return m; };
 const vgWood = (s, sg, a) => woodW(s, sg * 32) * smooth(5, 15, a);
 function vgE(s, sg, a){
-  if (!VERGE_ON) return 0; const L = vgLot(s, sg, a), far = 1 - smooth(VG_R - 6, VG_R - 0.6, a);
-  if (L){ if (PAVED[L[5]] || L[5] === 'lawn' || L[5] === 'gravel' || L[5] === 'path' || vgBed(L)) return 0; const w = L[5] === 'weed', on = (x, b) => { const N = vgLot(x, sg, b); return N && (w ? N[5] === 'weed' : N[5] !== 'weed' && N[5] !== 'lawn'); };
+  if (!VERGE_ON) return 0; const L = vgLotW(s, sg, a), wd = VERGE_N && s > 11345 ? vgWood(s, sg, 30) : 0, R = VG_R - 11 * wd, far = 1 - smooth(R - 6, R - 0.6, a);   // (in a wood, dark under its trees, not so far out)
+  if (L){ if (PAVED[L[5]] || L[5] === 'lawn' || L[5] === 'gravel' || L[5] === 'path' || vgBed(L)) return 0; const w = L[5] === 'weed', on = (x, b) => { const N = vgLotW(x, sg, b); return N && (w ? N[5] === 'weed' : N[5] !== 'weed' && N[5] !== 'lawn'); };
     const e = Math.min(on(L[0] - 0.5, a) ? 9 : s - L[0] + (w && s > 11300 ? 3 : 0), on(L[1] + 0.5, a) ? 9 : L[1] - s + (w && s > 11300 && s < 11900 ? 3 : 0), on(s, L[4] + 0.5) ? 9 : L[4] - a); if (L[5] === 'weed') return smooth(0, 1.2, e + 0.5 * wn1(s / 1.9, 640)) * far;
     const n = 0.62 * wn2(s / 4.2, a / 3.1, 650 + sg) + 0.38 * wn2(s / 1.3, a / 1.1, 670 + sg); return smooth(0.55, 0.85, n * (L[5] === 'soil' ? 0.76 : 0.88) + 0.34 * (1 - smooth(0.2, 2.6, e)) + 0.3 * (1 - smooth(6, 8.5, a))) * far; }
   if (s < 11350 || s > 13151) return 0;
@@ -5185,8 +5195,8 @@ function vgE(s, sg, a){
 const HAM_D = 11.6, hamAt = (s, sg, a) => VERGE_N && sg > 0 && a > HAM_D && s > 11682 && s < 11815;
 const hamLow = (s, sg, a) => VERGE_N && sg > 0 && s > 11682 && s < 11815 ? Math.max(smooth(11, 15.5, a), (1 - smooth(2.6, 5.5, Math.abs(s - MTN_HAMLET.s))) * smooth(8, 10.5, a)) : 0;
 const vgTall = (s, sg, a) => { const w = hamLow(s, sg, a); return w > 0 ? vgTall0(s, sg, a) * (1 - w) + 0.045 * w : vgTall0(s, sg, a); };
-const vgTall0 = (s, sg, a) => { const L = vgLot(s, sg, a), n = Math.pow(wn2(s / 6, a / 3.4, 600 + sg), 1.5), m = wn2(s / 1.5, a / 1.3, 620 + sg);
-  return L ? L[5] === 'weed' ? 0.1 + 0.4 * n + 0.12 * m : 0.05 + 0.16 * m : (0.1 + 0.34 * n + 0.1 * m) * (1 - 0.5 * smooth(8, 22, a)); };
+const vgTall0 = (s, sg, a) => { const L = vgLotW(s, sg, a), n = Math.pow(wn2(s / 6, a / 3.4, 600 + sg), 1.5), m = wn2(s / 1.5, a / 1.3, 620 + sg);
+  return L ? L[6] ? 0.07 + 0.09 * n + 0.07 * m : L[5] === 'weed' ? 0.1 + 0.4 * n + 0.12 * m : 0.05 + 0.16 * m : (0.1 + 0.34 * n + 0.1 * m) * (1 - 0.5 * smooth(8, 22, a)); };
 let WEED_KIT = null;
 function weedKit(){
   if (WEED_KIT) return WEED_KIT;
@@ -5342,13 +5352,18 @@ function* weedMap(g, s0, s1, o){
     for (const e of [p.A - 2.4, p.B + 2.4]) marks.push([(e - s0) / DS, p.dc + Math.sign(p.dc) * STAIR_OUT, 0.07, 4.6 / DS, 1.9]); }
   // (the depot's gravel: none on its side, all along its fill)
   { const st = STATIONS.find(q => q.depot), a = st.stop + DEPOT_FILL.a - 2, b = st.stop + DEPOT_FILL.b + 2, k = DEPOT_FILL.dn < 0 ? 0 : 1; if (b > s0 && a < s1) for (let i = 0; i < NR; i++){ const s = s0 + i * DS; if (s > a && s < b) for (let j = 0; j < NC; j++) B[k][i * NC + j] = 1; } }
+  // (V586, ユーザー: 雑草が道路にはみ出している) a lane along the line drawn by the chunk before or after runs on a little into this one: known by the line's own list
+  if (VERGE_N) for (let i = 0; i < NR; i++){ if (i > 40 && i < NR - 41) continue; const s = s0 + i * DS; for (const k of [0, 1]){ const sg = k ? 1 : -1, L = LANES.find(L => L.side === sg && s > L.a && s < L.b), D9 = L ? [LANE_D0 + laneOff(L, s), LANE_D1 + laneOff(L, s)] : farmLaneHit(s, FL_D0 + 1, sg, 0.01) ? [FL_D0, FL_D1] : null; if (D9) for (let j = 0; j < NC; j++){ const a = D0 + j * DD; if (a > D9[0] - 0.1 && a < D9[1] + 0.1) B[k][i * NC + j] = 1; } } }
+  // (on the river's banks, off the bridge: grass there too)
+  const bank = (i, k, a) => { const L = VERGE_N && along[i] < 1 && a > 3.6 && vgLot(s0 + i * DS, k ? 1 : -1, a); return L && L[6] ? 1 : along[i]; }, RAW = [];
   const xc = new Float32Array(NR).fill(1);
   for (const c of CROSSINGS) if (c > s0 - 60 && c < s1 + 60){ const cr = CROSSING_ROAD[c], h = ((cr && cr.big ? BIGX.w / 2 + BIGX.walk : (cr ? cr.w : 6.5) / 2) + 5) * xSec(c); for (let i = 0; i < NR; i++) xc[i] = Math.min(xc[i], 0.22 + 0.78 * smooth(h, h + 18, Math.abs(s0 + i * DS - c))); }
   const cap = B.map((bk, k) => { const D = new Float32Array(NR * NC), di = Math.hypot(DS, DD); for (let n = 0; n < D.length; n++) D[n] = bk[n] ? 0 : 9;
     const rel = (n, m, w) => { if (D[m] + w < D[n]) D[n] = D[m] + w; };
     for (let i = 0; i < NR; i++) for (let j = 0; j < NC; j++){ const n = i * NC + j; if (j) rel(n, n - 1, DD); if (i){ rel(n, n - NC, DS); if (j) rel(n, n - NC - 1, di); if (j < NC - 1) rel(n, n - NC + 1, di); } }
     for (let i = NR - 1; i >= 0; i--) for (let j = NC - 1; j >= 0; j--){ const n = i * NC + j; if (j < NC - 1) rel(n, n + 1, DD); if (i < NR - 1){ rel(n, n + NC, DS); if (j < NC - 1) rel(n, n + NC + 1, di); if (j) rel(n, n + NC - 1, di); } }
-    for (let i = 0; i < NR; i++) for (let j = 0; j < NC; j++){ const n = i * NC + j, a = D0 + j * DD - off[k][i]; if (bk[n] || (j >= NX[k][i] && a > WEED.D1)){ D[n] = 0; continue; } D[n] = Math.min(smooth(0, 0.62, D[n]) * along[i], xc[i]) * Math.max(smooth(0, 0.45, WEED.D1 - (1 - field[k][i]) * 1.1 * wn1((s0 + i * DS) / 2.7, 90 + k) - a), EX && a > 3 ? vgE(s0 + i * DS, k ? 1 : -1, a) : 0); if (EX && D[n] > 0){ const G = vgLot(s0 + i * DS, k ? 1 : -1, a); if (G && (G[5] === 'gravel' || G[5] === 'path' || vgBed(G))) D[n] = 0; } }
+    RAW[k] = D.slice();
+    for (let i = 0; i < NR; i++) for (let j = 0; j < NC; j++){ const n = i * NC + j, a = D0 + j * DD - off[k][i]; if (bk[n] || (j >= NX[k][i] && a > WEED.D1)){ D[n] = 0; continue; } D[n] = Math.min(smooth(0, 0.62, D[n]) * bank(i, k, a), xc[i]) * Math.max(smooth(0, 0.45, WEED.D1 - (1 - field[k][i]) * 1.1 * wn1((s0 + i * DS) / 2.7, 90 + k) - a), EX && a > 3 ? vgE(s0 + i * DS, k ? 1 : -1, a) : 0); if (EX && D[n] > 0){ const G = vgLotW(s0 + i * DS, k ? 1 : -1, a); if (G && (G[5] === 'gravel' || G[5] === 'path' || vgBed(G))) D[n] = 0; } }
     if (VERGE_N && k && s1 > 11682 && s0 < 11815) for (let i = 0; i < NR; i++) for (let j = 0; j < NC; j++){ const a = D0 + j * DD, s = s0 + i * DS; if (hamAt(s, 1, a)) D[i * NC + j] = Math.max(D[i * NC + j], 0.3 * vgE(s, 1, a)); }
     return D; });
   for (const [f, d, c, rs, rd] of marks){ const k = d > 0 ? 1 : 0, D = cap[k]; for (let i = Math.max(0, Math.ceil(f - rs)); i <= Math.min(NR - 1, f + rs); i++) for (let j = Math.max(0, Math.ceil((Math.abs(d) - rd - D0) / DD)); j <= Math.min(NC - 1, (Math.abs(d) + rd - D0) / DD); j++){
@@ -5358,7 +5373,7 @@ function* weedMap(g, s0, s1, o){
   // (where the ground lies high against the ballast, in the hills, the ballast shows less far out: the grass from there)
   const LB = BALLAST_MAIN.slice(BALLAST_MAIN.length / 2), edge = [-1, 1].map((sg, k) => { const out = new Float32Array(NR); for (let i = 0; i < NR; i++){ const s = s0 + i * DS, y = gY(s, sg * (off[k][i] + 2.2)) - PY[i]; let f = 2.9; for (let n = 1; n < LB.length; n++) if (LB[n][1] <= y){ f = LB[n - 1][0] + (LB[n][0] - LB[n - 1][0]) * clamp((LB[n - 1][1] - y) / (LB[n - 1][1] - LB[n][1]), 0, 1); break; }
     out[i] = Math.min(weedEdge(s, sg), Math.max(1.72, f - 0.12 + 0.3 * wn1(s / 1.7, 70 + sg))); } return out; });
-  return { stop:(k, i, ad) => B[k][i * NC + Math.max(0, Math.min(NC - 1, Math.round((ad - D0) / DD)))], EX, NR, PX, PZ, CO, SI, PY, off, edge, along, cap:at2, wF:field.map(blur), wT:fence.map(blur), gY, gC };
+  return { bank, clear:(k, i, ad) => RAW[k][i * NC + Math.max(0, Math.min(NC - 1, Math.round((ad - D0) / DD)))], stop:(k, i, ad) => B[k][i * NC + Math.max(0, Math.min(NC - 1, Math.round((ad - D0) / DD)))], EX, NR, PX, PZ, CO, SI, PY, off, edge, along, cap:at2, wF:field.map(blur), wT:fence.map(blur), gY, gC };
 }
 // the soil and gravel lots (GLOTS): a sheet just over the ground, its picture (2 m, seen at two scales, so no tiling
 // shows) fading by the mips into one even colour further off
@@ -5381,13 +5396,13 @@ function pavedMat(kind, r, Z, c, x){
   else if (kind === 'asph') for (let i = 0; i < 16000; i++){ x.fillStyle = px(0.82 + r() * 0.38); x.fillRect(r() * Z, r() * Z, 1 + r() * 1.6, 1 + r() * 1.6); }
   else for (let i = 0; i < 26000; i++){ const h = 3 + r() * 7, a = r() * 6.28; x.strokeStyle = px(0.8 + r() * 0.42, (r() - 0.4) * 22); x.lineWidth = 1; const X = r() * Z, Y = r() * Z; x.beginPath(); x.moveTo(X, Y); x.lineTo(X + Math.cos(a) * h, Y + Math.sin(a) * h); x.stroke(); }
   const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8;
-  const m = M['lot_' + kind] = new THREE.MeshPhongMaterial({ map:t, vertexColors:true, specular:0, shininess:0, polygonOffset:true, polygonOffsetFactor:-0.5, polygonOffsetUnits:-1 });
+  const m = M['lot_' + kind] = new THREE.MeshPhongMaterial({ map:t, vertexColors:true, specular:0, shininess:0, polygonOffset:!(VERGE_N && PAVED[kind]), polygonOffsetFactor:-0.5, polygonOffsetUnits:-1 });   // (V586, ユーザー: タイルと道路が重なっている — a square's paving, 0.1 over the ground, had shown through the roads 6 cm above it from afar)
   lampWashMat(m); if (wetNow) m.color.multiplyScalar(0.72); return m;
 }
 // a sheet of paving over s0–s1, d0–d1 (signed), at height y (or on the ground, 0.1 over it): the squares' ('tile', 'asph')
-function paveSheet(g, o, s0, s1, d0, d1, y, kind){
+function paveSheet(g, o, s0, s1, d0, d1, y, kind, up = 0.1){
   if (d0 > d1){ const t = d0; d0 = d1; d1 = t; } const nS = Math.max(1, Math.round((s1 - s0) / 3)), pos = [], uv = [], col = [], nor = [], ix = [];
-  for (let i = 0; i <= nS; i++) for (let j = 0; j < 2; j++){ const s = s0 + (s1 - s0) * i / nS, d = j ? d1 : d0, q = at(s, d, o); pos.push(q.x, y == null ? surfH(s, d) + 0.1 : y, q.z); uv.push(s / 4, d / 4); col.push(1, 1, 1); nor.push(0, 1, 0); if (i < nS && !j){ const A = i * 2; ix.push(A, A + 1, A + 2, A + 1, A + 3, A + 2); } }
+  for (let i = 0; i <= nS; i++) for (let j = 0; j < 2; j++){ const s = s0 + (s1 - s0) * i / nS, d = j ? d1 : d0, q = at(s, d, o); pos.push(q.x, y == null ? surfH(s, d) + up : y, q.z); uv.push(s / 4, d / 4); col.push(1, 1, 1); nor.push(0, 1, 0); if (i < nS && !j){ const A = i * 2; ix.push(A, A + 1, A + 2, A + 1, A + 3, A + 2); } }
   const q = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', pos, 3], ['uv', uv, 2], ['color', col, 3], ['normal', nor, 3]]) q.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); q.setIndex(ix); q.userData.shared = false;
   const m = new THREE.Mesh(q, lotMat(kind)); m.receiveShadow = true; m.userData.noCast = true; g.add(m); return m;
 }
@@ -5421,7 +5436,7 @@ function buildLots(g, s0, s1, o){
     const M1 = L.filter(q => q[0] >= s0 && q[0] < s1); if (M1.length){ const K = inst(G.boxB, M.inst, M1.length); for (const [s, d, w, l] of M1){ const q = at(s, d, o); put(K, q.x, surfH(s, d) - 0.1, q.z, -q.h, w, 0.28, l, '#a9a69e'); } K.instanceMatrix.needsUpdate = true; K.instanceColor.needsUpdate = true; g.add(K); } }
   for (const L of GLOTS){ const wd = L[5] === 'weed'; if ((wd && L[4] <= VG_R) || window.__NOVERGE || L[1] <= s0 || L[0] >= s1) continue; const a = Math.max(s0, L[0]), b = Math.min(s1, L[1]), nS = Math.max(1, Math.round((b - a) / 2)), nD = Math.max(1, Math.round((L[4] - L[3]) / 1.5)), pos = [], uv = [], col = [], nor = [], ix = [];
     for (let i = 0; i <= nS; i++) for (let j = 0; j <= nD; j++){ const s = a + (b - a) * i / nS, d = L[2] * (L[3] + (L[4] - L[3]) * j / nD + (L[5] === 'path' ? 0.3 * (wn1(s / 7, 720) - 0.5) + 0.16 * (wn1(s / 2.3, 721 + j) - 0.5) : 0)), q = at(s, d, o), k = 0.95 + 0.1 * wn2(s / 9, Math.abs(d) / 7, 690);
-      const hm = wd && L[0] === 11682; pos.push(q.x, surfH(s, d) + (PAVED[L[5]] ? 0.1 : hm ? -0.12 + 0.18 * smooth(25, 30.5, Math.abs(d)) : 0.02), q.z); uv.push(s / 2, d / 2); if (hm) col.push(k * 0.88, k * 1.06, k * 0.92); else col.push(k, k, k); nor.push(0, 1, 0); if (i < nS && j < nD){ const A = i * (nD + 1) + j, B = A + 1, C = A + nD + 1, D = C + 1; if (L[2] > 0) ix.push(A, B, C, B, D, C); else ix.push(A, C, B, B, C, D); } }
+      const hm = wd && (VERGE_N || L[0] === 11682); pos.push(q.x, surfH(s, d) + (PAVED[L[5]] ? 0.1 : hm ? -0.12 + 0.18 * smooth(25, 30.5, Math.abs(d)) : 0.02), q.z); uv.push(s / 2, d / 2); if (hm) col.push(k * 0.88, k * 1.06, k * 0.92); else col.push(k, k, k); nor.push(0, 1, 0); if (i < nS && j < nD){ const A = i * (nD + 1) + j, B = A + 1, C = A + nD + 1, D = C + 1; if (L[2] > 0) ix.push(A, B, C, B, D, C); else ix.push(A, C, B, B, C, D); } }
     const q = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', pos, 3], ['uv', uv, 2], ['color', col, 3], ['normal', nor, 3]]) q.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); q.setIndex(ix); q.userData.shared = false; if (PAVED[L[5]]) for (let i = 0; i < uv.length; i++) uv[i] /= 2;
     const m = new THREE.Mesh(q, lotMat(L[5])); m.receiveShadow = true; m.userData.noCast = true; m.userData.lot = true; g.add(m); }
 }
@@ -5432,16 +5447,19 @@ function* buildWeeds(g, s0, s1, o){
   // (the surface's height over the rails' formation or the ground, whichever is up)
   const topY = (i, d, a) => { const y = X.gY(s0 + i * WEED.DS, d); if (a > 2.9) return y; let b = -9; for (let k = 1; k < BALLAST_MAIN.length; k++){ const [x0, y0] = BALLAST_MAIN[k - 1], [x1, y1] = BALLAST_MAIN[k]; if (a >= x0 && a <= x1) b = y0 + (y1 - y0) * (a - x0) / (x1 - x0); } return Math.max(y, X.PY[i] + b); };
   const tall = (i, k, a) => { const c = X.cap(k, i, a + X.off[k][i]); if (c <= 0) return 0; const s = s0 + i * WEED.DS, sg = k ? 1 : -1; let h = weedTall(s, sg, a, X.wF[k][i], X.wT[k][i], X.edge[k][i]);
-    if (EX && a > 3){ const e = vgE(s, sg, a) * smooth(3, 6.5, a); if (e > 0) h += (vgTall(s, sg, a) - h) * e; } return Math.min(h * Math.min(1, 0.35 + 0.65 * c / 0.6), 0.9 * c); };
+    if (EX && a > 3){ const e = vgE(s, sg, a) * smooth(3, 6.5, a); if (e > 0) h += (vgTall(s, sg, a) - h) * e; if (VERGE_N && a > D1) h = Math.min(h, 0.05 + 0.45 * Math.max(0, X.clear(k, i, a + X.off[k][i]) - 1.32 * Math.sqrt(a - D1 + 0.2) - 0.2)); } return Math.min(h * Math.min(1, 0.35 + 0.65 * c / 0.6), 0.9 * c); };
   // (its colour eased into the open ground's at its outer side and by a station)
-  const _gw = new THREE.Color(), ease = (c, i, k, a, d, m) => { const sq = s0 + i * WEED.DS, sg = k ? 1 : -1, ev = EX && a > 4 ? vgE(sq, sg, a) : 0, w = Math.max(0.85 * smooth(4.4, 6.6, a) * (1 - X.wF[k][i]) * (1 - ev), 1 - X.along[i]); if (ev > 0){ const L = vgLot(sq, sg, a), f = m === K.gM ? 1.12 * K.kM : 1.12, wd = L ? 0 : ev * vgWood(sq, sg, a); if (wd > 0){ c.lerp(_gw.set(0x5d6b3c).multiplyScalar(f), 0.7 * wd); c.multiplyScalar(1 - 0.3 * wd * smooth(8, 22, a)); }
+  const _gw = new THREE.Color(), ease = (c, i, k, a, d, m) => { const sq = s0 + i * WEED.DS, sg = k ? 1 : -1, ev = EX && a > 4 ? vgE(sq, sg, a) : 0, w = Math.max(0.85 * smooth(4.4, 6.6, a) * (1 - X.wF[k][i]) * (1 - ev), 1 - X.bank(i, k, a)); if (ev > 0){ const L = vgLotW(sq, sg, a), f = m === K.gM ? 1.12 * K.kM : 1.12, wd = L ? 0 : ev * vgWood(sq, sg, a); if (wd > 0){ c.lerp(_gw.set(0x5d6b3c).multiplyScalar(f), 0.7 * wd); c.multiplyScalar(1 - 0.3 * wd * smooth(8, 22, a)); }
     if (L && L[5] !== 'weed'){ const q = LOT_COL[L[5]]; c.lerp(_gw.setRGB(q[0] / 255 * m[0], q[1] / 255 * m[1], q[2] / 255 * m[2]), 0.75 * (1 - smooth(0.1, 0.9, ev))); } } if (w > 0.01){ const q = X.gC(s0 + i * WEED.DS, d); c.lerp(_gw.setRGB(q[0] * m[0], q[1] * m[1], q[2] * m[2]), w); } };
   const nv = NR * N, side = [];
   for (let k = 0; k < 2; k++){ const sg = k ? 1 : -1, pos = new Float32Array(nv * 3), hh = new Float32Array(nv), ok = new Uint8Array(nv), ds = new Float32Array(nv);
     for (let i = 0; i < NR; i++){ const s = s0 + i * WEED.DS, e = X.edge[k][i] - 0.04;
       for (let j = 0; j < N; j++){ const n = i * N + j, a = j >= N0 ? D1 + (VG_R - D1) * Math.pow((j - N0 + 1) / VG_N, 1.5) : j ? e + (D1 - e) * Math.pow((j - 1) / (N0 - 2), 1.35) : Math.min(e - 0.06, 2.3), d = sg * (a + X.off[k][i]), c = X.cap(k, i, a + X.off[k][i]), h = j ? tall(i, k, a) : 0;
         pos[n * 3] = X.PX[i] - X.SI[i] * d; pos[n * 3 + 2] = X.PZ[i] + X.CO[i] * d; ds[n] = a; hh[n] = h; ok[n] = c > 0.04 ? 1 : 0;
-        pos[n * 3 + 1] = topY(i, d, a) + 0.012 + h - (j ? 0 : 0.03) - 0.09 * (1 - smooth(0.02, 0.12, c)); }
+        // (V586, ユーザー: 範囲のギザギザ) beyond D1 the columns are up to metres apart: where a road, a field or a wall stops
+        // the grass, it is carried on low beneath its edge (0.02 over the ground, under a lot's gravel), not cut in steps
+        const G9 = VERGE_N && j >= N0 && c <= 0.12 && X.stop(k, i, a + X.off[k][i]) ? 1 : VERGE_N && j >= N0 && c <= 0.04 && (G9L => G9L && (G9L[5] === 'gravel' || G9L[5] === 'path'))(vgLot(s, sg, a)) ? 2 : 0;
+        pos[n * 3 + 1] = topY(i, d, a) + (G9 === 1 ? 0.02 : G9 === 2 ? -0.03 : 0.012 + h - (j ? 0 : 0.03) - 0.09 * (1 - smooth(0.02, 0.12, c))); }
       if (i % 120 === 119) yield; }
     side.push({ sg, pos, hh, ok, ds }); }
   yield;
@@ -5464,7 +5482,7 @@ function* buildWeeds(g, s0, s1, o){
           aC[v * 4] = u8(cA.r / 2); aC[v * 4 + 1] = u8(cA.g / 2); aC[v * 4 + 2] = u8(cA.b / 2); aC[v * 4 + 3] = 255;
           if (j % 3 === 0 || j >= N0) gA = X.gC(s, d); for (let q = 0; q < 3; q++) aG[v * 4 + q] = u8(gA[q] * K.gM[q] / 2); aG[v * 4 + 3] = 255; } }
       // three sets of triangles over the same points: every row, every second, every fourth
-      for (let l = 0; l < 3; l++){ const st = 1 << l; for (let i = 0; i + st < rn; i += st) for (let j = 0; j < N - 1; j++){ const n = (r0 + i) * N + j; let any = 0, all = 1; for (let q = 0; q <= st; q++){ any |= S.ok[n + q * N] | S.ok[n + q * N + 1]; all &= S.ok[n + q * N] & S.ok[n + q * N + 1]; } if (!any || (VERGE_N && j >= N0 && !all)) continue;   // (far out its columns are metres apart: none part over a road)
+      for (let l = 0; l < 3; l++){ const st = 1 << l; for (let i = 0; i + st < rn; i += st) for (let j = 0; j < N - 1; j++){ const n = (r0 + i) * N + j; let any = 0; for (let q = 0; q <= st; q++){ any |= S.ok[n + q * N] | S.ok[n + q * N + 1]; } if (!any) continue;
           const A = b0 + i * N + j, B = A + 1, C = A + st * N, D = C + 1; if (S.sg > 0) idx[l].push(A, B, C, B, D, C); else idx[l].push(A, C, B, B, C, D); } } });
     if (!idx[0].length) continue;
     box.setFromArray(pos); const g0 = new THREE.BufferGeometry(); g0.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g0.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); g0.setAttribute('normal', new THREE.BufferAttribute(nor, 4, true));
@@ -5505,7 +5523,9 @@ function* buildWeeds(g, s0, s1, o){
     const farT = l.slice(far0);
     if (l.length){   // (in three lots, the furthest-reaching first, so the rest can be left off further away; in each the nearer first, as the train comes to them: less painted over; and after all else)
       const lot = e => e[6] * 360 > WEED.R + 1 ? 0 : e[6] * 360 > 95 ? 1 : 2; l.sort((a, b) => lot(a) - lot(b) || (a[14] - b[14]) * (st.dir < 0 ? -1 : 1));
-      const cnt = [0, 0, 0]; for (const e of l) cnt[lot(e)]++; seg.lots = [[95, l.length], [WEED.R, cnt[0] + cnt[1]], [WEED.RS, cnt[0]]];
+      const cnt = [0, 0, 0]; for (const e of l) cnt[lot(e)]++;
+      // (V586, ユーザー: 林の中で特に顕著なかくつき) in the woods, already full of trees, the blades to 0.6 of the distance elsewhere, each fading out there
+      const wk = seg.wk = VERGE_N && mA > 11345 && mB < 13130 && !(mB > MTN_MEADOW.a && mA < MTN_MEADOW.b) ? 0.6 : 1; seg.lots = [[95 * wk, l.length], [WEED.R * wk, cnt[0] + cnt[1]], [WEED.RS * wk, cnt[0]]]; if (wk < 1) for (const e of l) e[6] *= wk;
       const n = l.length, g1 = new THREE.InstancedBufferGeometry(), aP = new Float32Array(n * 3), aQ = new Uint8Array(n * 4), c4 = new Uint8Array(n * 4), aN = new Int8Array(n * 4);
       l.forEach((e, i) => { for (let q = 0; q < 3; q++){ aP[i * 3 + q] = e[q]; aN[i * 4 + q] = i8(e[11 + q]); c4[i * 4 + q] = u8(e[7 + q]); } for (let q = 0; q < 4; q++) aQ[i * 4 + q] = u8(e[3 + q]); c4[i * 4 + 3] = e[10]; });
       for (const nm in K.board) g1.setAttribute(nm, new THREE.BufferAttribute(K.board[nm][0], K.board[nm][1]));
@@ -5575,7 +5595,7 @@ function updateTreeLod(){
 function updateWeeds(){
   for (const g of chunks.values()) if (g.userData.weeds) for (const e of g.userData.weeds){
     const d = _box.copy(e.box).translate(g.position).distanceToPoint(camera.position), v = e.surf.visible = d < WEED.FAR1; if (e.tips){ let n = 0; for (const q of e.lots) if (d < q[0]){ n = q[1]; break; } e.tips.visible = n > 0; if (n) e.tips.geometry.instanceCount = n; }
-    if (v){ const L = e.lod[d < 60 ? 0 : d < 150 ? 1 : 2]; e.surf.geometry.setDrawRange(L[0], L[1]); } }
+    if (v){ const wk = e.wk || 1, L = e.lod[d < 60 * wk ? 0 : d < 150 * wk ? 1 : 2]; e.surf.geometry.setDrawRange(L[0], L[1]); } }
 }
 
 const PAL = {
@@ -6481,7 +6501,7 @@ const TK = (() => {
     return mesh(wood, leaf, 0); };
   return { near:[zoki(0, false), zoki(1, false), sugi(false), slim(false)], far:[zoki(0, true), zoki(1, true), sugi(true), slim(true)] }; })();
 // (V579) the trees of leaf cards near the camera: G4, below. TREE_G4 = false: the plain trees everywhere, as V578
-const TREE_G4 = true, G4_R1 = window.__NONIGHT ? 115 : 200, G4_R2 = window.__NONIGHT ? 155 : 270, G4_FAR = 101, G4_LM = 4000;   // (G4_LM: how far the landmark trees are so; 0: as the others, V581)
+const TREE_G4 = true, G4_R1 = 115, G4_R2 = 155, G4_FAR = 101, G4_LM = 4000;   // (G4_LM: how far the landmark trees are so; 0: as the others, V581)
 // (uG4: G4_R1, G4_R2 — 0 without them —, the view's half width a metre ahead; uG4F: the camera's way when they were
 // gathered. g4In: whether a tree standing at w is one of them)
 const G4U = { uG4:{ value:new THREE.Vector4(0, 0, 1, 1) }, uG4F:{ value:new THREE.Vector2(0, 1) } }, G4UL = { uG4:{ value:new THREE.Vector4(0, 0, 1, 1) }, uG4F:G4U.uG4F }, G4UG = { uG4:{ value:new THREE.Vector4(0, 0, 1, 1) }, uG4F:G4U.uG4F };   // (G4UG: the great ones, 13–22 m, never thinned)  // (uG4.w: the cards' own thinning, that many times further off)
@@ -7052,6 +7072,7 @@ const LANDMARK_ZONES = [
   [6420, 6892, 22, 37, 1], [6644, 6656, 22, 86, 1],   // 新田 (its road from the crossing, 6420; V440: on to 6.892 km)
   [6420, 6600, 9, 21, 1], [6700, 6892, 9, 21, 1],     // 新田: the row of houses screening the road from the line
   [8308, 8592, 22, 37, 1], [8444, 8456, 22, 86, 1],   // 東雲
+  ...(VERGE_N ? [[8431.4, 8444, 31, 83, 1, 'noFill'], [8456, 8468.4, 31, 83, 1, 'noFill']] : []),   // (V586) its street out to the 国道: CHAINS[6].extraB
   [8308, 8400, 9, 21, 1], [8500, 8592, 9, 21, 1],     // 東雲: the row of houses screening the road from the line
   // (山ノ辺: from where the station is, below — road.town)
   [10358, 10642, 22, 37, -1], // 川原 (第2.5版: the station on the left)
@@ -7111,7 +7132,7 @@ const CHAINS = {
   5: { kind:'mix', from:-225, skip:[[-9, 9]], shops:[['hik', -32.1, -21, 53.4], ['kob', -19.4, -13.2, 42],['kog', 9.5, 18.5, 53], ['aka', 22.1, 31.9, 53], ['P', 35, 45, 53]] },
   // (V429, ユーザー: 3も何かしら建物を — from the road's own end (-137, the default), not -116: since the area's rows end
   // at the street across just before the road (V425) the 21 m between were left bare)
-  6: { kind:'town', from:-137, skip:[[-9, 9]], shops:[['hik', -40, -26, 46, null, null, 3], ['P', -25, -12, 42], ['kob', 10, 16, 42], ['P', 17, 22, 42], ['kog', 23, 34, 44, null, null, 2]],
+  6: { kind:'town', from:-137, skip:VERGE_N ? [[-18.6, 9]] : [[-9, 9]], shops:[['hik', -40, -26, 46, null, null, 3], ['P', -25, VERGE_N ? -18.6 : -12, 42], ['kob', 10, 16, 42], ['P', 17, 22, 42], ['kog', 23, 34, 44, null, null, 2]],
        rotary:[['any', -59.5, -47.5, -26, -38, 1, 3], ['sun', -59.5, -47.5, -44, -56, 1, 2], ['aka', 106, 116, -24, -34, -1, 2]],
        // (ユーザー: ロータリーのチェーン店の並びにもう何軒かビルを) beside them, facing the rotary as they do: blocks of
        // shops and offices, [from, to (s from the station building), dA, dB, face, floors] — at the 汐見 end one nearer
@@ -7122,7 +7143,10 @@ const CHAINS = {
        // (ユーザー: anyday のすぐ裏の区画が空き地、一等地なので商業ビルを — the plot over the street from ANYDAY's back,
        // in the row facing the line (a tree plot of the grid there before; kept clear for it: LANDMARK_ZONES), a block of
        // shops and offices, its front to the street by the line: [from, to, dA, dB, face (putBld's), floors])
-       extraB:[[-94, -68, -20.3, -29, 1, 5]],
+       extraB:[[-94, -68, -20.3, -29, 1, 5],
+         // (V586, ユーザー: 国道へ伸びる通りに面した建物が全く無い、基本ここは建物で全て埋まるべき) end to end along both sides, their fronts to it
+         ...(VERGE_N ? [[-17.6, -5.6, 32.2, 43.4, 2, 4, 'G'], [-16.4, -5.6, 44.2, 53.2, 2, 2, 'C'], [-17.8, -5.6, 54, 65, 2, 3, 'F'], [-16.6, -5.6, 65.8, 73.6, 2, 3, 'I'], [-17.8, -5.6, 74.4, 81.8, 2, 2, 'H'],
+           [5.6, 16.8, 42.8, 52, -2, 3, 'C'], [5.6, 17.8, 52.8, 63.4, -2, 4, 'F'], [5.6, 16.4, 64.2, 71.6, -2, 2, 'G'], [5.6, 17.8, 72.4, 81.8, -2, 3, 'A']] : [])],
        paving:[[-47.6, -44.8, -24, -56], [104.8, 106.1, -22, -36], [-47.6, -44.8, -56, -69.5], [104.8, 106.1, -13, -22], [104.8, 106.1, -47, -70]] },
   7: { kind:'mix', shops:[['any', 9.2, 20.6, 53], ['P', 21.6, 33.1, 53]] },
   8: { shops:[['hik', -36, -20, VERGE_N ? 59 : 56, VERGE_N ? 47 : 44], ['P', -36, -20, VERGE_N ? 47 : 44, 34.6], ['kob', -4, 2.2, 42, 34.6], ['lin', 12, 26, 50, 40], ['ter', 12, 26, 40, 34.6]] }
@@ -7144,13 +7168,15 @@ const STATION_TOWN = VERGE_N ? {
   8: [
     ['s', -132, -37, 39.1, 'line', 'HSHHSHSH'], ['s', -19, -5, 39.1, 'line', 'S'], ['s', 27, 92, 39.1, 'line', 'SHHSH'],       // across the station road
     ['d', -3.2, 44.4, 60.4, 's+', 'SH'], ['d', 16, 50.8, 59.6, 's-', 'S'], ['d', -3.2, 68, 95, 's+', 'HH'], ['d', 15.6, 68, 95, 's-', 'HH'],   // the street out: both sides built up for two blocks
-    ['s', -132, -57.6, 54.1, 'away', 'HHHHFH'], ['s', -57.6, -38, 54.1, 'away', 'EE'], ['s', -18.6, -7.2, 54.1, 'away', 'H'], ['s', 28, 92, 54.1, 'away', 'HHFHH'],   // the back street, this side
-    ['s', -132, -95, 73.1, 'line', 'HHH'], ['s', -95, -58, 73.1, 'line', 'EEE'], ['s', -58, -9, 73.1, 'line', 'HHHH'], ['s', 21, 92, 73.1, 'line', 'HEEHFH'],      // and beyond it
-    ['s', -132, -95, 89.7, 'away', 'HHH'], ['s', -95, -58, 89.7, 'away', 'EEE'], ['s', -58, -33, 89.7, 'away', 'HH'], ['s', -31, -10, 89.7, 'away', 'T'], ['s', 25, 46, 88, 'away', 'J'], ['s', 52, 77, 89.7, 'away', 'HH'], ['s', 78, 92, 89.7, 'away', 'T'],   // the outer street, this side
+    ['s', -132, -57.6, 54.1, 'away', 'HHHHFH'], ['lot', -57.2, -38.4, 47.5, 59, 'park'], ['s', -18.6, -7.2, 54.1, 'away', 'H'], ['s', 28, 92, 54.1, 'away', 'HHFHH'],   // the back street, this side
+    ['s', -132, -95, 73.1, 'line', 'HHH'], ['lot', -94.5, -58.5, 67.8, 95.2, 'yard'], ['s', -58, -9, 73.1, 'line', 'HHHH'], ['s', 21, 92, 73.1, 'line', 'HEEHFH'],      // and beyond it
+    ['s', -132, -95, 89.7, 'away', 'HHH'], ['s', -58, -33, 89.7, 'away', 'HH'], ['s', -31, -10, 89.7, 'away', 'T'], ['s', 25, 46, 88, 'away', 'J'], ['s', 52, 77, 89.7, 'away', 'HH'], ['s', 78, 92, 89.7, 'away', 'T'],   // the outer street, this side
     ['s', -135, -123, 110, 'line', 'H'], ['s', -121, -107, 110, 'line', 'T'], ['s', -106, -94, 110, 'line', 'H'], ['s', -53, -28, 110, 'line', 'HH'], ['s', -26, -12, 111, 'line', 'T'], ['s', 15, 27, 110, 'line', 'H'], ['s', 29, 42, 111, 'line', 'T'], ['s', 46, 58, 110, 'line', 'H'], ['s', 61, 74, 111, 'line', 'T'], ['s', 80, 92, 110, 'line', 'H'],   // and beyond: few
     ['d', -4.4, 105, 117, 's+', 'H'], ['d', -4.6, 124, 137, 's+', 'H'],                                   // the last two up the street, among the trees
-    ['s', -150, -75, -36.5, 'line', 'FHHHHH'], ['s', -65, 144.5, -36.5, 'line', 'EEEHHHHHHHHEEHHHH'],     // the far side, along the lane
-    ['s', -137, -75, -52, 'away', 'HHHHH'], ['s', -65, 144.5, -52, 'away', 'EEHHHHHFHHHEEEHHH'],          // behind, on its back street
+    // (V586, ユーザー: 区画幅全体の空き地は、地面・造形を向こう側まで — an open plot is one ground from its street to the street behind)
+    ['s', -150, -75, -36.5, 'line', 'FHHHHH'], ['s', -65, 144.5, -36.5, 'line', '___HHHHHHHH__HHHH'],     // the far side, along the lane
+    ['s', -137, -75, -52, 'away', 'HHHHH'], ['s', -28, 70.6, -52, 'away', 'HHHFHHHH'], ['s', 95.2, 144.5, -52, 'away', 'HHHH'],          // behind, on its back street
+    ['lot', -64.6, -28.6, -31.6, -57.6, 'yard'], ['lot', 71.2, 94.8, -31.6, -57.6, 'park'],
     ['s', -135, -81, -70.8, 'line', 'HHHH'], ['s', -21, 17, -70.8, 'line', 'HHH'], ['s', 29, 69, -70.8, 'line', 'HHH'], ['s', 114, 141, -70.8, 'line', 'HH'],   // and over it, none behind the open plots
     ['d', 161, -50, -22, 's-', 'HH'], ['d', 161, -16, 42, 's-', 'HHHH']                                   // past the line's end
   ]
@@ -7518,6 +7544,9 @@ const RN = RN_AREAS.map(A => {
       if ((lane || road) && i === 0 && !S.xs) xs = xs.filter(x => !LANES.some(L => L.side === sg && L.links.some(([ls]) => Math.abs(ls - x) < 25)));
       // (noX: bands with none — through the row along a station road; xAvoid: none within 20 m of a road out — 新田's to
       // the 国道)
+      // (V586, ユーザー: 本町〜桜台間の踏切の周囲の道路配置 — a street across 5–10 m beside a crossing's own road, two roads side by side:
+      // that road, running on through the area, is the street there)
+      if (VERGE_N && !S.xs) xs = xs.filter(x => !CROSSINGS.some(c => (!CROSSING_ROAD[c] || CROSSING_ROAD[c].big) && c > a + 5 && c < b - 5 && Math.abs(xCtr(c, sg * d0) - x) < 26 && xRoadEnd(c, sg) >= d1 - 1));
       if (S.xAvoid) xs = xs.filter(x => !S.xAvoid.some(v => Math.abs(v - x) < 20));
       // (V171: none within 30 m of an end at a slant, where it crosses this band)
       if (S.skA) xs = xs.filter(x => x > Math.max(rnXc(S.skA, d0), rnXc(S.skA, d1)) + 30);
@@ -7905,7 +7934,7 @@ function rnCuts(side, d0, d1, b0 = d0, b1 = d1){
   // the lane, away from the line: a row nearer the line than the lane's far side (between the line and the street, where
   // the line bends away) is kept off it, but its houses not turned to it as to a street across: nf)
   for (const L of LANES) if (L.side === side) for (const [ls, dTo] of L.links) if (dTo > d0 && LANE_D0 < d1) r.push(Object.assign([ls - LANE_W / 2 - 0.5, ls + LANE_W / 2 + 0.5], { nf:d0 < LANE_D1 }));
-  for (const c of CROSSINGS) if (crossHit(c, c, (d0 + d1) / 2, side) && !(d0 > xRoadEnd(c, side) + 1)){ const e = d0 >= RN_XNEAR ? rnXHalf(c) + 0.5 : crossR(c); r.push([c - e, c + e]); }
+  for (const c of CROSSINGS) if (crossHit(c, c, (d0 + d1) / 2, side) && !(d0 > xRoadEnd(c, side) + 1)){ const e = d0 >= RN_XNEAR ? rnXHalf(c) + 0.5 : VERGE_N ? rnXHalf(c) + 2 : crossR(c); r.push([c - e, c + e]); }
   return r.sort((p, q) => p[0] - q[0]);
 }
 // how far out on side a crossing's road runs (a road of its own shape, CROSSING_ROAD road: to its end there; the rest
@@ -7921,6 +7950,7 @@ function rnXHalf(c){ const cr = CROSSING_ROAD[c]; return cr && cr.big ? BIGX.w /
 // (ユーザー: the other big crossings too — 7.7 km, 8.78 km — beyond the areas as well)
 function rnCrossOK(c, s, ad, side){ const cr = CROSSING_ROAD[c], inA = !!side && !!rnPlan(s, side);
   if (inA && ad > xRoadEnd(c, side) + 1) return true;   // (beyond the end of its road: nothing to keep off)
+  if (VERGE_N && inA && ad >= 5.4 && ad < RN_XNEAR) return Math.abs(s - c) >= rnXHalf(c) + 1.8;   // (V586, ユーザー: 踏切周囲の空き地 — the row by the line up to the road's edge)
   return !!side && ad >= RN_XNEAR && (inA || !!(cr && cr.big)) && Math.abs(s - c) >= rnXHalf(c) + 0.5; }
 // a plot of the town's rows (beyond the areas) by a big crossing's road, row offset d: moved to just beside it (its
 // house, turned to the road, about 1 m off the footway), or null where it is not that near
@@ -10737,11 +10767,47 @@ function* buildScenery(g, s0, s1, o, rng){
   STATIONS.forEach((st, i) => { if (STATION_TOWN[i]) stationTown(st, STATION_TOWN[i]); });
   // (V108) a station town's plots (STATION_TOWN), each built by the chunk its middle lies in; each plot its own random
   // numbers, from where it is
+  // (V586, ユーザー: 置いてあるものの造形も改善) an open plot from one street to the next, a (nearer the line) to b: 'yard' a builder's gravel yard,
+  // 'park' a gravel car park, a strip of grass down one side. The things in it low, along its sides, the middle open
+  function openLot(sa, sb, a, b, kind){
+    const k = Math.sign(b - a), D = Math.abs(b - a), gh = (s, d) => surfH(s, d) + 0.1, B = inst(G.boxB, M.inst, 330), Lg = inst(G.lamp, M.inst, 40), Cn = inst(G.bigCone, M.inst, 6), R = mulberry32(Math.round(sa) * 31 + 7);
+    const bx = (s, u, y, w, h, dep, col, t = 0) => { const d = a + k * u, q = at(s, d, o); put(B, q.x, gh(s, d) + y, q.z, -q.h + t, w, h, dep, col); };
+    const gs = kind === 'yard' ? sb - 5 : sb - 6; paveSheet(g, o, sa, gs, a, b, null, 'gravel', 0.08); paveSheet(g, o, gs, sb, a, b, null, 'lawn', 0.05);
+    const V = vehParts(6), car = (s, u, t, ty, col) => { const d = a + k * u, q = at(s, d, o); vehicle(V, q.x, gh(s, d), q.z, -q.h + t, ty, col); };
+    // boards on bearers, five layers with sticks between them
+    const boards = (s, u, L, W, n, col) => { for (const e of [-0.38, 0, 0.38]) bx(s + e * L, u, 0, 0.12, 0.12, W, '#6a5a48'); for (let i = 0; i < n; i++){ const y = 0.12 + i * 0.2; bx(s + (R() - 0.5) * 0.16, u, y, L - 0.1 * (i % 2), 0.15, W - 0.06 * (i % 3), i % 2 ? col : '#c3a477'); if (i < n - 1) for (const e of [-0.38, 0, 0.38]) bx(s + e * L, u, y + 0.15, 0.06, 0.05, W - 0.02, '#8a7355'); } };
+    // logs, a pile of three rows held by stakes; their cut ends pale
+    const logs = (s, u, L) => { let j = 0; for (const [n, y] of [[5, 0.17], [4, 0.46], [3, 0.75]]) for (let i = 0; i < n; i++, j++){ const d = a + k * (u + (i - (n - 1) / 2) * 0.35), r = 0.3 + 0.06 * R(), ds = (R() - 0.5) * 0.35, q = at(s + ds, d, o); put(Lg, q.x, gh(s, d) + y, q.z, -q.h + Math.PI / 2, r / 0.34, r / 0.34, L * 10, ['#7a6049', '#86694e', '#6c553f'][j % 3]);
+        put(Lg, q.x, gh(s, d) + y, q.z, -q.h + Math.PI / 2, r * 0.84 / 0.34, r * 0.84 / 0.34, L * 10 + 0.3, '#d2b387'); }
+      for (const e of [-0.3, 0.3]) for (const f of [-1, 1]) bx(s + e * L, u + f * 1.02, 0, 0.09, 0.95, 0.09, '#5b4a3a'); };
+    // something under a blue sheet: its top in steps toward the ridge, folds down the sides, sandbags round the foot, two ropes
+    const sheet = (s, u, L, W, h) => { const C = '#3f74b4', DK = '#34639c'; bx(s, u, 0, L, h * 0.8, W, C); bx(s + 0.05, u, h * 0.8, L * 0.86, h * 0.13, W * 0.72, C); bx(s, u, h * 0.93, L * 0.7, h * 0.08, W * 0.36, '#4a80c0');
+      for (let e = -L / 2 + 0.25; e < L / 2; e += 0.5) for (const f of [-1, 1]) bx(s + e + R() * 0.2, u + f * W / 2, 0, 0.07, h * (0.45 + 0.3 * R()), 0.06, DK);
+      for (let e = -W / 2 + 0.3; e < W / 2; e += 0.55) for (const f of [-1, 1]) bx(s + f * L / 2, u + e, 0, 0.06, h * (0.4 + 0.35 * R()), 0.07, DK);
+      bx(s, u, 0, L + 0.5, 0.05, W + 0.5, DK); for (const e of [-0.42, 0, 0.42]) for (const f of [-1, 1]) bx(s + e * L, u + f * (W / 2 + 0.2), 0.03, 0.5, 0.17, 0.28, '#cfc9b8', R() * 0.5); };
+    // a steel store, flat-roofed, two sliding doors
+    const store = (s, u, col) => { bx(s, u, 0, 3.3, 0.14, 1.9, '#8d8f8c'); bx(s, u, 0.14, 3.2, 2.0, 1.8, col); bx(s, u, 2.14, 3.4, 0.14, 2.05, '#7d8684'); for (const e of [-0.78, 0.78]) bx(s + e, u - 0.91, 0.22, 1.46, 1.84, 0.05, '#aab4ae'); bx(s, u - 0.95, 0.22, 0.07, 1.84, 0.04, '#7d8684'); };
+    if (kind === 'yard'){
+      logs(sa + 5, 4.2, 4); logs(sa + 5.2, D - 5, 4); boards(sa + 11.5, 3.2, 3.6, 1.1, 5, '#b8935f'); boards(sa + 11.4, 4.9, 3.6, 1.1, 3, '#a98556'); boards(sa + 12, D - 4, 3.6, 1.1, 4, '#b8935f');
+      sheet(sa + 17.4, 3.8, 3.2, 2.0, 1.25); store(sa + 4, D * 0.5, '#c9cdbf');
+      for (const [e, u, r, h, c] of [[21, D - 5.5, 2.3, 1.25, '#b9a67f'], [23, D - 4.6, 1.6, 0.8, '#b09d77'], [18.4, D - 5, 1.7, 0.95, '#8f8d88']]){ const d = a + k * u, q = at(sa + e, d, o); put(Cn, q.x, gh(sa + e, d) - 0.02, q.z, R() * 3, r, h, r, c); }
+      car(gs - 4, D * 0.55, Math.PI / 2, 'ktruck', '#f1f1ef');
+    } else {
+      // stones' own bays: a rope pegged down between the cars, along the side away from the grass
+      const n = Math.floor((D - 3) / 2.7); for (let i = 0; i <= n; i++) bx(sa + 2.8, 1.5 + i * 2.7, 0, 4.8, 0.025, 0.05, '#d9c64a');
+      for (let i = 0; i < n; i++) if (R() < 0.45) car(sa + 2.9, 1.5 + (i + 0.5) * 2.7, R() < 0.5 ? 0 : Math.PI, R() < 0.3 ? 'ktruck' : vehType(R), R() < 0.3 ? '#f1f1ef' : pick(R, PAL.car));
+      for (let i = 0; i < n; i++) bx(sa + 0.75, 1.5 + (i + 0.5) * 2.7, 0, 0.14, 0.13, 1.7, '#b9b7b0');
+      bx(gs - 0.3, 1.2, 0, 0.09, 1.5, 0.09, '#8b8f92'); bx(gs - 0.3, 1.16, 0.95, 0.9, 0.6, 0.04, '#eeece4');
+    }
+    treeGarden = true; tree(sb - 2.6, a + k * D * 0.72, false, 0.25); treeGarden = false;
+    for (const m of [B, Lg, Cn]) if (m.count){ m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; g.add(m); } else m.dispose();
+    vehDone(g, V); }
   function stationTown(st, rows){
     const bs = st.stop - 50, sd = st.side === 'L' ? -1 : 1, gh = (s, d) => surfH(s, d);
     const field = (s, d, w, dep, col) => { const p = at(s, d, o); put(fields, p.x, gh(s, d) - 0.1, p.z, -p.h, w, 0.4, dep, col); };
     const garden = (s, d, w, dep) => { field(s, d, w, dep, '#6c5843'); for (let k = -dep / 2 + 1; k < dep / 2; k += 1.5){ const q = at(s, d + k, o); put(misc, q.x, gh(s, d + k) + 0.28, q.z, -q.h, w - 1, 0.12, 0.35, '#556b34'); } };
     for (const [ax, p0, p1, p2, face, pat] of rows){
+      if (ax === 'lot'){ if (bs + (p0 + p1) / 2 >= s0 && bs + (p0 + p1) / 2 < s1) openLot(bs + p0, bs + p1, sd * p2, sd * face, pat); continue; }
       const along = ax === 's', a = along ? p0 : p1, b = along ? p1 : p2, n = pat.length, L = (b - a) / n;
       for (let k = 0; k < n; k++){
         const c = pat[k]; let m = 1; if (c === 'E') while (k + m < n && pat[k + m] === 'E') m++;
@@ -11506,11 +11572,13 @@ function buildStations(g, s0, s1, o){
           const y = base(e0, e1, sg * dn, sg * df), T = [BLD_TYPES.C, BLD_TYPES.G, BLD_TYPES.F][Math.floor(hash2(Math.round(s + e0) + 7, Math.round(dn) + 29) * 3)];
           const hB = 0.3 + (T.GF || BLD_GF) + (B - 1) * T.FH + BLD_PAR + 0.02, em = (e0 + e1) / 2, dm2 = (dn + df) / 2, qb = at(s + em, sg * dm2, o);
           putBld(blocks, hash2(Math.round((s + e0) * 1.31) + 17, Math.round(dm2 * 1.73) + 5), qb.x, y, qb.z, -qb.h, e1 - e0, hB, df - dn, 0.3, 2 * face, T, [s + em, sg * dm2]); }
-        for (const [e0, e1, dA, dB, face, B] of ch.extraB || []){   // (the same, its face given as putBld takes it)
+        for (const [e0, e1, dA, dB, face, B, tn] of ch.extraB || []){   // (the same, its face given as putBld takes it)
           const sg = Math.sign(dA + dB), dn = Math.min(Math.abs(dA), Math.abs(dB)), df = Math.max(Math.abs(dA), Math.abs(dB));
-          const y = base(e0, e1, sg * dn, sg * df), T = [BLD_TYPES.C, BLD_TYPES.G, BLD_TYPES.F][Math.floor(hash2(Math.round(s + e0) + 11, Math.round(dn) + 31) * 3)];
+          const y = base(e0, e1, sg * dn, sg * df), T = tn ? BLD_TYPES[tn] : [BLD_TYPES.C, BLD_TYPES.G, BLD_TYPES.F][Math.floor(hash2(Math.round(s + e0) + 11, Math.round(dn) + 31) * 3)];
           const hB = 0.3 + (T.GF || BLD_GF) + (B - 1) * T.FH + BLD_PAR + 0.02, em = (e0 + e1) / 2, dm2 = (dn + df) / 2, qb = at(s + em, sg * dm2, o);
           putBld(blocks, hash2(Math.round((s + e0) * 1.37) + 19, Math.round(dm2 * 1.71) + 3), qb.x, y, qb.z, -qb.h, e1 - e0, hB, df - dn, 0.3, face, T, [s + em, sg * dm2]); }
+        // (V586) the ground of the 東雲 street's rows: footways along it, paved behind
+        if (VERGE_N && i === 6){ for (const [a, b, dA, dB, k] of [[-5.8, -3.2, 31.6, 84, 'tile'], [3.2, 5.8, 31.6, 84, 'tile'], [-18.4, -5.8, 31.6, 84, 'asph'], [5.8, 18.2, 42.4, 84, 'asph']]) paveSheet(g, o, s + a, s + b, dA, dB, null, k); }
         if (VERGE_ON && i === 2){   // the bicycle park beside them: two roofs, the bicycles in rows across
           const bk = inst(G.boxB, M.inst, 44); for (const bd of [14, 19.6]){ const y = base(-77, -69.5, bd - 1.3, bd + 1.3) + 0.3;
             for (const e of [-77.2, -69.4]) for (const k of [-1.2, 1.2]){ const q = at(s + e, bd + k, o); put0(g, G.boxB, M.pole, q.x, y, q.z, -q.h, 0.1, 2.3, 0.1); }
@@ -14759,7 +14827,7 @@ function* buildLandmarks(g, s0, s1, o){
     const nb = at(3594, 31 - 0.95, o);
     g.add(faceMesh(textMat('gate', 256, 96, (x, w, h) => { x.fillStyle = '#efe9dc'; x.fillRect(0, 0, w, h); x.fillStyle = '#3a2a22';
       x.font = '700 40px ' + UIFONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('汐見大学', w / 2, h / 2 + 2); }), 1.4, 0.52, nb.x, gy(3594, 31) + 2.2, nb.z, Math.sin(nb.h), -Math.cos(nb.h)));
-    const pa = at(3600, 54.5, o); put0(g, G.box, M.asphalt, pa.x, gy(3600, 54.5) + 0.03, pa.z, -pa.h, 8, 0.12, 47, '#c9bfa8');
+    if (!VERGE_N){ const pa = at(3600, 54.5, o); put0(g, G.box, M.asphalt, pa.x, gy(3600, 54.5) + 0.03, pa.z, -pa.h, 8, 0.12, 47, '#c9bfa8'); }
     {
       // the campus's walks (V111, ユーザー): the front walk across the campus behind the avenue's end (the research
       // block, the auditorium, hall 1 and the library face it), the back walk (the tall block, halls 2 and 4), three
@@ -14773,6 +14841,7 @@ function* buildLandmarks(g, s0, s1, o){
       const lane = (s, d1, d2, wd) => { for (let d = d1; d < d2 - 0.01; d += 10) pv(s, d, s, Math.min(d + 10, d2), wd, 0.12); };
       walk(3478, 3736, 80.5, 5); walk(3480, 3736, 133, 4); walk(3604, 3640, 46, 3);
       lane(3527, 83, 131, 3); lane(3633.5, 83, 131, 3); lane(3690, 83, 131, 3);
+      if (VERGE_N) lane(3600, 33, 76, 8);   // (V586, ユーザー: 脇道に段がある — the avenue had lain 3 cm below the walks from it)
       pflat(3600, 83.9, 16, 0.12, 2, 0.01);
       // trees (broadleaved): the front walk's line side, none before a path's mouth, a building's door, the auditorium
       // or the avenue's end; both sides of the three paths; a few by the back walk
@@ -15212,8 +15281,8 @@ function* buildLandmarks(g, s0, s1, o){
   // trees round the other three sides and shrubs on the lawn toward the line (front: the rows there, [d, spacing])
   // (night) beyond their far ends (W: that wall, q the way out): the way round from the yard behind to the roofed bicycle
   // park, a footpath from it along the front to the square; trees toward the houses, by the library a small garden
-  const civicSide = (W, q, d0, d1, F, rr, pts) => { const P = (a, b, da, db, kind) => paveSheet(g, o, Math.min(a, b), Math.max(a, b), da, db, null, kind), tr = () => 6 + rr() * 3;
-    P(W + q * 1.5, W + q * 5, d0 + 2, d1 + 6, 'asph'); P(W - q * 4, W + q * 1.5, d1 + 1.2, d1 + 6, 'asph'); P(W + q * 5, W + q * 17, d0 + 2, d1 - 2, 'asph');
+  const civicSide = (W, q, d0, d1, F, rr, pts, bk2) => { const P = (a, b, da, db, kind) => paveSheet(g, o, Math.min(a, b), Math.max(a, b), da, db, null, kind), tr = () => 6 + rr() * 3;
+    P(W + q * 1.5, W + q * 5, d0 + 2, d1 + bk2 + 8, 'asph'); P(W - q * 4, W + q * 1.5, d1 + bk2 + 1.2, d1 + bk2 + 8, 'asph'); P(W + q * 5, W + q * 17, d0 + 2, d1 - 2, 'asph');
     P(W + q * (q > 0 ? 29.2 : 17), F - q * 12, d0 - 9, d0 - 6.5, 'tile'); P(F - q * 8.5, F - q * 12, d0 - 6.5, d0 - 4, 'tile'); P(W + q * 8.5, W + q * 12, d0 - 6.5, d0 + 2, 'tile');
     const bk = inst(G.boxB, M.inst, 100), L = d1 - d0 - 6, dm = (d0 + d1) / 2;
     for (const off of [7, 14.6]){ const s = W + q * off, y = gy(s, dm) + 0.1, c = at(s, dm, o); put0(g, G.boxB, M.canopy, c.x, y + 2.3, c.z, -c.h, 2.8, 0.12, L);
@@ -15226,13 +15295,22 @@ function* buildLandmarks(g, s0, s1, o){
     for (const b of [-3, 3]) flat(gs, dm + b, 3, 0.5, 2.4, '#5f8f45');
     for (const [a, b] of [[-8, -9], [-8, 9], [-8, 0], [8.5, -11], [8.5, -4], [8.5, 4], [8.5, 11], [0, 11], [4, -16], [8.5, 18], [0, 19], [-8, 17]]) pts.push([gs + a + (rr() - 0.5), dm + b + (rr() - 0.5), tr()]);
   };
-  const civicGrounds = (s, d, w, dep, seed, eSide, front) => {
+  const civicGrounds = (s, d, w, dep, seed, eSide, front, bk2 = 0) => {
     const rr = mulberry32(seed), pts = [], d0 = d - dep / 2, d1 = d + dep / 2, tr = () => 6 + rr() * 3;
     const x0 = s - w / 2 - (eSide > 0 ? 12 : 2), x1 = s + w / 2 + (eSide < 0 ? 12 : 2);   // rows reach round the far side
     for (const [dd, step] of front) for (let x = x0; x <= x1; x += step) pts.push([x + (rr() - 0.5) * 1.5, dd + (rr() - 0.5) * 1.5, tr()]);
-    if (VERGE_N) civicSide(s - eSide * w / 2, -eSide, d0, d1, s + eSide * w / 2, rr, pts); else
+    if (VERGE_N) { civicSide(s - eSide * w / 2, -eSide, d0, d1, s + eSide * w / 2, rr, pts, bk2);
+      // (V586, ユーザー: 市民会館・図書館周囲の地面は) lawn all round, under the trees, out to the street behind and the car park
+      paveSheet(g, o, eSide > 0 ? 4786 : 5095, eSide > 0 ? 4905 : 5214, 33.8, 111.6, null, 'lawn', 0.04); }
+    else
     for (const off of [5, 11]) for (let dd = d - 28; dd <= d1 + 10; dd += 7) pts.push([s - eSide * (w / 2 + off) + (rr() - 0.5) * 1.5, dd, tr()]);
-    if (VERGE_ON){   // behind it: the way in for deliveries and the staff's cars, from the street behind, trees round them
+    if (VERGE_N){   // (V586, ユーザー: メインの駐車場があるのに独立した駐車場を持つ必要ある？) behind it only the yard for deliveries, its way in from the street behind
+      const e1 = d1 + bk2, P = (a, b, da, db) => paveSheet(g, o, a, b, da, db, null, 'asph'), V = vehParts(2);
+      P(s - w / 2 + 4, s + w / 2 - 4, e1 - 0.2, e1 + 10); P(s - 3, s + 3, e1 + 10, 112.2);
+      const t = at(s - eSide * 10, e1 + 3.2, o); vehicle(V, t.x, gy(s, e1 + 3) + 0.1, t.z, -t.h, 'truck', '#e8e8e4'); vehDone(g, V);
+      const HG = inst(G.boxB, M.inst, 4); for (const k of [-1, 1]){ const a = k * (3.8 + w / 2 - 4) / 2, q = at(s + a, e1 + 11.2, o); put(HG, q.x, gy(s + a, e1 + 11), q.z, -q.h, w / 2 - 8, 1.1, 1.1, '#4f7a3e'); }
+      HG.instanceMatrix.needsUpdate = HG.instanceColor.needsUpdate = true; g.add(HG); }
+    else if (VERGE_ON){   // behind it: the way in for deliveries and the staff's cars, from the street behind, trees round them
       const Y = gy(s, d1 + 14) + 0.02, sl = (a, b, w, l) => { const q = at(a, b, o); put0(g, G.box, M.asphalt, q.x, Y, q.z, -q.h, w, 0.12, l); };
       sl(s, d1 + 13.5, w - 8, 25); sl(s, (d1 + 26 + 114.3) / 2, 6, 114.3 - d1 - 26);
       const LN = inst(G.boxB, M.inst, 24), V = vehParts(10), n = Math.floor((w - 22) / 2.5 / 2);
@@ -15240,7 +15318,7 @@ function* buildLandmarks(g, s0, s1, o){
         if (k < n && rr() < 0.42){ const c = at(s + e * (6.25 + k * 2.5), d1 + 22.4, o); vehicle(V, c.x, Y + 0.06, c.z, -c.h + (rr() < 0.5 ? 1 : -1) * Math.PI / 2, vehType(rr), pick(rr, PAL.car)); } }
       const t = at(s - eSide * 10, d1 + 3.5, o); vehicle(V, t.x, Y + 0.06, t.z, -t.h, 'truck', '#e8e8e4');
       LN.instanceMatrix.needsUpdate = true; LN.instanceColor.needsUpdate = true; g.add(LN); vehDone(g, V); }
-    for (const dd of VERGE_ON ? [d1 + 31, d1 + 38, d1 + 45] : [d1 + 5, d1 + 11]) for (let x = x0; x <= x1; x += 7) if (!VERGE_ON || Math.abs(x - s) > 6) pts.push([x + (rr() - 0.5) * 1.5, dd, tr()]);
+    for (const dd of VERGE_N ? [d1 + bk2 + 15, d1 + bk2 + 21.5].concat(d1 + bk2 + 28 < 109 ? [d1 + bk2 + 28] : []) : VERGE_ON ? [d1 + 31, d1 + 38, d1 + 45] : [d1 + 5, d1 + 11]) for (let x = x0; x <= x1; x += 7) if (!VERGE_ON || Math.abs(x - s) > 6) pts.push([x + (rr() - 0.5) * 1.5, dd, tr()]);
     grove(pts, rr, 0.3, 0.35);
     for (let k = 0; k < 3; k++) flat(s - w / 2 + 10 + k * (w - 20) / 2, d0 - 4, 6, 0.8, 2, '#557a43');
   };
@@ -15265,7 +15343,7 @@ function* buildLandmarks(g, s0, s1, o){
     const ft = (w, name) => wallMat('hallF' + w + (name ? 'n' : ''), w, 22, '#dcd6ca', (x, ww, h, Y) => { x.fillStyle = 'rgba(0,0,0,0.10)'; for (let k = 1.5; k < h; k += 1.5) x.fillRect(0, Y(k), ww, 0.06);
         x.fillStyle = '#aaa396'; x.fillRect(0, Y(22), ww, 1); if (name) wText(x, NM, ww / 2, Y(19.2), 2.4, '#8a5038'); },
       (x, ww, h, Y) => { if (name) wText(x, NM, ww / 2, Y(19.2), 2.4, '#fff0d0', 0.5); }, 24);
-    blk(S - 19 - HX, D, y, 18, 22, 24, '#dcd6ca', { 'd-':ft(18, true), 's+':ft(24, true), 'd+':ft(18), 's-':ft(24) });
+    blk(S - 19 - HX - (VERGE_N ? 0.3 : 0), D, y, 18, 22, 24, '#dcd6ca', { 'd-':ft(18, true), 's+':ft(24, true), 'd+':ft(18), 's-':ft(24) });
     for (const ds of [-2, 4]){ const p = at(S + ds, D + 8, o); put0(g, G.boxB, M.stationBld, p.x, y + 13.4, p.z, -p.h, 4, 1.6, 3, '#a9aeb1'); }
     yield;
     // the foyer, built in the hall's own frame (x along the line from S, z = d - D)
@@ -15294,7 +15372,13 @@ function* buildLandmarks(g, s0, s1, o){
       put0(g, G.boxB, M.stationBld, q.x, qy - 0.1, q.z, -q.h, 1.0, 0.25, 11.2, '#9d978a'); put0(g, G.boxB, M.stationBld, q.x, qy, q.z, -q.h, 0.8, 1.5, 11, '#d8d2c6');
       facePanel(wallMat('hallStone', 11, 1.5, '#d8d2c6', (x, w, h, Y) => { wText(x, NM, w / 2, Y(0.92), 0.85, '#3a3430'); wText(x, 'SHIOMI CIVIC HALL', w / 2, Y(0.33), 0.28, '#6a625a'); }, null, 48),
         q, 's+', 0.45, 0, qy + 0.75, 11, 1.5); }
-    civicGrounds(S - HX / 2, D, 56 + HX, 32, 4812, 1, VERGE_ON ? [[15, 7], [22, 7]] : [[26, 7], [33, 7]]);
+    // (V586, ユーザー: 今横幅50mぐらい、もう少し広げて良いのでは) the small hall and the practice rooms behind: 55 m deep in all
+    if (VERGE_N){ const W2 = 48, D2 = 23, H2 = 9.5, wn = (x, ww, h, Y, F) => { for (let X = 3; X < ww - 3; X += 4) for (const f of [1.1, 5.2]) F(x, X, f, 2.4, 1.6, Y); };
+      const w2 = ww => wallMat('hallB' + ww, ww, H2, T, (x, w, h, Y) => { tileBase(x, w, h, Y); wn(x, w, h, Y, wWin); if (w > 40){ x.fillStyle = '#6f757a'; x.fillRect(31, Y(3.4), 5, 3.4); } }, (x, w, h, Y) => { for (let X = 3; X < w - 3; X += 12) wGlow(x, X, 5.2, 2.4, 1.6, Y); });
+      blk(S - 7 - HX / 2, D + 16 + (D2 - 0.4) / 2, y, W2, H2, D2 + 0.4, T, { 'd+':w2(W2), 's-':w2(D2 + 0.4), 's+':w2(D2 + 0.4) });
+      const c = at(S - 7 - HX / 2, D + 16 + D2 / 2 + 0.1, o); put0(g, G.boxB, M.stationBld, c.x, y + H2, c.z, -c.h, W2 + 0.4, 0.4, D2 + 0.2, '#e6dfd2');
+      for (const e of [-12, 4]){ const p = at(S - 7 - HX / 2 + e, D + 28, o); put0(g, G.boxB, M.stationBld, p.x, y + H2 + 0.4, p.z, -p.h, 5, 1.5, 3, '#a9aeb1'); } }
+    civicGrounds(S - HX / 2, D, 56 + HX, 32, 4812, 1, VERGE_ON ? [[15, 7], [22, 7]] : [[26, 7], [33, 7]], VERGE_N ? 23 : 0);
   }
   // 汐見市立図書館 (V109, ユーザー: 前面もガラスを増やし、どこかに切り文字／高さを上げる): 13 m, two floors; toward the line a
   // reading room glazed full height behind wooden louvres under a deep eave on slim columns, its shelves showing; the
@@ -15334,10 +15418,15 @@ function* buildLandmarks(g, s0, s1, o){
     put0(g, G.boxB, STORE_GLASS, lp.x, y + H + 0.6, lp.z, -lp.h, LW - 20, 1.2, 4);
     for (const e of [-16, -10]){ const [x, z] = fpos(lp, e, 9); put0(g, G.boxB, M.stationBld, x, y + H + 0.6, z, -lp.h, 4, 1.8, 3, '#a9aeb1'); }
     if (!VERGE_ON) flat((5103 + 5085) / 2, D, 18, 0.1, 38, '#cfc7b6'); else paveSheet(g, o, VERGE_N ? 5095 : 5085, VERGE_N ? 5113 : 5103, D - 19, D + 19, null, 'tile');
-    civicGrounds(S, D, LW, 30, 5172, -1, VERGE_ON ? [[16, 13]] : [[29, 13]]);
+    if (VERGE_N){ const W2 = 49, D2 = 20, H2 = 9;   // (V586) the closed stacks, the study and meeting rooms behind: 50 m deep in all
+      const w2 = ww => wallMat('libW' + ww, ww, H2, C, (x, w, h, Y) => { jn(x, w, h); for (let X = 3; X < w - 3; X += 4) for (const f of [1.2, 5.3]) wWin(x, X, f, 2.4, 1.4, Y); if (w > 40){ x.fillStyle = '#6f757a'; x.fillRect(34, Y(3.2), 4, 3.2); } }, (x, w, h, Y) => { for (let X = 3; X < w - 3; X += 12) wGlow(x, X, 5.3, 2.4, 1.4, Y); });
+      blk(S, D + 15 + (D2 - 0.4) / 2, y, W2, H2, D2 + 0.4, C, { 'd+':w2(W2), 's-':w2(D2 + 0.4), 's+':w2(D2 + 0.4) });
+      const c = at(S, D + 15 + D2 / 2 + 0.1, o); put0(g, G.boxB, M.stationBld, c.x, y + H2, c.z, -c.h, W2 + 0.4, 0.5, D2 + 0.2, '#bdb6a6');
+      for (const e of [-10, 6]){ const p = at(S + e, D + 26, o); put0(g, G.boxB, M.stationBld, p.x, y + H2 + 0.5, p.z, -p.h, 4, 1.5, 3, '#a9aeb1'); } }
+    civicGrounds(S, D, LW, 30, 5172, -1, VERGE_ON ? [[16, 13]] : [[29, 13]], VERGE_N ? 20 : 0);
   }  // 運動公園: trees in the open ground between the facilities, a hedge round the park's edge
   // (the park ends 300 m past the station, PARK_END, just beyond the football ground)
-  { const a = Math.max(s0, 4625), b = Math.min(s1, PARK_END), farD = () => -200;
+  { const PK0 = VERGE_N ? 4605.2 : 4625, a = Math.max(s0, PK0), b = Math.min(s1, PARK_END), farD = () => -200;
     if (b > a){
       const busy = [[4762, 4840, -30, -82], [4862, 4948, -38, -96], [4842, 5068, -8, -64], [5068, 5142, -28, -77], [5153, 5277, -28, -122]];
       const free = (s, d) => !busy.some(([s0b, s1b, d0b, d1b]) => s > s0b && s < s1b && d < d0b && d > d1b) && Math.hypot(s - 5020, d + 125) > 82 && d > farD(s) + 6;   // (V110: clear of the stadium's bank and floodlights)
@@ -15357,8 +15446,8 @@ function* buildLandmarks(g, s0, s1, o){
         if (c < 4842 || c > 5070) seg(c, VERGE_N ? -8.4 : -20, m - s, 1.5);
         seg(c, farD(c), m - s, 1.5);
       }
-      for (const e of [4625, PARK_END]) if (e >= s0 && e < s1) for (let d = VERGE_N ? -13.4 : -25; d > -200; d -= 10) seg(e, d, 1.5, 10);
-      if (VERGE_N) for (const [A, B, C] of [[4629, 4846, 4872], [5082, 5296, 5057]]){ const dv = s => A < 4800 ? -13 - 9 * smooth(B, C, s) : -13 - 12 * (1 - smooth(C, A, s)), a1 = Math.max(s0, Math.min(A, C)), b1 = Math.min(s1, Math.max(B, C)); if (b1 <= a1) continue;
+      for (const e of [PK0, PARK_END]) if (e >= s0 && e < s1) for (let d = VERGE_N ? -13.4 : -25; d > -200; d -= 10) seg(e, d, 1.5, 10);
+      if (VERGE_N) for (const [A, B, C] of [[4609, 4846, 4872], [5082, 5296, 5057]]){ const dv = s => A < 4800 ? -13 - 9 * smooth(B, C, s) : -13 - 12 * (1 - smooth(C, A, s)), a1 = Math.max(s0, Math.min(A, C)), b1 = Math.min(s1, Math.max(B, C)); if (b1 <= a1) continue;
         const n = Math.max(1, Math.round((b1 - a1) / 3)), pos = [], uv = [], col = [], nor = [], ix = []; for (let i = 0; i <= n; i++){ const s = a1 + (b1 - a1) * i / n, d = dv(s); for (const e of [-1.2, 1.2]){ const q = at(s, d + e, o); pos.push(q.x, surfH(s, d + e) + 0.07, q.z); uv.push(s / 4, (d + e) / 4); col.push(1.06, 0.86, 0.74); nor.push(0, 1, 0); } if (i) ix.push(2 * i - 2, 2 * i - 1, 2 * i, 2 * i, 2 * i - 1, 2 * i + 1); }
         const q = new THREE.BufferGeometry(); for (const [k, v, w] of [['position', pos, 3], ['uv', uv, 2], ['color', col, 3], ['normal', nor, 3]]) q.setAttribute(k, new THREE.Float32BufferAttribute(v, w)); q.setIndex(ix); q.userData.shared = false; const m = new THREE.Mesh(q, lotMat('asph')); m.receiveShadow = true; m.userData.noCast = true; g.add(m); }
       hedge.instanceMatrix.needsUpdate = true; hedge.instanceColor.needsUpdate = true; g.add(hedge);
@@ -15683,7 +15772,7 @@ function* buildLandmarks(g, s0, s1, o){
     // two straights joined by half circles round a planted island, a road out to the town at the 山ノ辺 end,
     // bus stops on the mall side and the taxi rank on the station side
     const SQ = -42, RL = 55, RR = 15, RW = 7, ROAD = '#4d5155';
-    if (!VERGE_ON) flat(SHINO, -41.5, 150, 0.1, 53, '#aaa69d'); else { paveSheet(g, o, SHINO - 75, SHINO + 75, -68, -15, null, 'tile'); paveSheet(g, o, SHINO - 101.4, SHINO + 75, -15, -8.45, null, 'tile'); paveSheet(g, o, SHINO + 75, SHINO + 88, -13.1, -8.45, null, 'tile'); }
+    if (!VERGE_ON) flat(SHINO, -41.5, 150, 0.1, 53, '#aaa69d'); else { paveSheet(g, o, SHINO - 75, SHINO + 75, VERGE_N ? -75.2 : -68, -15, null, 'tile'); if (VERGE_N) paveSheet(g, o, SHINO - 86, SHINO - 75, -24.5, -15, null, 'tile'); paveSheet(g, o, SHINO - 101.4, SHINO + 75, -15, -8.45, null, 'tile'); paveSheet(g, o, SHINO + 75, SHINO + 88, -13.1, -8.45, null, 'tile'); }
     for (const dd of [SQ + RR, SQ - RR]){ flat(SHINO, dd, 2 * RL + 0.5, 0.16, RW, ROAD); flat(SHINO, dd, 2 * RL, 0.02, 0.15, '#f1efe8', 0.16); }
     // half circles as smooth half rings (local x = along the line, z = across it), flush with the straights' top
     for (const e of [-1, 1]){
@@ -17265,7 +17354,7 @@ function* chunkSteps(k, job){
     if (VERGE_N && RIVER >= s0 && RIVER < s1){ const T = [], r = mulberry32(99); for (let i = 0; i < 8; i++){ const c = new THREE.ConeGeometry(0.035, 1, 3, 1, true); c.translate(0, 0.5, 0); c.scale(1, 0.7 + 0.3 * r(), 1); c.rotateX((r() - 0.5) * 0.5); c.rotateZ((r() - 0.5) * 0.5); c.translate((r() - 0.5) * 0.45, 0, (r() - 0.5) * 0.45); T.push(c); }
       const pos = [], nor = []; for (const c of T){ const q = c.toNonIndexed(); pos.push(...q.attributes.position.array); nor.push(...q.attributes.normal.array); }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3)); geo.userData.shared = false;
-      const K = inst(geo, M.inst, 260); for (const e of [-1, 1]) for (const sg of [-1, 1]) for (let c = 0; c < 7; c++){ const cd = 13 + c * 13 + r() * 9, n = 4 + Math.floor(r() * 5); for (let j = 0; j < n; j++){ const x = 30.2 + r() * 1.7, d = sg * (cd + (r() - 0.5) * 4.5), q = at(RIVER + e * x, d, o), h = 1.3 + 0.8 * r(); put(K, q.x, surfH(RIVER + e * x, d) - 0.1, q.z, r() * 6, 1.5, h, 1.5, ['#8f9257', '#a39a62', '#7f8a4c'][Math.floor(r() * 3)]); } }
+      const K = inst(geo, M.inst, 560); for (const e of [-1, 1]) for (const sg of [-1, 1]) for (let c = 0; c < 15; c++){ const cd = 9 + c * 5.8 + r() * 4, n = 6 + Math.floor(r() * 4); for (let j = 0; j < n; j++){ const x = 30.2 + r() * (j % 3 ? 1.7 : 3.4), d = sg * (cd + (r() - 0.5) * 4.5), q = at(RIVER + e * x, d, o), h = 1.3 + 0.8 * r(); put(K, q.x, surfH(RIVER + e * x, d) - 0.1, q.z, r() * 6, 1.5, h, 1.5, ['#8f9257', '#a39a62', '#7f8a4c'][Math.floor(r() * 3)]); } }
       K.instanceMatrix.needsUpdate = true; K.instanceColor.needsUpdate = true; g.add(K); }
     // through plate girder, open deck: side plates standing beside the rails; between their feet a cross girder every
     // 3 m, on them a stringer under each rail, and the bridge sleepers laid straight on those (the river seen between)
