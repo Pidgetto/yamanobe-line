@@ -2386,7 +2386,7 @@ function applyTOD(key){
   scene.fog.color.copy(hor); renderer.setClearColor(hor);
   // (V498: the river's water reflects the sky's two colours, and the banks' dark by the light of the hour)
   WATER_U.uWHor.value.copy(hor); WATER_U.uWTop.value.copy(top);
-  GLASS_U.gHor.value.copy(hor); GLASS_U.gTop.value.copy(top); GLASS_U.gAnti.value.copy(stopsB ? hor2 : hor); GLASS_U.gSun.value.set(FOGSUN.x, FOGSUN.y, 0); GLASS_U.gOpp.value.set('#77736a').multiplyScalar(Math.min(1, (hor.r + hor.g + hor.b) / 2.2));
+  GLASS_U.gHor.value.copy(hor); GLASS_U.gTop.value.copy(top); GLASS_U.gAnti.value.copy(stopsB ? hor2 : hor); GLASS_U.gSun.value.set(FOGSUN.x, FOGSUN.y, 0); GLASS_U.gSky.value.copy(GLASS_U.gHor.value).lerp(GLASS_U.gTop.value, 0.25); { const c = GLASS_U.gSky.value, l = c.r * 0.3 + c.g * 0.59 + c.b * 0.11; c.lerp(new THREE.Color(l, l, l), 0.5); } GLASS_U.gOpp.value.set('#77736a').multiplyScalar(Math.min(1, (hor.r + hor.g + hor.b) / 2.2));
   WATER_U.uWBank.value.set('#363b2b').multiplyScalar(Math.min(1, (hor.r + hor.g + hor.b) / 2.2));
   // overcast: a grey sky light, raised to make up some of the sun's
   hemi.color.set(oc ? oc.hemiS : t.hemiS); hemi.groundColor.set(oc ? oc.hemiG : t.hemiG);
@@ -2683,7 +2683,11 @@ G.fasten = slpKit(piece => {
   const thick = src => { const P = Array.from(src.attributes.position.array), n = [0, 1, 2, 3]; for (const i of n) P.push(P[3 * i], -0.07, P[3 * i + 2]);
     const ix = [0,4,1, 1,4,5, 3,2,4, 2,5,4, 0,3,4, 1,5,2]; for (const i of n){ const a = i, b = (i + 1) % 4, c = 6 + i, d = 6 + b; ix.push(a, b, c, b, d, c); } ix.push(6, 7, 8, 6, 8, 9);
     const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); q.setIndex(ix); q.computeVertexNormals(); q.userData.roofish = true; return shared(q); };
-  G.roofT = FACADE_ON ? thick(G.roof) : G.roof; G.hipT = FACADE_ON ? thick(G.hip) : G.hip;
+  // (V591) each triangle its own corners, the way it faces with them (aFn); the soft normals kept
+  const faced = g => { const q = g.toNonIndexed(), p = q.attributes.position.array, f = new Float32Array(p.length), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
+    for (let i = 0; i < p.length; i += 9){ a.fromArray(p, i); b.fromArray(p, i + 3).sub(a); c.fromArray(p, i + 6).sub(a); b.cross(c).normalize(); for (let k = 0; k < 9; k += 3) b.toArray(f, i + k); }
+    q.setAttribute('aFn', new THREE.BufferAttribute(f, 3)); q.userData.roofish = true; return shared(q); };
+  G.roofT = FACADE_ON ? faced(thick(G.roof)) : G.roof; G.hipT = FACADE_ON ? faced(thick(G.hip)) : G.hip;
 }
 // ---- painted light (night only): pools of light on the ground, beams under the lamps, the glow over the stadium.
 // Additive, no real light sources: they cost a few draw calls per chunk and nothing in the other materials' shaders.
@@ -2919,46 +2923,19 @@ function kitDone(g, K){
 // the more the flatter it is seen, each building's (each pane's, on the office blocks) set a hair askew. Behind it what is in the
 // room: curtains, blinds, by the house and the floor. No cost in draw calls: glassPatch(material) on the shared ones, which
 // set gM (how much glass here), gId (which window, 0–1), gOH (how high the town across is).
-const GLASS_U = { gHor:{ value:new THREE.Color() }, gAnti:{ value:new THREE.Color() }, gTop:{ value:new THREE.Color() }, gOpp:{ value:new THREE.Color() }, gOrg:{ value:new THREE.Vector4() }, gSun:{ value:new THREE.Vector3() } };
-const GLASS_FN = `uniform vec3 gHor;
-uniform vec3 gAnti;
-uniform vec3 gTop;
-uniform vec3 gOpp;
-uniform vec4 gOrg;
-uniform vec3 gSun;
-varying vec4 vGlP;
-varying vec3 vGlN;
-vec4 glassRef(vec3 P, float hb, vec3 N0, float id, float oh){
-	vec3 V = normalize(P - cameraPosition), N = normalize(N0 + vec3(fract(id * 7.13) - 0.5, (fract(id * 5.31) - 0.5) * 0.7, fract(id * 3.71) - 0.5) * 0.035);
-	if (dot(V, N) > 0.0) N = -N;
-	vec3 R = reflect(V, N); float c = max(dot(R, N), 0.05), t = 20.0 / c;
-	vec2 q = P.xz + gOrg.xy + R.xz * t; float u = dot(q, vec2(N0.z, -N0.x)) / 11.0, h = hb + R.y * t, k = floor(u), f = u - k, r = fract(sin(k * 12.9898) * 43758.5453);
-	float H = oh * (0.8 + 0.45 * r) + (r > 0.45 ? oh * 0.22 * (1.0 - 2.0 * abs(f - 0.5)) : 0.0), w = 0.12 + 0.006 * t;
-	float s = max(smoothstep(H - w, H + w, h), smoothstep(0.9, 0.94, f) * 0.8);
-	vec2 hr = normalize(R.xz + vec2(1e-4)); vec3 hor = mix(gAnti, gHor, smoothstep(-0.3, 0.85, dot(hr, gSun.xy)));
-	vec3 sky = mix(hor, gTop, smoothstep(0.02, 0.62, R.y) * 0.8), op = gOpp * (0.72 + 0.6 * fract(r * 7.7)) * (0.86 + 0.14 * step(0.5, fract(h / 2.8)));
-	vec3 col = mix(mix(gOpp * 0.55, op, smoothstep(-0.6, 0.4, h)), sky, s);
-	return vec4(col, 0.15 + 0.62 * pow(1.0 - abs(dot(V, N)), 2.6));
-}
-`;
+// (V591, ユーザー: 鏡ではないので、空を映すか建物を映すかで色を決めるだけ決めて動かさない) each window either the sky's colour
+// or the houses' across, for good, whichever way it is seen: nothing worked out from the eye's place, no more than a mix a pixel
+const GLASS_U = { gHor:{ value:new THREE.Color() }, gAnti:{ value:new THREE.Color() }, gTop:{ value:new THREE.Color() }, gOpp:{ value:new THREE.Color() }, gOrg:{ value:new THREE.Vector4() }, gSun:{ value:new THREE.Vector3() }, gSky:{ value:new THREE.Color() } };
 function glassPatch(m, key = 'glass', set = ''){
   if (!FACADE_ON) return m;
-  shaderPatch(m, key, sh => { Object.assign(sh.uniforms, GLASS_U);
-    sh.vertexShader = 'varying vec4 vGlP;\nvarying vec3 vGlN;\n' + sh.vertexShader.replace('#include <project_vertex>', `{ ${WORLD_VTX}
-	#ifdef USE_INSTANCING
-	vGlP = vec4(lwP.xyz, lwP.y - (modelMatrix * vec4(instanceMatrix[3].xyz, 1.0)).y);
-	#else
-	vGlP = vec4(lwP.xyz, max(lwP.y - ${'0.0'}, 0.0));
-	#endif
-	vGlN = lwN; }
-	#include <project_vertex>`);
-    sh.fragmentShader = GLASS_FN + 'float gM = 0.0;\nfloat gId = 0.0;\nfloat gOH = 6.0;\nfloat gHb = -1.0;\n' + sh.fragmentShader.replace('#include <envmap_fragment>', `${set}
-	if (gM > 0.01){ vec4 gR = glassRef(vGlP.xyz, gHb < 0.0 ? vGlP.w : gHb, normalize(vGlN), gId, gOH); outgoingLight = mix(outgoingLight, gR.rgb, gR.a * min(gM, 1.0)); }
+  shaderPatch(m, key + 'F', sh => { sh.uniforms.gSky = GLASS_U.gSky; sh.uniforms.gOpp = GLASS_U.gOpp;
+    sh.fragmentShader = 'uniform vec3 gSky;\nuniform vec3 gOpp;\nfloat gM = 0.0;\nfloat gId = 0.0;\n' + sh.fragmentShader.replace('#include <envmap_fragment>', `${set}
+	outgoingLight = mix(outgoingLight, gId > 0.42 ? gSky : gOpp, gM * (0.13 + 0.13 * gId));
 	#include <envmap_fragment>`); });
   return m; }
 // a wall all of glass: mirroring wherever its picture is not its frame's near-white, more weakly (the rooms show)
 function glassAll(m){ return glassPatch(m, 'glassA', `	#ifdef USE_MAP
-	gM = 0.62 * (1.0 - smoothstep(0.80, 0.88, texture2D(map, vUv).r)); gOH = 9.0; gId = fract(floor((vGlP.x + gOrg.x) * 0.5 + (vGlP.z + gOrg.y) * 0.5) * 0.377);
+	gM = texture2D(map, vUv).r < 0.84 ? 0.62 : 0.0; gId = 0.8;
 	#endif`); }
 // the same for a picture painted elsewhere: its glass found by its colours (GLASS_INK) and marked in the picture's alpha
 // (a half: glass; the material opaque, so it shows nowhere else), read back by the shader. k: how strongly it mirrors
@@ -2970,7 +2947,7 @@ function glassKey(m, { k = 1, oh = 8, ink = null } = {}){
   if (n < D.length / 4 * 0.004) return m;
   x.putImageData(I, 0, 0); m.map.needsUpdate = true; m.userData.glassK = true;
   return glassPatch(m, 'glassK' + k + '_' + oh, `	#ifdef USE_MAP
-	gM = (1.0 - texture2D(map, vUv).a) * 2.0 * ${k.toFixed(2)}; gOH = ${oh.toFixed(1)}; gId = fract(floor((vGlP.x + gOrg.x) * 0.37 + (vGlP.z + gOrg.y) * 0.41) * 0.377); diffuseColor.a = 1.0;
+	gM = (1.0 - texture2D(map, vUv).a) * 2.0 * ${k.toFixed(2)}; gId = 0.7; diffuseColor.a = 1.0;
 	#endif`); }
 // flat roofs: the wall colour, a little darker and greyer (the top 3 rows of a 256-high facade, see G.bld)
 const ROOF_TONE = '#bdbab3';
@@ -3112,7 +3089,7 @@ function houseAtlas(){
       if (FACADE_ON) houseTouch(x, m, t, f);
       x.fillStyle = '#ffffff'; x.fillRect(0, 0, HF, 3); m.fillStyle = '#000000'; m.fillRect(0, 0, HF, 3); x.restore(); m.restore();
       for (const w of W) wins[t].push([f, ...w]); } }
-  const tex = new THREE.CanvasTexture(c); tex.anisotropy = FACADE_ON ? 8 : 4;
+  const tex = new THREE.CanvasTexture(c); tex.anisotropy = 4;
   const mask = new THREE.CanvasTexture(mc); mask.anisotropy = 4;
   return { tex, mask, wins };
 }
@@ -3133,7 +3110,7 @@ function houseAtlasMat(m){
 	gM = hM.g;
 	if (gM > 0.02){ float hf = floor(vHR.x * 4.0) + 4.0 * step(0.5, vHR.y), a = fract(sin(vHR.z * 91.7 + hf * 17.3) * 437.58), b = fract(a * 13.7), e = hM.b / max(hM.g, 0.05);   // (a: how the curtains are drawn, e: 0–1 across the window)
 	  gId = fract(vHR.z * 3.1 + hf * 0.31);
-	  float cv = a < 0.3 ? 1.0 : a < 0.72 ? 1.0 - smoothstep(0.0, 0.03, min(e, 1.0 - e) - 0.10 - 0.14 * b) : 0.0, fo = 0.94 + 0.06 * sin(e * 74.0) * (1.0 - smoothstep(0.02, 0.06, fwidth(e)));
+	  float cv = a < 0.3 ? 1.0 : a < 0.72 ? 1.0 - smoothstep(0.0, 0.03, min(e, 1.0 - e) - 0.10 - 0.14 * b) : 0.0, fo = 0.94;
 	  vec3 cc = b < 0.62 ? vec3(0.80, 0.79, 0.74) : b < 0.8 ? vec3(0.66, 0.58, 0.44) : vec3(0.50, 0.56, 0.60);
 	  diffuseColor.rgb = mix(diffuseColor.rgb, cc * fo * (0.25 + 2.4 * diffuseColor.g), cv * 0.8 * gM); }`)
       
@@ -3706,7 +3683,7 @@ const BLD_ATLAS = (() => {
     cell(7, BLD_GFR, 8, G, p => {   // a shop open right across: its sign band, the shutter's box, the inside plain grey, lit after dark (ユーザー)
       p.W(0.85, 0, 0, 8, G); p.S(1, 0.15, 0.25, 7.7, 0.6, 2); p.R('#5d605f', 0.15, 0.9, 7.7, 0.35);
       p.R('#5b5e61', 0.3, 1.25, 7.4, G - 1.25, 3); p.R('#4d5053', 0.3, 1.25, 7.4, 0.12); }); }   // (V96: about as dark as the glass shop's glass)
-  const tex = c => { const t = new THREE.CanvasTexture(c); t.anisotropy = FACADE_ON ? 8 : 4; return t; };
+  const tex = c => { const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; };
   return { day:tex(A.day), mask:tex(A.mask), lit:tex(A.lit) };
 })();
 // the walls' shader. Vertex: the face's frame in metres (vB: across from its left as seen from outside, up from the
@@ -3797,13 +3774,12 @@ function bldAtlasMat(m, curved){
 #endif
 ` + (!FACADE_ON ? '' : `
 	if (vBI.w < 0.5){
-	  gM = bM.b; gHb = vB.y; gId = bId; gOH = clamp(vB.w * 0.75, 7.0, 17.0);
+	  gM = bM.b; gId = bId;
 	  if (gM > 0.02 && bUp > 0.5){ float a = fract(bId * 71.3), dr = a < 0.42 ? 0.0 : a < 0.7 ? 0.22 : a < 0.86 ? 0.5 : 1.0, bl = smoothstep(-0.01, 0.01, bLy - (0.74 - 0.5 * dr)) * step(0.01, dr);
-	    float sl = 0.88 + 0.12 * step(0.5, fract(bLy * 42.0)) * (1.0 - smoothstep(0.2, 0.5, fwidth(bLy) * 42.0));
+	    float sl = 0.94;
 	    diffuseColor.rgb = mix(diffuseColor.rgb * (0.62 + 0.5 * fract(bId * 13.1)), vec3(0.60, 0.61, 0.58) * sl, bl * gM * 0.85); }
 	  // (dirt: streaks down from the roof's edge, the foot of the wall)
-	  float kd = floor(vB.x * 1.7), fd = fract(vB.x * 1.7), sd = mix(bH1(kd + vBI.y * 71.0), bH1(kd + 1.0 + vBI.y * 71.0), fd * fd * (3.0 - 2.0 * fd));
-	  diffuseColor.rgb *= 1.0 - (1.0 - gM) * (0.2 * sd * exp(-(vB.w - vB.y) / (0.6 + 3.2 * sd)) + 0.13 * exp(-vB.y / 0.5)); }`))
+	  diffuseColor.rgb *= 1.0 - (1.0 - gM) * (0.10 * max(0.0, 1.0 - (vB.w - vB.y) * 0.45) + 0.12 * max(0.0, 1.0 - vB.y)); }`))
       // (by day, with no emissive, the lit texture not read at all)
       .replace('#include <emissivemap_fragment>', `vec4 bL = totalEmissiveRadiance.r + totalEmissiveRadiance.g + totalEmissiveRadiance.b > 0.0 ? ${look('emissiveMap')} : vec4(0.0);
 	vec3 bWin = bWarm > 0.5 && bWarm < 1.5 ? vec3(1.0, 0.82, 0.54) : vec3(0.9, 0.95, 1.0);
@@ -4191,7 +4167,7 @@ function tbPack(types){
     T.at = [px / S, 1 - (py + h) / S, w / S, h / S]; T.endW = T.spec.endW;
     px += w + 2 * G8; row = Math.max(row, h); }
   const m = phong('#ffffff'); m.map = new THREE.CanvasTexture(day); m.emissiveMap = new THREE.CanvasTexture(lit); m.map.anisotropy = m.emissiveMap.anisotropy = 4;
-  m.emissive.set(GLOW.night ? '#ffffff' : '#000000'); tbAtlasMat(m); cityGlowMat(m); nightMats.push([m, '#ffffff']); TB_MAT = glassPatch(m, 'glassT', `	gM = (1.0 - ${renderer.capabilities.isWebGL2 ? 'textureGrad( map, tbUv, tbGx, tbGy )' : 'texture2D( map, tbUv )'}.a) * 2.0; gHb = vGlP.w; gOH = 7.0; gId = fract(floor(tbL.x * 2.0) * 0.377 + floor(tbL.y * 2.0) * 0.61); diffuseColor.a = 1.0;`);
+  m.emissive.set(GLOW.night ? '#ffffff' : '#000000'); tbAtlasMat(m); cityGlowMat(m); nightMats.push([m, '#ffffff']); TB_MAT = glassPatch(m, 'glassT', `	gM = (1.0 - ${renderer.capabilities.isWebGL2 ? 'textureGrad( map, tbUv, tbGx, tbGy )' : 'texture2D( map, tbUv )'}.a) * 2.0; gId = fract(floor(tbL.x * 2.0) * 0.377 + floor(tbL.y * 2.0) * 0.61); diffuseColor.a = 1.0;`);
 }
 // the walls' box, base at y 0, each face marked (tbFace: front 0, back 1, ends 2, top and bottom 3), a chunk's own copy
 // to carry tbRep
@@ -5218,8 +5194,8 @@ function lawnPatch(m){
   shaderPatch(m, 'lawn', sh => { sh.uniforms.uLawnT = { value:LAWN_TEX };
     sh.vertexShader = 'attribute vec2 aLawn;\nvarying vec2 vLawn;\nvarying vec2 vLawnP;\n' + sh.vertexShader.replace('#include <project_vertex>', '#include <project_vertex>\n\tvLawn = aLawn; vLawnP = (modelMatrix * vec4(transformed, 1.0)).xz;');
     sh.fragmentShader = 'uniform sampler2D uLawnT;\nvarying vec2 vLawn;\nvarying vec2 vLawnP;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-	{ float f = texture2D(uLawnT, vLawnP * 0.85).r - 0.5; vec3 a = texture2D(uLawnT, mat2(0.8, 0.6, -0.6, 0.8) * vLawnP * 0.071).rgb - 0.5, b = texture2D(uLawnT, mat2(0.43, -0.903, 0.903, 0.43) * vLawnP * 0.0137 + 0.31).rgb - 0.5;
-	  float k = (1.0 + 0.95 * f) * (1.0 + 0.17 * a.g + 0.15 * a.b) * (1.0 + 0.22 * b.g), st = smoothstep(-0.06, 0.4, 0.45 * a.g + 0.75 * b.g + 0.3 * a.b + 0.25 * f) * vLawn.y;
+	if (vLawn.x > 0.002){ float f = texture2D(uLawnT, vLawnP * 0.85).r - 0.5; vec3 a = texture2D(uLawnT, mat2(0.8, 0.6, -0.6, 0.8) * vLawnP * 0.029).rgb - 0.5;
+	  float k = (1.0 + 0.95 * f) * (1.0 + 0.17 * a.g + 0.10 * a.b), st = clamp((0.7 * a.g + 0.3 * a.b + 0.25 * f + 0.02) * 2.4, 0.0, 1.0) * vLawn.y;
 	  diffuseColor.rgb *= mix(vec3(1.0), k * mix(vec3(1.0), vec3(1.34, 1.1, 0.9), 0.26 * st), vLawn.x); }`); });
   return m;
 }
@@ -5954,9 +5930,11 @@ function updateFar(){
   if (!LIGHT_ON) return; const z = Math.tan(camera.fov * Math.PI / 360) / 0.5, C = camera.position;   // (z: a narrower view brings it all nearer)
   for (const g of chunks.values()){
     let L = g.userData.farSets; if (!L){ L = g.userData.farSets = []; g.traverse(m => { if (!m.isInstancedMesh || !m.userData.ibox) return;
+      if (m.userData.detail){ (g.userData.details || (g.userData.details = [])).push(m); return; }
       const t = m.geometry === G.sleeper ? 's' : m.geometry.userData.carSet ? 'v' : m.material === FIELD_MAT ? 'f' : ''; if (!t) return;
       m.userData.farT = t; m.userData.farK = 0; if (t === 'f') m.userData.nearIdx = m.geometry.index; L.push([m, t === 's' ? FAR_R.slp : t === 'v' ? FAR_R.veh : FAR_R.field]); }); }
     for (const [m, R] of L) farSet(m, _box.copy(m.userData.ibox).translate(g.position).distanceToPoint(C) * z > R ? 1 : 0);
+    if (g.userData.details) for (const m of g.userData.details) m.visible = _box.copy(m.userData.ibox).translate(g.position).distanceToPoint(C) * z < 130;
     if (g.userData.parked) for (const c of g.userData.parked) carLod(c, Math.hypot(c.position.x + g.position.x - C.x, c.position.z + g.position.z - C.z) * z); }
   if (TR.on) for (const tr of TR.trips) if (tr.cars && !tr.player) for (const c of tr.cars) carLod(c, Math.hypot(c.position.x - C.x, c.position.z - C.z) * z);
 }
@@ -6014,38 +5992,33 @@ const roadTex = () => { if (ROAD_U.rTex.value) return; const Z = 512, c = docume
   // (R: stones, pale and dark, 1–3 px, in the binder)
   for (let i = 0; i < 26000; i++){ const X = r() * Z | 0, Y = r() * Z | 0, k = r() < 0.55 ? 0.62 + 0.38 * r() : 0.42 * r(), w = 1 + (r() * 2.4 | 0), h = 1 + (r() * 2.4 | 0); for (let a = 0; a < w; a++) for (let b = 0; b < h; b++) gr[(Y + b) % Z * Z + (X + a) % Z] = k; }
   for (let i = 0; i < Z * Z; i++){ const u = (i % Z) / Z, v = (i / Z | 0) / Z, m = A[0](u, v) * 0.4 + A[1](u, v) * 0.3 + A[2](u, v) * 0.2 + A[3](u, v) * 0.1; D[i * 4] = gr[i] * 255; D[i * 4 + 1] = Math.max(0, Math.min(255, ((m - 0.5) * 1.9 + 0.5) * 255)); D[i * 4 + 2] = 0; D[i * 4 + 3] = 255; }
-  x.putImageData(I, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; ROAD_U.rTex.value = t; };
+  x.putImageData(I, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 4; ROAD_U.rTex.value = t; };
 // (box: the instances' own x is across the road)
 function roadPatch(m, box){ if (!ROAD_ON) return m; roadTex();
   shaderPatch(m, box ? 'roadB' : 'road', sh => { Object.assign(sh.uniforms, ROAD_U);
-    sh.vertexShader = (box ? '' : 'attribute vec3 aRd;\n') + 'varying vec3 vRdP;\nvarying vec3 vRd;\nvarying vec3 vRdC;\n' + sh.vertexShader.replace('#include <project_vertex>', `{ ${WORLD_VTX}
-	vRdP = lwP.xyz;
-	vRdC = vec3(-1.0);
+    sh.vertexShader = (box ? '' : 'attribute vec3 aRd;\n') + 'uniform vec3 diffuse;\nuniform vec2 rOrg;\nvarying vec4 vRdU;\nvarying vec4 vRd;\n' + sh.vertexShader.replace('#include <project_vertex>', `{ ${WORLD_VTX}
+	vec3 c0 = diffuse;
 	#ifdef USE_COLOR
-	vRdC = color;
+	c0 = color;
 	#endif
 	#ifdef USE_INSTANCING_COLOR
-	vRdC = instanceColor;
+	c0 = instanceColor;
 	#endif
-	${box ? 'float rw = length(instanceMatrix[0].xyz); vRd = vec3(position.x * rw, rw * 0.5, 1.0);' : 'vRd = aRd;'} }
+	float mx = max(c0.r, max(c0.g, c0.b)), mn = min(c0.r, min(c0.g, c0.b));
+	vec2 p = lwP.xz + rOrg; vRdU = vec4(p / 1.9, vec2(0.6 * p.x + 0.8 * p.y, 0.6 * p.y - 0.8 * p.x) / 17.0);
+	vRd = vec4(${box ? 'position.x * length(instanceMatrix[0].xyz), length(instanceMatrix[0].xyz) * 0.5, 1.0' : 'aRd'}, lwN.y < 0.6 ? 0.0 : mx < 0.42 && mn > 0.17 && mx - mn < 0.06 ? 1.0 : distance(c0, vec3(0.635, 0.604, 0.514)) < 0.02 ? 2.0 : 0.0); }
 	#include <project_vertex>`);
-    sh.fragmentShader = 'uniform vec2 rOrg;\nuniform sampler2D rTex;\nvarying vec3 vRdP;\nvarying vec3 vRd;\nvarying vec3 vRdC;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
-	{ vec3 c0 = vRdC.r < -0.5 ? diffuse : vRdC; float mx = max(c0.r, max(c0.g, c0.b)), mn = min(c0.r, min(c0.g, c0.b));
-	  bool asp = mx < 0.42 && mn > 0.17 && mx - mn < 0.06, grv = distance(c0, vec3(0.635, 0.604, 0.514)) < 0.02;
-	  if (asp || grv){ vec3 rn = normalize(cross(dFdx(vRdP), dFdy(vRdP))); if (abs(rn.y) > 0.6){
-	    vec2 p = vRdP.xz + rOrg; float gA = texture2D(rTex, p / 1.9).r, gB = texture2D(rTex, mat2(0.8, -0.6, 0.6, 0.8) * p / 4.7).r, t1 = texture2D(rTex, p / 31.0).g, t2 = texture2D(rTex, mat2(0.6, 0.8, -0.8, 0.6) * p / 9.3).g;
-	    float hw = vRd.y, ax = abs(vRd.x), ed = hw - ax, fx = fwidth(vRd.x), L;
-	    if (asp){ L = 1.0 + (gA - 0.5) * 0.30 + (gB - 0.5) * 0.16 + (t1 - 0.5) * 0.20 + (t2 - 0.5) * 0.12;
-	      vec3 tint = vec3(1.0);
-	      if (hw > 1.4){ float c = hw > 2.9 ? abs(ax - hw * 0.5) : ax, w = abs(c - 0.74); L += 0.055 * (1.0 - smoothstep(0.12, 0.42, w)) - 0.035 * (1.0 - smoothstep(0.1, 0.5, c));   // (worn paler where the wheels run, a drip line between)
-	        float sd = (1.0 - smoothstep(0.03, 0.10 + 0.55 * t2, ed)) * vRd.z; tint = mix(tint, vec3(1.32, 1.25, 1.10), sd * 0.62);
-	      }
-	      diffuseColor.rgb *= L * tint; }
-	    else { L = 1.0 + (gA - 0.5) * 0.42 + (gB - 0.5) * 0.30 + (t1 - 0.5) * 0.18; vec3 g = vec3(1.0);
-	      if (hw > 0.8){ float w = abs(ax - 0.72), tr = 1.0 - smoothstep(0.10, 0.40, w + (t2 - 0.5) * 0.22); g = mix(g, vec3(0.86, 0.80, 0.72), tr * 0.75); L = mix(L, 1.0 + (L - 1.0) * 0.45, tr);
-	        float gm = (1.0 - smoothstep(0.10, 0.34, ax + (t2 - 0.5) * 0.5)) * smoothstep(0.36, 0.60, t1 * 0.5 + gB * 0.5), ge = 1.0 - smoothstep(0.05, 0.62, ed + (t2 - 0.5) * 0.9 + (gB - 0.5) * 0.3);
-	        g = mix(g, vec3(0.70, 0.80, 0.42) * (0.75 + 0.6 * gA), clamp(max(gm * 0.75, ge), 0.0, 1.0) * 0.9); }
-	      diffuseColor.rgb *= L * g; } } } }`); });
+    sh.fragmentShader = 'uniform sampler2D rTex;\nvarying vec4 vRdU;\nvarying vec4 vRd;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+	if (vRd.w > 0.5){ float gA = texture2D(rTex, vRdU.xy).r, t1 = texture2D(rTex, vRdU.zw).g, hw = vRd.y, ax = abs(vRd.x), ed = hw - ax;
+	  if (vRd.w < 1.5){ float L = 0.74 + gA * 0.38 + t1 * 0.14; vec3 tint = vec3(1.0);
+	    if (hw > 1.4){ float c = hw > 2.9 ? abs(ax - hw * 0.5) : ax; L += 0.055 * clamp(1.4 - abs(c - 0.74) * 3.33, 0.0, 1.0) - 0.035 * clamp(1.25 - c * 2.5, 0.0, 1.0);   // (worn paler where the wheels run, a drip line between)
+	      tint += vec3(0.20, 0.155, 0.062) * (clamp(1.0 - ed / (0.12 + 0.5 * t1), 0.0, 1.0) * vRd.z); }
+	    diffuseColor.rgb *= L * tint; }
+	  else { float L = 1.0 + (gA - 0.5) * 0.6 + (t1 - 0.5) * 0.18; vec3 g = vec3(1.0);
+	    if (hw > 0.8){ float tr = clamp(1.33 - (abs(ax - 0.72) + (t1 - 0.5) * 0.22) * 3.33, 0.0, 1.0); g = mix(g, vec3(0.86, 0.80, 0.72), tr * 0.75); L = mix(L, 1.0 + (L - 1.0) * 0.45, tr);
+	      float gm = clamp(1.42 - (ax + (t1 - 0.5) * 0.5) * 4.17, 0.0, 1.0) * clamp((t1 * 0.5 + gA * 0.5 - 0.36) * 4.17, 0.0, 1.0), ge = 1.0 - clamp((ed + (t1 - 0.5) * 0.9 + (gA - 0.5) * 0.3 - 0.05) * 1.75, 0.0, 1.0);
+	      g = mix(g, vec3(0.70, 0.80, 0.42) * (0.75 + 0.6 * gA), max(gm * 0.75, ge) * 0.9); }
+	    diffuseColor.rgb *= L * g; } }`); });
   return m; }
 M.roadI = ROAD_ON ? M.inst.clone() : M.inst; if (ROAD_ON){ lampWashMat(M.roadI); M.roadI.userData.keepHooks = true; roadPatch(M.roadI, true); roadPatch(M.via); roadPatch(M.xroad); roadPatch(M.asphalt); M.asphalt.userData.keepHooks = true; }
 // (FACADE, ユーザー: 屋根のディテールアップ) the roofs' covering, by the house (its size and way round): tiles (瓦: rows 26 cm,
@@ -6075,7 +6048,28 @@ function roofPatch(m){ if (!FACADE_ON) return m;
 	    L *= 1.0 + 0.05 * (n1 - 0.5) * (1.0 - smoothstep(0.2, 0.6, fu)) - 0.10 * smoothstep(0.35, 1.0, sin(u * 0.83 + k * 40.0) * sin(u * 2.17 + v * 0.35 + k * 9.0));
 	    diffuseColor.rgb *= L; } }`); });
   return m; }
-const ROOF_MAT = FACADE_ON ? roofPatch(lampWashMat(M.inst.userData.roofC = M.inst.clone()) || M.inst.userData.roofC) : M.inst; ROOF_MAT.userData.keepHooks = true; delete M.inst.userData.roofC; roofPatch(M.stnRoof);
+// (the picture: how light each covering is, 0.4 taken off; red 12 × 12 tiles, green 4 × 16 slates, blue 8 seams)
+const ROOF_TEX = FACADE_ON ? (() => { const Z = 512, D = new Uint8Array(Z * Z * 4), r = mulberry32(6121), rnd = Array.from({ length:512 }, r), ss = (a, b, x) => { const t = Math.max(0, Math.min(1, (x - a) / (b - a))); return t * t * (3 - 2 * t); }, TP = Math.PI * 2;
+  for (let j = 0; j < Z; j++) for (let i = 0; i < Z; i++){ const u = (i + 0.5) / Z, v = (j + 0.5) / Z, w = 1 - 0.07 * ss(0.3, 1, Math.sin(TP * (u + 0.2)) * Math.sin(TP * (2 * u + v))), n = (a, b, k) => rnd[(a * 31 + b * 17 + k) % 512] - 0.5;
+    const a = u * 12, b = v * 12, A = a % 1, B = b % 1, L0 = 1 + 0.16 * Math.sin(A * TP) - 0.16 * ss(0.82, 1, Math.abs(2 * A - 1)) + 0.10 * (0.5 - B) - 0.34 * ss(0.86, 0.95, B) + 0.1 * n(a | 0, b | 0, 3);
+    const d = v * 16, E = d % 1, c = (u * 4 + 0.5 * ((d | 0) % 2)) % 4, L1 = 1 + 0.05 * (0.5 - E) - 0.26 * ss(0.8, 0.92, E) - (c % 1 < 0.016 ? 0.2 : 0) + 0.14 * n(c | 0, d | 0, 91);
+    const e = u * 8 % 1, L2 = 1 + 0.22 * ss(0.86, 0.9, e) * (1 - ss(0.93, 0.95, e)) - 0.26 * ss(0.95, 0.97, e), k = (j * Z + i) * 4; [L0, L1, L2].forEach((L, q) => { D[k + q] = Math.max(0, Math.min(255, (L * w - 0.4) * 255)); }); D[k + 3] = 255; }
+  const t = new THREE.DataTexture(D, Z, Z, THREE.RGBAFormat); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.anisotropy = 4; t.needsUpdate = true; return t; })() : null;
+function roofPic(m){ if (!FACADE_ON) return m;
+  shaderPatch(m, 'roofP', sh => { sh.uniforms.rfT = { value:ROOF_TEX };
+    sh.vertexShader = 'attribute vec3 aFn;\nvarying vec4 vRk;\nvarying vec4 vRu;\n' + sh.vertexShader.replace('#include <project_vertex>', `{ mat4 rM = modelMatrix * instanceMatrix; vec3 sq = vec3(dot(rM[0].xyz, rM[0].xyz), dot(rM[1].xyz, rM[1].xyz), dot(rM[2].xyz, rM[2].xyz)), rN = normalize(mat3(rM) * (aFn / sq)), p = mat3(rM) * position;
+	float k = fract(length(rM[0].xyz) * 17.31 + length(rM[2].xyz) * 11.17 + abs(rM[0].x) * 0.37);
+	vRk = vec4(0.0, 0.0, 0.0, 1.0); vRu = vec4(0.0, 0.0, position.y, 0.0);
+	if (rN.y > 0.3 && rN.y < 0.995){ vec3 e = normalize(cross(vec3(0.0, 1.0, 0.0), rN)), up = cross(rN, e); vec2 q = vec2(dot(p, e), dot(p, up));
+	  if (k < 0.42){ vRk = vec4(1.0, 0.0, 0.0, 0.4); vRu.xy = q / vec2(3.18, 3.12); } else if (k < 0.8){ vRk = vec4(0.0, 1.0, 0.0, 0.4); vRu.xy = q / vec2(3.64, 2.88); } else { vRk = vec4(0.0, 0.0, 1.0, 0.4); vRu.xy = q / vec2(3.36, 7.0); } }
+	else if (rN.y < -0.3) vRu.w = 3.0; else vRu.w = fract(k * 7.0) > 0.5 ? 2.0 : 1.0; }
+	#include <project_vertex>`);
+    sh.fragmentShader = 'uniform sampler2D rfT;\nvarying vec4 vRk;\nvarying vec4 vRu;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+	{ float L = vRk.w + dot(texture2D(rfT, vRu.xy).rgb, vRk.rgb);
+	  if (vRu.z < -0.0005) diffuseColor.rgb = vRu.w > 2.5 ? vec3(0.50, 0.48, 0.45) : vRu.z < -0.042 ? vec3(0.42, 0.40, 0.37) : vRu.w > 1.5 ? vec3(0.27, 0.25, 0.24) : vec3(0.60, 0.59, 0.56);
+	  else diffuseColor.rgb *= L; }`); });
+  return m; }
+const ROOF_MAT = FACADE_ON ? roofPic(lampWashMat(M.inst.userData.roofC = M.inst.clone()) || M.inst.userData.roofC) : M.inst; ROOF_MAT.userData.keepHooks = true; delete M.inst.userData.roofC; roofPatch(M.stnRoof);
 // ---- (V198, 自動車のディテールアップ) the cars' body: one shape for five kinds — セダン 0, コンパクト 1, 軽のトール
 // ワゴン 2, ミニバン 3, 軽トラ 4 — the same points in the same order, each kind's places in its own attribute (position,
 // posK1..posK4), the instance's kind (vKind) picking them in the vertex shader: one draw for all of a set's cars.
@@ -10073,11 +10067,11 @@ let PW_MAT = null, PF_MAT = null, AC_MAT = null, AC_GEO = null;
 function plotWallMat(){
   if (PW_MAT) return PW_MAT; const c = document.createElement('canvas'); c.width = 1024; c.height = 2048; const x = c.getContext('2d');
   PW_KINDS.forEach((k, i) => { const p = WALLART.make(k); x.drawImage(p, 0, 0, 1024, 512, 0, i * 409, 1024, 409); x.drawImage(p, 0, 0, 1024, 2, 0, i * 409, 1024, 6); });
-  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8;
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4;
   PW_MAT = new THREE.MeshPhongMaterial({ map:t, vertexColors:true, specular:0, shininess:0 }); lampWashMat(PW_MAT); return PW_MAT; }
 function plotFenceMat(){
   if (PF_MAT) return PF_MAT; const c = document.createElement('canvas'); c.width = 512; c.height = 512; const x = c.getContext('2d'); x.drawImage(WALLART.fence('bars'), 0, 0, 384, 256, 0, 0, 512, 256); x.drawImage(WALLART.fence('mesh'), 0, 0, 384, 256, 0, 256, 512, 256);
-  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 8;
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.anisotropy = 4;
   PF_MAT = new THREE.MeshPhongMaterial({ map:t, transparent:true, alphaTest:0.05, depthWrite:true, side:THREE.DoubleSide, specular:0, shininess:0, color:'#b8b8b4' }); shaderPatch(PF_MAT, 'pfence', sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\nnormal = normalize(vNormal); geometryNormal = normal;'); }); lampWashMat(PF_MAT); return PF_MAT; }
 // an air conditioner's outdoor unit, 0.8 × 0.6 × 0.3 m, its front +z
 function acKit(cap){
@@ -10152,10 +10146,13 @@ function buildPlots(g, s0, s1, o, HS, PADS, blockedAt){
       else for (const [a, b] of [[h.pa, h.a], [h.b, h.pb]]) sheet('pgravel', sg, a, b, F ? h.n : Math.max(8, h.n + 0.6), h.f, 0.86); });
     }
   // the houses' own: footing, steps, gutters and downpipes, air conditioners — every two-storey house of the stretch
-  for (const h of R) if (h.hir < 0){ const cs = Math.cos(h.yaw), sn = Math.sin(h.yaw), X = (lx, lz) => [h.x + lx * cs + lz * sn, h.z - lx * sn + lz * cs], bx = (lx, y, lz, w, hh, d, c) => { const [x, z] = X(lx, lz); put(K, x, h.y + y, z, h.yaw, w, hh, d, c); }, W = h.W / 2, D = h.D / 2, near = h.n < 24;
+  // (V591: the thin parts by 100 m of the line, drawn only within DETAIL_FAR: updateFar)
+  const KD = {}; let KT = K;
+  for (const h of R) if (h.hir < 0){ KT = K; const cs = Math.cos(h.yaw), sn = Math.sin(h.yaw), X = (lx, lz) => [h.x + lx * cs + lz * sn, h.z - lx * sn + lz * cs], bx = (lx, y, lz, w, hh, d, c) => { const [x, z] = X(lx, lz); put(KT, x, h.y + y, z, h.yaw, w, hh, d, c); }, W = h.W / 2, D = h.D / 2, near = h.n < 24;
     bx(0, -h.F - 0.35, 0, h.W - 0.06, h.F + 0.35, h.D - 0.06, '#8d8b84');
     const dx = h.fl * 0.297 * h.W; for (const [q, l] of [[h.F / 2, 0.72], [h.F - 0.02, 0.36]]) bx(dx, -h.F - 0.2, D + l / 2 - 0.05, 1.35, q + 0.2, l + 0.1, '#a5a29a');
     if (!near) continue;
+    { const i = Math.floor(h.s / 100); KT = KD[i] || (KD[i] = inst(G.boxB, M.inst, 1500)); KT.userData.noCast = true; KT.userData.detail = true; }
     const gc = ['#e2e0d8', '#5a4c42', '#8f9294', '#3f3d3b'][Math.floor(H1(h, 20) * 4)], hipd = houseHipAt(h.s, h.d), E = 0.4, ye = h.hh - 0.02;
     for (const e of [-1, 1]) bx(0, ye - 0.1, e * (D + E + 0.05), h.W + 2 * E, 0.11, 0.11, gc); if (hipd) for (const e of [-1, 1]) bx(e * (W + E + 0.05), ye - 0.1, 0, 0.11, 0.11, h.D + 2 * E + 0.2, gc);
     for (const [ex, ez] of [[-1, 1], [1, -1]]){ bx(ex * (W - 0.12), -h.F + 0.02, ez * (D + 0.06), 0.075, h.hh + h.F - 0.42, 0.075, gc); bx(ex * (W - 0.12), ye - 0.42, ez * (D + 0.06 + (E - 0.01) / 2), 0.07, 0.07, E, gc); bx(ex * (W - 0.12), ye - 0.4, ez * (D + E + 0.05), 0.07, 0.33, 0.07, gc); }
@@ -10166,7 +10163,7 @@ function buildPlots(g, s0, s1, o, HS, PADS, blockedAt){
   const mesh = (p, n, u, c, i, mat, cast) => { if (!i.length) return; const q = new THREE.BufferGeometry(); q.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); q.setAttribute('normal', new THREE.Float32BufferAttribute(n, 3)); q.setAttribute('uv', new THREE.Float32BufferAttribute(u, 2)); if (c) q.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); q.setIndex(i); q.userData.shared = false; const m = new THREE.Mesh(q, mat); m.castShadow = cast; m.receiveShadow = true; if (!cast) m.userData.noCast = true; m.userData.plot = true; g.add(m); };
   mesh(P, N, U, C, I, plotWallMat(), true); mesh(FP, FN, FU, null, FI, plotFenceMat(), false); for (const k in GR) mesh(GR[k].p, GR[k].n, GR[k].u, GR[k].c, GR[k].i, lotMat(k), false);
   if (window.__WALLLOG) window.__WALLLOG.push([Math.round(s0), R.length, K.count, AC.count, P.length / 3, FP.length / 3]);
-  for (const m of [K, AC]) if (m.count){ m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; g.add(m); } else m.dispose();
+  for (const m of [K, AC, ...Object.values(KD)]) if (m.count){ m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; g.add(m); } else m.dispose();
 }
 function* buildScenery(g, s0, s1, o, rng){
   const HS = [], PADS = [], YT = [];   // (the houses, their parking pads and the trees there, for buildPlots, yardBeds)
