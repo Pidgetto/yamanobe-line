@@ -2504,12 +2504,12 @@ const PFD = { mats:null, get(){ if (this.mats) return this.mats; const R = mulbe
   /* (greys about 205 only: each band's colour is in the vertices, so the lines stay sharp far off) */
   const gr = g => `rgb(${g},${g},${g})`; f.fillStyle = gr(205); f.fillRect(0, 0, 1024, 1024);
   speck(f, 0, 1.1 * V, 1024, 1024, 26000, () => { const g = 165 + R() * 85 | 0; return `rgba(${g},${g},${g},0.5)`; });
-  speck(f, 0, 0.21 * V, 1024, 0.59 * V, 5000, () => { const g = 180 + R() * 50 | 0; return `rgba(${g},${g},${g},0.5)`; });
-  for (let k = 0; k < 4; k++) for (let i = 0; i < 13; i++) for (let r = 0; r < 2; r++){ const x = (k * 1.2 + 0.09 + i * 0.082) * U, y = (0.29 + r * 0.24) * V; f.fillStyle = gr(142); f.fillRect(x, y, 0.026 * U, 0.17 * V); f.fillStyle = gr(224); f.fillRect(x + 0.026 * U, y, 1.5, 0.17 * V); }
+  speck(f, 0, 0.21 * V, 1024, 0.59 * V, 5000, () => { const g = 194 + R() * 22 | 0; return `rgba(${g},${g},${g},0.5)`; });
+  for (let k = 0; k < 4; k++) for (let i = 0; i < 13; i++) for (let r = 0; r < 2; r++){ const x = (k * 1.2 + 0.09 + i * 0.082) * U, y = (0.29 + r * 0.24) * V; f.fillStyle = gr(178); f.fillRect(x, y, 0.026 * U, 0.17 * V); f.fillStyle = gr(212); f.fillRect(x + 0.026 * U, y, 1.5, 0.17 * V); }
   const blot = (x, W, y0, y1, n, r0, r1, a) => { for (let i = 0; i < n; i++){ const cx = R() * W, cy = y0 + R() * (y1 - y0), q = r0 + R() * (r1 - r0), up = R() < 0.5 ? '255,255,255' : '40,40,40'; for (const ox of [-W, 0, W]){ const gd = x.createRadialGradient(cx + ox, cy, 0, cx + ox, cy, q); gd.addColorStop(0, `rgba(${up},${a})`); gd.addColorStop(1, `rgba(${up},0)`); x.fillStyle = gd; x.fillRect(cx + ox - q, Math.max(y0, cy - q), 2 * q, Math.min(y1, cy + q) - Math.max(y0, cy - q)); } } };
-  this.blot = blot; blot(f, 1024, 1.1 * V, 1024, 90, 40, 150, 0.032); blot(f, 1024, 0, 0.8 * V, 26, 20, 80, 0.10);
-  for (let k = 0; k < 4; k++){ const t = [0.09, 0, 0.13, 0.05][k]; f.fillStyle = `rgba(30,30,30,${t})`; f.fillRect(k * 1.2 * U, 0, 1.2 * U, 0.8 * V); }
-  speck(f, 0, 0.09 * V, 1024, 0.12 * V, 420, () => `rgba(120,120,118,${0.15 + R() * 0.35})`);
+  this.blot = blot; blot(f, 1024, 1.1 * V, 1024, 90, 40, 150, 0.032); blot(f, 1024, 0, 0.8 * V, 26, 20, 80, 0.015);
+  for (let k = 0; k < 4; k++){ const t = [0.08, 0.06, 0.09, 0.07][k]; f.fillStyle = `rgba(30,30,30,${t})`; f.fillRect(k * 1.2 * U, 0, 1.2 * U, 0.8 * V); }
+  speck(f, 0, 0.09 * V, 1024, 0.12 * V, 420, () => `rgba(120,120,118,${0.05 + R() * 0.12})`);
   f.fillStyle = gr(130); for (let k = 0; k < 4; k++) f.fillRect(k * 1.2 * U, 0, 2.5, 0.8 * V);
   for (let k = 0; k < 16; k++){ const x0 = k * 0.3 * U, y0 = 0.8 * V, w = 0.3 * U, h = 0.3 * V; f.fillStyle = gr(198 + R() * 14 | 0); f.fillRect(x0, y0, w, h);
     for (let a = 0; a < 5; a++) for (let b = 0; b < 5; b++){ const x = x0 + (a + 0.5) * w / 5, y = y0 + (b + 0.5) * h / 5; f.fillStyle = 'rgba(110,110,110,0.55)'; f.beginPath(); f.arc(x + 1, y + 1.2, 3.9, 0, 7); f.fill(); f.fillStyle = gr(238); f.beginPath(); f.arc(x, y, 3.3, 0, 7); f.fill(); }
@@ -2541,8 +2541,7 @@ const PFD = { mats:null, get(){ if (this.mats) return this.mats; const R = mulbe
   { const s = w.createLinearGradient(0, 512, 0, 512 + 0.36 * Y); s.addColorStop(0, 'rgba(20,18,16,0.62)'); s.addColorStop(1, 'rgba(20,18,16,0)'); w.fillStyle = s; w.fillRect(0, 512, 1024, 0.36 * Y);
     const e = w.createLinearGradient(0, 512 + 0.6 * Y, 0, 512 + 1.3 * Y); e.addColorStop(0, 'rgba(92,66,44,0)'); e.addColorStop(1, 'rgba(92,66,44,0.28)'); w.fillStyle = e; w.fillRect(0, 512 + 0.6 * Y, 1024, 512 - 0.6 * Y); }
   /* the roof's: painted steel (v 0-0.25), a joint's plate with its bolts (0.25-0.5), the corrugated sheet, 8 waves in 1.04 m (0.5-1) */
-  const [rc, r] = cv(256, 512); r.fillStyle = '#eeeeee'; r.fillRect(0, 0, 256, 256); blot(r, 256, 0, 128, 22, 8, 40, 0.13); speck(r, 0, 0, 256, 128, 500, () => R() < 0.6 ? 'rgba(70,56,40,0.16)' : 'rgba(255,255,255,0.4)');
-  for (let i = 0; i < 16; i++){ r.fillStyle = 'rgba(92,66,40,0.10)'; r.fillRect(R() * 256, R() * 90, 1.5, 12 + R() * 26); }
+  const [rc, r] = cv(256, 512); r.fillStyle = '#eeeeee'; r.fillRect(0, 0, 256, 256); /* (V593: no stains: one tile a metre, they showed as one pattern over and over) */ speck(r, 0, 0, 256, 128, 500, () => R() < 0.6 ? 'rgba(70,56,40,0.05)' : 'rgba(255,255,255,0.25)');
   r.fillStyle = '#ffffff'; r.fillRect(0, 128, 256, 128); for (let a = 0; a < 8; a++) for (let b = 0; b < 4; b++){ const x = 16 + a * 32, y = 144 + b * 32; r.fillStyle = 'rgba(60,50,38,0.6)'; r.beginPath(); r.arc(x + 1.5, y + 2, 8, 0, 7); r.fill(); r.fillStyle = '#ffffff'; r.beginPath(); r.arc(x, y, 6.5, 0, 7); r.fill(); }
   for (let x = 0; x < 256; x++){ const q = 0.5 + 0.5 * Math.cos(x / 32 * Math.PI * 2), g = 128 + 122 * Math.pow(q, 0.8) | 0; r.fillStyle = `rgb(${g},${g},${g})`; r.fillRect(x, 256, 1, 256); }
   r.fillStyle = 'rgba(40,34,26,0.35)'; r.fillRect(140, 256, 3, 256); blot(r, 256, 256, 512, 26, 14, 60, 0.16);
@@ -5828,13 +5827,13 @@ function weedKit(){
     sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(vNormal);')
       .replace('#include <alphatest_fragment>', `{ vec2 tp = vUv * vec2(${W}.0, ${H}.0); float ms = max(length(dFdx(tp)), length(dFdy(tp))); diffuseColor.a *= 1.0 + 0.35 * log2(max(ms, 1.0)); }\n#include <alphatest_fragment>`); });
   lampWashMat(tip);
-  const K2 = WEED2 ? weedMats2(tex, texS, D, W, H, T, ROWS) : null; if (K2){ surf.dispose(); tip.dispose(); }
-  for (const m of K2 ? [K2.surf, K2.tip] : [surf, tip]) if (wetNow) m.color.multiplyScalar(0.72);
-  M.weedS = K2 ? K2.surf : surf; M.weedT = K2 ? K2.tip : tip;
+  const K2 = WEED2 ? weedMats2(tex, texS, D, W, H, T, ROWS) : null; if (K2) surf.dispose();   // (V593: the blades themselves as in V591: the new ones did not show on the user's phone)
+  for (const m of [K2 ? K2.surf : surf, tip]) if (wetNow) m.color.multiplyScalar(0.72);
+  M.weedS = K2 ? K2.surf : surf; M.weedT = tip;
   // two boards crossed, leaning a little
   const V = []; for (const a of [0.2, 1.9]){ const cc = Math.cos(a), sn = Math.sin(a), v = (x, y, z, u, t, k) => [cc * x - sn * z, y, sn * x + cc * z, u, t, k], A = v(-0.5, 0, -0.15, 0.004, 0.008, 0.9), B = v(0.5, 0, -0.15, 0.246, 0.008, 0.9), C = v(0.5, 1, 0.15, 0.246, 0.992, 1.12), E = v(-0.5, 1, 0.15, 0.004, 0.992, 1.12); V.push(...(LIGHT_ON ? [A, B, C, E] : [A, B, C, A, C, E])); }
   const F = (a, b) => new Float32Array(V.flatMap(v => v.slice(a, b))), board = { position:[F(0, 3), 3], uv:[F(3, 5), 2], color:[new Float32Array(V.flatMap(v => [v[5], v[5], v[5]])), 3], normal:[new Float32Array(V.flatMap(() => [0, 1, 0])), 3] };
-  return WEED_KIT = { surf:M.weedS, tip:M.weedT, board:K2 ? K2.board : board, idx:K2 && K2.idx, oH:K2 && K2.oH, kM:av(mTip) / av(mS), gM:mS.map(v => 255 / v), gT:mTip.map(v => 255 / v), gR:mRow.slice(2).map(m => m.map(v => 1 / v)), gL:gL.map(m => m.map(v => 255 / v)) };
+  return WEED_KIT = { surf:M.weedS, tip:M.weedT, board, idx:null, kM:av(mTip) / av(mS), gM:mS.map(v => 255 / v), gT:mTip.map(v => 255 / v), gR:mRow.slice(2).map(m => m.map(v => 1 / v)), gL:gL.map(m => m.map(v => 255 / v)) };
 }
 // where the grass may grow in a chunk, from what stands and lies in it: a grid along the line (DS) and out (DD) on
 // either side; cap: how high it may be there. Every flat piece near the ground wider than a post stops it (0, rising
@@ -6374,7 +6373,7 @@ function updateFar(){
 }
 function updateWeeds(){
   for (const g of chunks.values()) if (g.userData.weeds) for (const e of g.userData.weeds){
-    const d = _box.copy(e.box).translate(g.position).distanceToPoint(camera.position), v = e.surf.visible = d < WEED.FAR1; if (e.tips){ let n = 0; for (const q of e.lots) if (d < q[0]){ n = q[1]; break; } e.tips.visible = n > 0; if (n) e.tips.geometry.instanceCount = n; if (WEED2) d > 50 ? e.tips.geometry.setDrawRange(0, 6) : e.tips.geometry.setDrawRange(6, 24); }
+    const d = _box.copy(e.box).translate(g.position).distanceToPoint(camera.position), v = e.surf.visible = d < WEED.FAR1; if (e.tips){ let n = 0; for (const q of e.lots) if (d < q[0]){ n = q[1]; break; } e.tips.visible = n > 0; if (n) e.tips.geometry.instanceCount = n; }
     if (v){ const wk = e.wk || 1, L = e.lod[d < (WEED2 ? 45 : 60) * wk ? 0 : d < (WEED2 ? 110 : 150) * wk ? 1 : 2]; e.surf.geometry.setDrawRange(L[0], L[1]); } }
 }
 
