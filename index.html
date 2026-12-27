@@ -428,9 +428,8 @@ details.jank table{margin-top:8px}
       <button class="go" id="resume" type="button">運転を再開</button>
       <button class="ghost" id="openHelp" type="button">操作説明</button>
       <button class="ghost" id="toTitle" type="button">タイトルに戻る</button>
-      <button class="ghost" id="perfRun" type="button">この場所の重さを計測（約30秒）</button>
-    </div>
-    <p class="sub" id="perfOut" style="white-space:pre-wrap;text-align:left" hidden></p>    <details class="jank" id="pJank" hidden></details>
+      <button class="ghost" id="paceBtn" type="button"></button>
+    </div>    <details class="jank" id="pJank" hidden></details>
   </div>
 </div>
 
@@ -22940,7 +22939,6 @@ $('console').addEventListener('contextmenu', e => e.preventDefault());
 
 // pause menu, back to title, fast-forward while standing
 function setPaused(p){
-  if (perf.test) return; $('perfOut').hidden = true;
   if (p && !running) return;
   paused = p; ff = false;
   $('pause').hidden = !p; $('help').hidden = true;
@@ -23199,11 +23197,11 @@ let frameMin = FRAME_MIN_MS;   // (V141: the diagnosis that changed it (V126–V
 // V132 発熱を抑える (ユーザー: 発熱の抑制策 → A): fewer frames where nothing much moves — the title and the result
 // 10 a second, the pause menu 4, the train standing (at a station, waiting to leave) 30; driving as before. (Not the
 // diagnosis.) frameCap: the gap aimed at this frame, for the late-frame counts.
-let frameCap = FRAME_MIN_MS;
+let frameCap = FRAME_MIN_MS, pace30 = false; try { pace30 = localStorage.getItem('yamanobe.pace') === '30'; } catch (e) {}
 function frameGapNow(){
   if (!running || finished) return 100;
   if (paused) return 250;
-  if (st.v < 0.05) return 30;
+  if (st.v < 0.05 || pace30) return 30;
   return frameMin;
 }
 function frame(now){
@@ -23275,7 +23273,9 @@ function tick(dt, t, draw = true){
   if (!draw) return;
   // (V129: the shadow map redrawn every shadowEvery-th frame only, when the diagnosis tries it)
   // (V132: the train standing — 30 frames a second then — every third: 10 a second; the other trains' shadows still move)
-  const shEvery = running && !paused && st.v < 0.05 ? 3 : shadowEvery;
+  // (V595: from the cab, no other train about: what casts is standing, so every fourth; at 30 a second every other as before)
+  const still = view === 'cab' && !(TR.trips || []).some(t => t !== TR.me && t.cars && t.cars.some(c => c.visible && c.position.distanceToSquared(camera.position) < 90000));
+  const shEvery = running && !paused && st.v < 0.05 ? 3 : pace30 || !still ? shadowEvery : 2 * shadowEvery;
   if (shEvery > 1){ renderer.shadowMap.autoUpdate = false; if ((++shadowTick) % shEvery === 0) renderer.shadowMap.needsUpdate = true; }
   else renderer.shadowMap.autoUpdate = true;
   clockFace.draw(st.clock);
@@ -23329,7 +23329,7 @@ function jankHTML(all){
 }
 
 // ---- performance readout (hidden): D on a keyboard. (V594: on a phone no longer: three taps on the clock did not work there, and the
-// readout is itself a load, 41 pauses with it and 18 without; instead the pause menu's button, perfTest, which shows nothing in the run.) Per frame: the gap since the last frame, and of
+// readout is itself a load, 41 pauses with it and 18 without; V595: nor the measuring button: two runs at one place disagreed.) Per frame: the gap since the last frame, and of
 // this frame's work the chunk building, drawing, warm-up and the rest; over the last 5 s the worst frame, broken down.
 const perf = { on:false, el:null, rows:[], last:0, shown:0 };
 function perfRecord(chunk, draw, warm, total){
@@ -23353,27 +23353,10 @@ function perfToggle(){
     document.body.appendChild(perf.el); }
   if (perf.test) return; perf.el.hidden = !perf.on; perf.el.firstChild.textContent = '計測中…';
 }
-// (V592) the measuring run on the phone itself: the train held where it is, one kind of thing after another left out and
-// put back, the picture drawn some dozen times each way and timed to the end of the graphics card's work; every
-// kind by turns with the whole picture, with the same rest between, so a phone getting hot slows both alike
-async function perfTest(){
-  if (perf.test || !paused || loading) return; perf.test = true; const out = $('perfOut'), btns = ['resume', 'openHelp', 'toTitle', 'perfRun'].map($); out.hidden = false; out.textContent = '計測を始めます…'; for (const b of btns) b.disabled = true; const gl = renderer.getContext(), px = new Uint8Array(4), wait = t => new Promise(r => setTimeout(r, t)), all = [], au = renderer.shadowMap.autoUpdate;
-  try { renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false;
-  scene.traverseVisible(m => { if (m.isMesh) all.push(m); });
-  const is = (...L) => m => L.includes(m.material), thin = new Set(); for (const g of chunks.values()) for (const e of g.userData.thin || []) thin.add(e[0]);
-  const hide = f => { const L = all.filter(f); return on => { for (const m of L) m.visible = on; }; }, recv = all.filter(m => m.receiveShadow);
-  const K = [['線路際の雑草', hide(m => m.userData.weed)], ['木', hide(m => m.userData.g4 || is(M.tree, M_TK, M_TKF)(m) || g4Kind(m.geometry) >= 0)], ['家の壁と窓', hide(is(houseMat))], ['ビルの壁と窓', hide(is(BLD_MAT, BLD_MAT_C, TB_MAT))], ['細かい部品', hide(m => thin.has(m))], ['道', hide(m => m.material === M.via)], ['田畑', hide(is(FIELD_MAT))],
-    ['影を受ける計算', on => { for (const m of recv) m.receiveShadow = on; }], ['影の描き直し', on => { renderer.shadowMap.redo = !on; }]];
-  const draw = async n => { let t = 0; for (let i = -1; i < n; i++){ if (!i) t = performance.now(); if (renderer.shadowMap.redo) renderer.shadowMap.needsUpdate = true; aaView(camera); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, px); } return (performance.now() - t) / n; };
-  const D = K.map(() => []), B = [], mid = a => a.slice().sort((x, y) => x - y)[a.length >> 1]; let n = 6; const t1 = await draw(4); n = Math.max(4, Math.min(20, Math.round(160 / t1)));
-  for (let r = 0; r < 4; r++) for (let i = 0; i < K.length; i++){ const a = await draw(n); await wait(180); K[i][1](false); const b = await draw(n); K[i][1](true); B.push(a); D[i].push(a - b);
-    out.textContent = `計測中 ${Math.round((r * K.length + i + 1) / (4 * K.length) * 100)}%（触らずにお待ちください）`; await wait(180); }
-  out.textContent = `1コマ ${mid(B).toFixed(1)} ms（最初 ${B[0].toFixed(1)} → 最後 ${B[B.length - 1].toFixed(1)}）\n${(st.s / 1000).toFixed(2)} km  解像度 ×${pixelRatio.toFixed(2)}  画質 ${lowQ ? '軽量' : '標準'}\n無くすと軽くなる分：\n` + K.map((k, i) => [k[0], mid(D[i])]).sort((a, b) => Math.abs(b[1]) - Math.abs(a[1])).map(([k, v]) => `  ${k}  ${k === '影の描き直し' ? '+' + (-v).toFixed(1) + '（描き直すコマだけ増える分）' : v.toFixed(1)} ms`).join('\n');
-  } catch (e){ out.textContent = '計測できませんでした：' + e.message;
-  } finally { for (const b of btns) b.disabled = false; renderer.shadowMap.redo = false; renderer.shadowMap.autoUpdate = au; perf.test = false; perf.last = 0; perf.rows = []; }
-}
 window.addEventListener('keydown', e => { if ((e.key === 'd' || e.key === 'D') && !e.repeat) perfToggle(); });
-$('perfRun').addEventListener('click', perfTest);
+// (V595) 60 frames a second, or 30 at even steps: a phone that cannot keep 60 up works at half the load, and each frame has twice the time
+const paceShow = () => { $('paceBtn').textContent = 'なめらかさ：' + (pace30 ? '毎秒30コマで一定' : '毎秒60コマ（標準）'); };
+$('paceBtn').addEventListener('click', () => { pace30 = !pace30; try { localStorage.setItem('yamanobe.pace', pace30 ? '30' : '60'); } catch (e) {} paceShow(); }); paceShow();
 
 function boot(data){
   if (data && data.st && data.st.ver === 4){   // ignore saved runs from earlier layouts
