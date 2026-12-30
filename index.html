@@ -6453,14 +6453,14 @@ const g4Mk = (i, cap) => { const im = new THREE.InstancedBufferAttribute(new Flo
 // (made at the loading's end at the latest, and drawn once there with all else: compileAll)
 function g4Sets(){ if (TREE_G4 && !g4N.sets) g4N.sets = G4.geo.map((_, i) => g4Mk(i, 192)); return g4N.sets || []; }
 // (a chunk's sets of trees and each one's kind, found once, before any is given its far shape: updateTreeLod)
-const treeSets = g => g.userData.treeSets || (g.userData.treeSets = (() => { const a = []; g.traverse(m => { const q = m.isInstancedMesh && m.instanceColor ? g4Kind(m.geometry) : -1; if (q >= 0) a.push([m, q]); }); return a; })());
+const treeSets = g => g.userData.treeSets || (g.userData.treeSets = (() => { const a = []; let ck = -1; for (const [k, h] of chunks) if (h === g) ck = k; g.traverse(m => { let q = m.isInstancedMesh && m.instanceColor ? g4Kind(m.geometry) : -1; if (q < 0 && ck * CHUNK >= 12500 && m.isInstancedMesh && m.instanceColor && m.material === M_TKF && (q = TK.far.indexOf(m.geometry)) >= 0) m.material = M_TK; if (q >= 0) a.push([m, q]); }); return a; })());   // (V603: from 12.5 km on the hills' coarse sets too)
 // (V592, ユーザー: 集落の周りと山ノ辺に着く時に見える木を、もう少し遠くから細かく) how far off the trees by the line are of leaf cards: 155 m, in the valley
 // past 川原 300 m, coming to 山ノ辺 500 m; growing and falling over some hundreds of metres of the way, so nothing changes at once
-let G4_WAY = null; const G4_T = [[0, 155], [2300, 155], [2500, 280], [3800, 280], [4100, 200], [4500, 200], [4800, 400], [8050, 400], [8300, 230], [8800, 230], [9000, 400], [10600, 400], [10950, 210], [11550, 210], [11780, 330], [12420, 330], [12620, 210], [12850, 210], [13100, 420], [1e9, 420]];
+let G4_WAY = null; const G4_T = [[0, 155], [2300, 155], [2500, 280], [3800, 280], [4100, 200], [4450, 200], [4800, 1000], [8000, 1000], [8300, 230], [8800, 230], [9000, 1000], [10600, 1000], [11050, 420], [11400, 230], [11550, 210], [11780, 330], [12420, 330], [12620, 210], [12850, 210], [13100, 560], [1e9, 560]], G4_TU = G4_T.flatMap(e => e[0] === 11050 ? [[11250, 1000]] : e[0] === 11400 ? [[11480, 230]] : [e]);
 function g4Reach(){ if (window.__NOG4R) return; if (!G4_WAY){ G4_WAY = []; for (let s = 2200; s <= ROUTE_LEN; s += 50){ const p = P(s); G4_WAY.push([p.x, p.z, s]); } }
   const x = camera.position.x + W.x, z = camera.position.z + W.z; let b = 1e18, s = 0; for (const w of G4_WAY){ const e = (w[0] - x) ** 2 + (w[1] - z) ** 2; if (e < b){ b = e; s = w[2]; } }
   if (s <= 2200) s = 0; else { const w = G4_WAY[Math.round((s - 2200) / 50)], q = P(s); s += (x - w[0]) * Math.cos(q.h) + (z - w[1]) * Math.sin(q.h); }
-  { let i = 1; while (i < G4_T.length - 1 && s > G4_T[i][0]) i++; const a = G4_T[i-1], c = G4_T[i], e = smooth(a[0], c[0], s); G4_R2 = a[1] + (c[1] - a[1]) * e; } G4_R1 = G4_R2 - 40 - 0.06 * (G4_R2 - G4_N2); }
+  { const T = st.dir < 0 ? G4_TU : G4_T; let i = 1; while (i < T.length - 1 && s > T[i][0]) i++; const a = T[i-1], c = T[i], e = smooth(a[0], c[0], s); G4_R2 = a[1] + (c[1] - a[1]) * e; } G4_R1 = G4_R2 - 40 - 0.06 * (G4_R2 - G4_N2); }
 function updateTreeG4(){
   if (!TREE_G4) return;
   camera.getWorldDirection(_g4d); let fx = _g4d.x, fz = _g4d.z; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl;
@@ -6947,7 +6947,7 @@ const CARKS = (() => {
     for (const x of [4.35, .25]){ quad([[x - .58, .40, z], [x + .58, .40, z], [x + .58, 2.76, z], [x - .58, 2.76, z]], [[0, 0, -1]], [dk]); for (const e of [-1, 1]) quad([[x + e * .28 - .24, .48, z - .006], [x + e * .28 + .24, .48, z - .006], [x + e * .28 + .24, 2.66, z - .006], [x + e * .28 - .24, 2.66, z - .006]], [[0, 0, -1]], [g]); }
     const V = (a, b) => uvOf('rear', [0, b, a]); quad([[3.45, 2.17, z], [2.45, 2.17, z], [2.45, 2.39, z], [3.45, 2.39, z]], [[0, 0, -1]], [V(-.6, 2.56), V(.6, 2.56), V(.6, 2.79), V(-.6, 2.79)]); };
   Q[1] = CARK0; return Q; })();
-const CARN = { uNC:{ value:new THREE.Vector3() }, uND:{ value:1 }, uNX:{ value:[0, 1, 2].map(() => new THREE.Vector4()) }, uNE:{ value:[0, 1, 2].map(() => new THREE.Vector2()) }, uGl:{ value:new THREE.Color(0, 0, 0) } };
+const CARN = { uNC:{ value:new THREE.Vector3() }, uNR:{ value:0 }, uND:{ value:1 }, uNX:{ value:[0, 1, 2].map(() => new THREE.Vector4()) }, uNE:{ value:[0, 1, 2].map(() => new THREE.Vector2()) }, uGl:{ value:new THREE.Color(0, 0, 0) } };
 // (ユーザー: バスの行き先が全て汐見中央) 0 汐見港, 1 市民病院, 2 桜台団地, 3 本町循環, 4 市役所前, 5 汐見中央駅, 6 東雲団地, 7 新田駅, 8 沢口, 9 日吉神社
 const BUS_DEST = [['1', '汐見港'], ['3', '市民病院'], ['5', '桜台団地'], ['2', '本町循環'], ['7', '市役所前'], ['4', '汐見中央駅'], ['11', '東雲団地'], ['12', '新田駅'], ['21', '沢口'], ['22', '日吉神社']];
 const busCol = (k, pale) => (pale ? '#f4f3e' : '#e9e4d') + k.toString(16);
@@ -6966,8 +6966,8 @@ const carNMat = (K, S) => { const m = new THREE.MeshPhongMaterial({ color:'#ffff
   m.customProgramCacheKey = () => bus ? 'carNb' : 'carN'; return m; };
 // the far shape of a car that stands among the near ones: gone (its points on one place), at the very distance the
 // near ones are picked by (carNear)
-const CARN_HEAD = 'uniform vec4 uNX[3];\nuniform vec2 uNE[3];\n', CARN_BODY = '\n#ifdef USE_INSTANCING\n\t{ vec2 cw = (modelMatrix * instanceMatrix[3]).xz; for (int i = 0; i < 3; i++){ vec2 q = cw - uNX[i].xy; if (abs(dot(q, uNX[i].zw)) < uNE[i].x && abs(dot(q, vec2(-uNX[i].w, uNX[i].z))) < uNE[i].y) transformed = vec3(0.0); } }\n#endif\n';
-const carnV = sh => { sh.uniforms.uNX = CARN.uNX; sh.uniforms.uNE = CARN.uNE; };
+const CARN_HEAD = 'uniform vec3 uNC;\nuniform float uNR;\nuniform vec4 uNX[3];\nuniform vec2 uNE[3];\n', CARN_BODY = '\n#ifdef USE_INSTANCING\n\t{ vec2 cw = (modelMatrix * instanceMatrix[3]).xz; for (int i = 0; i < 3; i++){ vec2 q = cw - uNX[i].xy; if (abs(dot(q, uNX[i].zw)) < uNE[i].x && abs(dot(q, vec2(-uNX[i].w, uNX[i].z))) < uNE[i].y) transformed = vec3(0.0); }\n	  if (distance((modelMatrix * instanceMatrix[3]).xyz, uNC) < uNR) transformed = vec3(0.0); }\n#endif\n';
+const carnV = sh => { sh.uniforms.uNC = CARN.uNC; sh.uniforms.uNR = CARN.uNR; sh.uniforms.uNX = CARN.uNX; sh.uniforms.uNE = CARN.uNE; };
 // (V599, ユーザー: 濡れたコンクリート) in rain the roads and the platforms' floors: damp in patches some metres wide, thin water in the
 // hollows giving back the sky (the haze's colour) the more the flatter one looks along it. Nothing worked out when it is dry (WET_U.uWet 0)
 const WET_U = { uWet:{ value:0 }, wK:{ value:new THREE.Vector4(1, 1, 0, 0) }, wTop:{ value:new THREE.Color() }, wHor:{ value:scene.fog.color }, wLm:{ value:Array.from({ length:10 }, () => new THREE.Vector4()) }, wLn:{ value:0 }, wAx:{ value:new THREE.Vector2(1, 0) }, wcA:{ value:Array.from({ length:8 }, () => new THREE.Vector4()) }, wcB:{ value:Array.from({ length:8 }, () => new THREE.Vector2(-1, -1)) }, x:NaN, z:NaN };
@@ -7172,9 +7172,9 @@ VEHT_DEPTH.onBeforeCompile = sh => { carnV(sh); sh.vertexShader = CARN_HEAD + sh
 const vehTInst = (g, cap) => { const m = inst(g, M.vehT, cap); m.customDepthMaterial = VEHT_DEPTH; return m; };
 // the near ones: every frame the CARN_N cars nearest the eye (CARN_R at most) put into a set per kind (0 saloon, 1 compact,
 // 2 kei wagon, 3 minivan, 4 kei truck, 5 taxi, 6 lorry, 7 bus)
-// (V602, ユーザー: 車は踏切待ちだけで良いのでもっと遠くから細かく) only the cars on a level crossing's road, waiting at it (CARN_X either
-// side along the line, CARN_D out), of the crossings up to CARN_R off; every other car keeps its plain shape
-const CARN_ON = !window.__NOCARN, CARN_N = 36, CARN_R = 260, CARN_X = 6.5, CARN_D = 34, CARNS = { sets:null, src:[], at:0, L:[] };
+// (V603, ユーザー: 踏切待ちの車はもっと遠くから細かく、ほかの車は近くで細かく) the CARN_K cars nearest the eye within CARN_C, and besides them the cars waiting at a level
+// crossing (CARN_X either side along the line, CARN_D out) of the crossings up to CARN_R off
+const CARN_ON = !window.__NOCARN, CARN_N = 48, CARN_K = 14, CARN_C = 110, CARN_R = 260, CARN_X = 6.5, CARN_D = 34, CARNS = { sets:null, src:[], at:0, L:[] };
 function carNear(cam){
   if (!CARN_ON) return;
   if (!CARNS.sets){ CARNS.sets = [0, 1, 2, 3, 4, 5, 6, 7].map(k => { const K = CARKS[k], sc = k === 7 ? 2 : 1, g = carGen(K, sc).make(), mt = carNMat(K, sc); lampWashMat(mt); const m = new THREE.InstancedMesh(shared(g), mt, CARN_N);
@@ -7187,8 +7187,8 @@ function carNear(cam){
   for (const o of S.src){ let p = o, vis = true; while (p){ if (!p.visible){ vis = false; break; } if (p === scene) break; p = p.parent; } if (!vis || !p) continue;
     const w = o.matrixWorld.elements, a = o.instanceMatrix.array, g = o.geometry, vk = g.userData.carSet ? g.attributes.vKind.array : null;
     for (let i = 0; i < o.count; i++){ const k = i * 16, x = a[k + 12], y = a[k + 13], z = a[k + 14], X = w[0] * x + w[4] * y + w[8] * z + w[12], Y = w[1] * x + w[5] * y + w[9] * z + w[13], Z = w[2] * x + w[6] * y + w[10] * z + w[14], d = (X - cx) ** 2 + (Y - cy) ** 2 + (Z - cz) ** 2;
-      if (onX(X, Z) && (d < 100 || -e[8] * (X - cx) - e[9] * (Y - cy) - e[10] * (Z - cz) > 0.35 * Math.sqrt(d) - 6)) L.push([Math.sqrt(d), o, i, vk ? (Math.abs(vk[i] - 0.2) < 0.05 ? 5 : Math.round(vk[i])) : g === G.truckShell ? 6 : 7]); } }
-  L.sort((a, b) => a[0] - b[0]); const n = Math.min(CARN_N, L.length); CARN.uGl.value.copy(BUSG.uBusGlow.value); CARN.uND.value = GLOW.night ? 0 : 1;
+      const wq = onX(X, Z); if ((wq || d < CARN_C * CARN_C) && (d < 100 || -e[8] * (X - cx) - e[9] * (Y - cy) - e[10] * (Z - cz) > 0.35 * Math.sqrt(d) - 6)) L.push([Math.sqrt(d), o, i, vk ? (Math.abs(vk[i] - 0.2) < 0.05 ? 5 : Math.round(vk[i])) : g === G.truckShell ? 6 : 7, wq]); } }
+  L.sort((a, b) => a[0] - b[0]); let n = 0; { let k = 0, r = CARN_C; for (const c of L){ if (!c[4]){ if (k >= CARN_K){ if (k++ === CARN_K) r = (S.d9 + c[0]) / 2; continue; } S.d9 = c[0]; k++; } if (n < CARN_N) L[n++] = c; } CARN.uNR.value = r; CARN.uNC.value.set(cx, cy, cz); } CARN.uGl.value.copy(BUSG.uBusGlow.value); CARN.uND.value = GLOW.night ? 0 : 1;
   for (const m of S.sets) m.count = 0;
   for (let j = 0; j < n; j++){ const [, o, i, k] = L[j], m = S.sets[k], q = m.count++; CARN_M.fromArray(o.instanceMatrix.array, i * 16).premultiply(o.matrixWorld); m.setMatrixAt(q, CARN_M);
     if (o.instanceColor) m.instanceColor.array.set(o.instanceColor.array.subarray(i * 3, i * 3 + 3), q * 3); }
@@ -19820,6 +19820,19 @@ function farOne(){ if (!FO_ON || !PV.ok || !M_TK) return; const C = camera.posit
     m.updateWorldMatrix(true, false); const w = m.matrixWorld.elements, A = S.instanceMatrix.array, o = S.count; A.set(m.instanceMatrix.array.subarray(0, n * 16), o * 16); for (let i = 0; i < n; i++){ const t = (o + i) * 16; A[t + 12] += w[12]; A[t + 13] += w[13]; A[t + 14] += w[14]; }
     if (S.instanceColor) S.instanceColor.array.set(m.instanceColor.array.subarray(0, n * 3), o * 3); S.count = o + n; m.__fo = true; FO.in.push(f); }
   for (const [k, S] of FO.sets) if (S.count){ for (const t of [S.instanceMatrix, S.instanceColor]) if (t){ t.updateRange.offset = 0; t.updateRange.count = S.count * t.itemSize; t.needsUpdate = true; } } else if (FO.k - (S.__foK || 0) > 60){ scene.remove(S); S.dispose(); FO.sets.delete(k); } }
+// (V603, ユーザー: 高架・ビル区間が重い) the buildings' walls take the most work a pixel, and a set's were drawn in the order they were
+// built, one behind first and one before it over that: each set of a chunk put in order once, the nearest to the end the train comes in by first.
+// Not the sets thinned from their end, nor any that shares its lists with another. Those cut behind the train (back) lay far ones first for that: the
+// worst order for these. They are cut no more (what is behind costs a few hundred triangles, no pixel)
+const FRONT_ON = !window.__NOFRONT;
+function frontSort(){ if (!FRONT_ON) return;
+  for (const [k, g] of chunks){ if (g.__fr === st.dir || !g.userData.fineList) continue; g.__fr = st.dir; const no = new Set(), use = new Map(), L = []; for (const e of g.userData.thin || []) no.add(e[0]);
+    const bk = new Map((g.userData.back || []).map(e => [e[0], e]));
+    g.traverse(m => { if (!m.isInstancedMesh) return; const A = [m.instanceMatrix]; if (m.instanceColor) A.push(m.instanceColor); for (const n in m.geometry.attributes){ const t = m.geometry.attributes[n]; if (t.isInstancedBufferAttribute) A.push(t); else if (t.isInterleavedBufferAttribute && t.data.isInstancedInterleavedBuffer) no.add(m); } for (const t of A) use.set(t.array, (use.get(t.array) || 0) + 1); L.push([m, A]); });
+    const p = P((st.dir > 0 ? k : k + 1) * CHUNK), ox = p.x - g.userData.origin.x, oz = p.z - g.userData.origin.z;
+    for (const [m, A] of L){ const B = bk.get(m), n = B ? B[2] : m.count, t = m.material; if (n < 2 || no.has(m) || Array.isArray(t) || !t.userData.emAfter || t.transparent || A.some(a => use.get(a.array) > 1)) continue; if (B){ g.userData.back.splice(g.userData.back.indexOf(B), 1); m.count = n; } const a = m.instanceMatrix.array, x0 = m.position.x, z0 = m.position.z;
+      const D = new Float32Array(n), ix = []; for (let i = 0; i < n; i++){ D[i] = Math.hypot(a[i * 16 + 12] + x0 - ox, a[i * 16 + 14] + z0 - oz); ix.push(i); } ix.sort((i, j) => D[i] - D[j]); if (ix.every((j, i) => i === j)) continue;
+      for (const q of A){ const z = q.itemSize, c = q.array.slice(0, n * z); ix.forEach((j, i) => { for (let e = 0; e < z; e++) q.array[i * z + e] = c[j * z + e]; }); q.needsUpdate = true; } } } }
 function updatePV(){
   { const w = PV.ok; PV.ok = PVS_ON && view === 'cab'; if (w !== PV.ok) g4N.x = NaN; } if (!PV.ok) return; const b = Math.floor(st.s / PV.STEP);
   for (const g of chunks.values()){ let L = g.__pvL; if (!L){ L = g.__pvL = []; g.traverse(m => { if (m.__pvR){ L.push(m); if (!m.isInstancedMesh){ const t = m.layers.test; m.layers.test = l => !(PV.on && m.__pvH) && t.call(m.layers, l); } } }); g.__pvB = NaN; }
@@ -24319,7 +24332,7 @@ function tick(dt, t, draw = true){
   const bell = updateCrossings(dt, t); lastBell = !!bell;
   updateSignals();
   placeCamera(dt, t);
-  placeSun(); updateCasters(); updateFine(); updateWeeds(); updateTreeLod(); updateFar(); updatePV(); updateWetCov(); updateTreeG4(); updateFasten(); updateTree2Near(); updateLampWash(); updateSmall(); placeClouds(dt); rainFx.frame(dt, draw);
+  placeSun(); updateCasters(); updateFine(); updateWeeds(); updateTreeLod(); updateFar(); frontSort(); updatePV(); updateWetCov(); updateTreeG4(); updateFasten(); updateTree2Near(); updateLampWash(); updateSmall(); placeClouds(dt); rainFx.frame(dt, draw);
   GLOW.trainHead.visible = GLOW.night && view !== 'cab';   // the headlamps' glow would sit in the cab view's foreground
   sound.frame(t, bell);
   if (draw) watchSound();
