@@ -1351,6 +1351,24 @@ const AA_NAME = { on:'高', mid:'中', off:'なし' }[AA_MODE];
 const AA_CTX = (() => { if (AA_MODE !== 'mid' || !THREE.WebGLMultisampleRenderTarget) return undefined;
   try { return canvas.getContext('webgl2', { alpha:false, depth:false, stencil:false, antialias:false, premultipliedAlpha:true, preserveDrawingBuffer:false, powerPreference:'default' }) || undefined; } catch (e) { return undefined; } })();
 const renderer = new THREE.WebGLRenderer({ canvas, antialias:AA_ON, context:AA_CTX });
+// (V605) three r128 hands every instanced set's vertex layout to the graphics card again at every draw (400–700 calls a frame, the same each
+// time). What a layout (vertex array object) holds already is not sent again; the buffer's binding goes only when something is to be done
+// with it. No difference measured on a computer; meant for the phone. VAC.on = false: as before
+const VAC = { on:!window.__NOVAC, n:0, skip:0 };
+(() => { const gl = renderer.getContext(); if (!renderer.capabilities.isWebGL2 || !gl.bindVertexArray) return;
+  const AB = gl.ARRAY_BUFFER, bB = gl.bindBuffer, bV = gl.bindVertexArray, vP = gl.vertexAttribPointer, vI = gl.vertexAttribIPointer, dB = gl.deleteBuffer, bD = gl.bufferData, bS = gl.bufferSubData, none = {};
+  let map = new WeakMap(), L = [], want = null, real = null; map.set(none, L);
+  const flush = () => { if (want !== real){ bB.call(gl, AB, want); real = want; } };
+  gl.bindBuffer = function(t, b){ if (t !== AB) return bB.call(gl, t, b); want = b; if (!VAC.on) flush(); };
+  gl.bindVertexArray = function(v){ bV.call(gl, v); const k = v || none; L = map.get(k); if (!L) map.set(k, L = []); };
+  gl.vertexAttribPointer = function(i, s, t, z, r, o){ const e = L[i]; if (VAC.on && e && e.b === want && e.s === s && e.t === t && e.z === z && e.r === r && e.o === o){ VAC.skip++; return; }
+    flush(); vP.call(gl, i, s, t, z, r, o); VAC.n++; if (e){ e.b = want; e.s = s; e.t = t; e.z = z; e.r = r; e.o = o; } else L[i] = { b:want, s, t, z, r, o }; };
+  gl.vertexAttribIPointer = function(i, ...a){ flush(); L[i] = null; return vI.call(gl, i, ...a); };
+  gl.bufferData = function(...a){ flush(); return bD.apply(gl, a); };
+  gl.bufferSubData = function(...a){ flush(); return bS.apply(gl, a); };
+  gl.deleteBuffer = function(b){ flush(); dB.call(gl, b); if (real === b) real = want = null; };
+  const again = () => { map = new WeakMap(); L = []; map.set(none, L); want = real = null; };
+  for (const n of ['webglcontextlost', 'webglcontextrestored']) renderer.domElement.addEventListener(n, again, true); })();
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 // (V596 軽量化、見た目は同じ) what is drawn with parts cut out (alphaTest: weeds, crowns, flowers) after everything solid, the
 // sky last as before. three sorts by shader and material alone, so they fell in among the solid things; a phone's GPU works out
@@ -1461,7 +1479,7 @@ if (SH_HW){ const C = THREE.ShaderChunk, t = C.shadowmap_pars_fragment, a = t.in
     'bvec4 inFrustumVec = bvec4 ( shadowCoord.x >= 0.0, shadowCoord.x <= 1.0, shadowCoord.y >= 0.0, shadowCoord.y <= 1.0 );',
     'if ( shFace > 0.0 && all( bvec2( all( inFrustumVec ), shadowCoord.z <= 1.0 ) ) ) {',
     // (V596: from 80 m on one reading, not four: the soft edge is under a couple of pixels there)
-    'if ( gl_FragCoord.w < 0.0125 ) shadow = texture( shadowMap, vec3( shadowCoord.xy, shadowCoord.z - k * shadowRadius ) );',
+    (window.__NOSH1 ? '#define SH_FAR 0.0125\n' : '#ifndef SH_FAR\n#define SH_FAR 0.0125\n#endif\n') + 'if ( gl_FragCoord.w < SH_FAR ) shadow = texture( shadowMap, vec3( shadowCoord.xy, shadowCoord.z - k * shadowRadius ) );',
     'else shadow = 0.25 * ( texture( shadowMap, vec3( shadowCoord.xy + vec2( - o.x, - o.y ), shadowCoord.z + dz.x ) ) + texture( shadowMap, vec3( shadowCoord.xy + vec2( o.x, - o.y ), shadowCoord.z + dz.y ) )',
     '  + texture( shadowMap, vec3( shadowCoord.xy + vec2( - o.x, o.y ), shadowCoord.z + dz.z ) ) + texture( shadowMap, vec3( shadowCoord.xy + o, shadowCoord.z + dz.w ) ) ); }',
     'return shadow;',
@@ -2882,7 +2900,8 @@ G.fasten = slpKit(piece => {
   // shops: the same box with its faces split between two materials, [walls, shop front]. G.shop: the shop front on the
   // +z face only (with yaw -h that is the side away from the line; add π for the side toward it); G.shop2: on both
   // ±z faces (back to back under the viaduct). (BoxGeometry's faces: +x, -x, +y, -y, +z, -z, 6 indices each.)
-  const split = fronts => { const s = g.clone(); s.clearGroups(); for (let f = 0; f < 6; f++) s.addGroup(f * 6, 6, fronts.includes(f) ? 1 : 0); return shared(s); };
+  const split = fronts => { const s = g.clone(); s.clearGroups(); const ix = Array.from(s.index.array), fs = [0, 1, 2, 3, 4, 5].filter(f => !fronts.includes(f));
+    s.setIndex([...fs, ...fronts].flatMap(f => ix.slice(f * 6, f * 6 + 6))); s.addGroup(0, fs.length * 6, 0); s.addGroup(fs.length * 6, fronts.length * 6, 1); return shared(s); };   // (V605: the faces of one material together, two draws, not six)
   G.shop = split([4]); G.shop2 = split([4, 5]);
   // gable roof prism: ridge along local x, base 1x1 at y=0, apex y=1
   const p = [-.5,0,-.5, .5,0,-.5, .5,0,.5, -.5,0,.5, -.5,1,0, .5,1,0];
@@ -5974,7 +5993,7 @@ function weedKit(){
   // the tips: aP their foot, aQ (turn, width, height, reach), aC their colour (a: which picture), aN the surface's own
   // normal there. Each sinks into the ground toward its own reach, so none comes or goes at once; the picture's cut
   // kept as full further off as near by (its alpha raised by the mip level)
-  const tip = new THREE.MeshPhongMaterial({ map:tex, alphaTest:0.45, side:THREE.DoubleSide, vertexColors:true, specular:0, shininess:0 }); tip.extensions = { derivatives:true };
+  const tip = new THREE.MeshPhongMaterial({ map:tex, alphaTest:0.45, side:THREE.DoubleSide, vertexColors:true, specular:0, shininess:0 }); tip.extensions = { derivatives:true }; tip.defines = { SH_FAR:'0.2' };   // (V605: a blade's shadow read once, not four times, from 5 m off)
   shaderPatch(tip, 'weedT', sh => {
     sh.vertexShader = 'attribute vec3 aP; attribute vec4 aQ; attribute vec4 aC; attribute vec4 aN;\n' + sh.vertexShader
       .replace('#include <uv_vertex>', '#include <uv_vertex>\n  { float k = floor(aC.a * 255.0 + 0.5); vUv = vec2(uv.x + mod(k, 4.0) * 0.25, (uv.y + ' + (ROWS - 1) + '.0 - floor(k * 0.25 + 0.01)) / ' + ROWS + '.0); }')
@@ -6453,7 +6472,7 @@ const g4Mk = (i, cap) => { const im = new THREE.InstancedBufferAttribute(new Flo
 // (made at the loading's end at the latest, and drawn once there with all else: compileAll)
 function g4Sets(){ if (TREE_G4 && !g4N.sets) g4N.sets = G4.geo.map((_, i) => g4Mk(i, 192)); return g4N.sets || []; }
 // (a chunk's sets of trees and each one's kind, found once, before any is given its far shape: updateTreeLod)
-const treeSets = g => g.userData.treeSets || (g.userData.treeSets = (() => { const a = []; let ck = -1; for (const [k, h] of chunks) if (h === g) ck = k; g.traverse(m => { let q = m.isInstancedMesh && m.instanceColor ? g4Kind(m.geometry) : -1; if (q < 0 && ck * CHUNK >= 12500 && m.isInstancedMesh && m.instanceColor && m.material === M_TKF && (q = TK.far.indexOf(m.geometry)) >= 0) m.material = M_TK; if (q >= 0) a.push([m, q]); }); return a; })());   // (V603: from 12.5 km on the hills' coarse sets too)
+const treeSets = g => g.userData.treeSets || (g.userData.treeSets = (() => { const a = []; let ck = -1; for (const [k, h] of chunks) if (h === g) ck = k; g.traverse(m => { let q = m.isInstancedMesh && m.instanceColor ? g4Kind(m.geometry) : -1; if (q < 0 && ck * CHUNK >= 12500 && m.isInstancedMesh && m.instanceColor && m.material === M_TKF && (q = TK.far.indexOf(m.geometry)) >= 0){ m.material = M_TK; if (HILL_SPLIT && m.onBeforeRender === THREE.Object3D.prototype.onBeforeRender) g4Skip(m, g4Lm(q)); } if (q >= 0) a.push([m, q]); }); return a; })());   // (V603: from 12.5 km on the hills' coarse sets too)
 // (V592, ユーザー: 集落の周りと山ノ辺に着く時に見える木を、もう少し遠くから細かく) how far off the trees by the line are of leaf cards: 155 m, in the valley
 // past 川原 300 m, coming to 山ノ辺 500 m; growing and falling over some hundreds of metres of the way, so nothing changes at once
 let G4_WAY = null; const G4_T = [[0, 155], [2300, 155], [2500, 280], [3800, 280], [4100, 200], [4450, 200], [4800, 1000], [8000, 1000], [8300, 230], [8800, 230], [9000, 1000], [10600, 1000], [11050, 420], [11400, 230], [11550, 210], [11780, 330], [12420, 330], [12620, 210], [12850, 210], [13100, 560], [1e9, 560]], G4_TU = G4_T.flatMap(e => e[0] === 11050 ? [[11250, 1000]] : e[0] === 11400 ? [[11480, 230]] : [e]);
@@ -6488,7 +6507,7 @@ function updateTreeG4(){
 function updateTreeLod(){
   for (const g of chunks.values()){ if (!g.userData.fineList) continue;
     const l = treeSets(g);
-    for (const [m, q] of l){ if (q > 3 || !m.userData.ibox) continue; const n = _box.copy(m.userData.ibox).translate(g.position).distanceToPoint(camera.position) < TK_LOD ? TK.near[q] : TK.far[q]; if (m.geometry !== n) m.geometry = n; } }
+    for (const [m, q] of l){ if (q > 3 || !m.userData.ibox) continue; const n = _box.copy(m.userData.ibox).translate(g.position).distanceToPoint(camera.position) < TK_LOD && !(TREE_G4 && !m.castShadow && G4U.uG4.value.x > TK_LOD + 10 && !window.__NOT7) ? TK.near[q] : TK.far[q]; if (m.geometry !== n) m.geometry = n; } }
 }
 // (軽量化) a set's far shape on or off: an index over the same points (the cars, the fields), or a plainer shape (the sleepers)
 function farSet(m, k){ if (m.userData.farK === k) return; m.userData.farK = k; const t = m.userData.farT;
@@ -19833,6 +19852,8 @@ function frontSort(){ if (!FRONT_ON) return;
     for (const [m, A] of L){ const B = bk.get(m), n = B ? B[2] : m.count, t = m.material; if (n < 2 || no.has(m) || Array.isArray(t) || !t.userData.emAfter || t.transparent || A.some(a => use.get(a.array) > 1)) continue; if (B){ g.userData.back.splice(g.userData.back.indexOf(B), 1); m.count = n; } const a = m.instanceMatrix.array, x0 = m.position.x, z0 = m.position.z;
       const D = new Float32Array(n), ix = []; for (let i = 0; i < n; i++){ D[i] = Math.hypot(a[i * 16 + 12] + x0 - ox, a[i * 16 + 14] + z0 - oz); ix.push(i); } ix.sort((i, j) => D[i] - D[j]); if (ix.every((j, i) => i === j)) continue;
       for (const q of A){ const z = q.itemSize, c = q.array.slice(0, n * z); ix.forEach((j, i) => { for (let e = 0; e < z; e++) q.array[i * z + e] = c[j * z + e]; }); q.needsUpdate = true; } } } }
+// (V605) the crowns' shadows as the grass blades' (SH_FAR)
+for (const m of new Set([...(G4 ? G4.mat.flat() : []), M_TK, M_TKF, M_KSW, M_KSL, M_KSWF, M_KSLF])) if (m && m.isMeshPhongMaterial) m.defines = { ...(m.defines || {}), SH_FAR:'0.2' };
 function updatePV(){
   { const w = PV.ok; PV.ok = PVS_ON && view === 'cab'; if (w !== PV.ok) g4N.x = NaN; } if (!PV.ok) return; const b = Math.floor(st.s / PV.STEP);
   for (const g of chunks.values()){ let L = g.__pvL; if (!L){ L = g.__pvL = []; g.traverse(m => { if (m.__pvR){ L.push(m); if (!m.isInstancedMesh){ const t = m.layers.test; m.layers.test = l => !(PV.on && m.__pvH) && t.call(m.layers, l); } } }); g.__pvB = NaN; }
@@ -19974,9 +19995,9 @@ function thinSort(g, k){
 // are put in the order of the line, furthest on first, so that what is left to come is always the first so many of them.
 // Behind = behind the plane through the camera across its look, by a room for the shadows thrown forward by a low sun; for
 // a view turned well away from the line's way everything is drawn, as before.
-const BACK_ON = !window.__NOBACK, TREE_SPLIT = !window.__NOTSP;
+const BACK_ON = !window.__NOBACK, TREE_SPLIT = !window.__NOTSP, HILL_SPLIT = !window.__NOHILL;
 function backSort(g){
-  if (!BACK_ON || !g.userData.thinDir) return; const [tx, tz] = g.userData.thinDir, thin = new Set((g.userData.thin || []).map(e => e[0])), keep = new Set(), use = new Map(), out = [], cut = []; if (typeof TSIG_KEEP !== 'undefined') for (const m of TSIG_KEEP) keep.add(m);
+  if (!BACK_ON || !g.userData.thinDir) return; const [tx, tz] = g.userData.thinDir, thin = new Set((g.userData.thin || []).map(e => e[0])), keep = new Set(), use = new Map(), out = [], cut = [], hills = []; if (typeof TSIG_KEEP !== 'undefined') for (const m of TSIG_KEEP) keep.add(m);
   const atts = m => [m.instanceMatrix, m.instanceColor, ...Object.values(m.geometry.attributes).filter(a => a.isInstancedBufferAttribute)].filter(Boolean);
   g.traverse(m => { if (m.isInstancedMesh) for (const a of new Set([...atts(m).map(a => a.array)])) use.set(a, (use.get(a) || 0) + 1); });
   const M4 = new THREE.Matrix4(), gi = new THREE.Matrix4().copy(g.matrixWorld).invert();
@@ -19988,7 +20009,17 @@ function backSort(g){
     const ix = Array.from({ length:n }, (_, i) => i).sort((p, q) => T[q] - T[p]), t = new Float32Array(n); ix.forEach((p, i) => { t[i] = T[p]; });
     for (const a of A){ const k = a.itemSize, o = a.array.slice(0, n * k); ix.forEach((p, i) => { for (let j = 0; j < k; j++) a.array[i * k + j] = o[p * k + j]; }); a.needsUpdate = true; }
     const tq = g4Kind(geo), np = TREE_SPLIT && tq >= 0 && tq <= 3 && m.parent && !m.children.length && A.length === 2 && m.instanceColor ? Math.min(5, Math.round((t[0] - t[n - 1]) / 110), Math.floor(n / 60)) : 1;
-    if (np > 1) cut.push([m, t, n, np, l0, l1]); else out.push([m, t, n, l0, l1]); });
+    if (HILL_SPLIT && g.__hill && tq < 0 && m.material === M_TKF && TK.far.indexOf(geo) >= 0 && m.parent && !m.children.length && A.length === 2 && m.instanceColor && n > 48) hills.push([m, t, n, l0, l1]);
+    else if (np > 1) cut.push([m, t, n, np, l0, l1]); else out.push([m, t, n, l0, l1]); });
+  // (V605) the hills' sets by 山ノ辺, some 450 × 700 m each: halved across their longer side till a piece has 48 trees or is 150 m long. Whole,
+  // one tree within TK_LOD gave all of them the finer shape. (Each piece keeps the order of the line.)
+  for (const [m, t, n, l0, l1] of hills){ const E = m.instanceMatrix.array, C = m.instanceColor.array, pcs = [];
+    const part = L => { const s = [12, 14].map(o => { let a = 1e9, b = -1e9; for (const i of L){ const v = E[i * 16 + o]; if (v < a) a = v; if (v > b) b = v; } return b - a; }), o = s[0] > s[1] ? 12 : 14;
+      if (L.length <= 48 || Math.max(s[0], s[1]) < 150){ pcs.push(L); return; } const w = L.slice().sort((p, q) => E[p * 16 + o] - E[q * 16 + o]), lo = new Set(w.slice(0, w.length >> 1)); part(L.filter(i => lo.has(i))); part(L.filter(i => !lo.has(i))); };
+    part(Array.from({ length:n }, (_, i) => i));
+    const all = pcs.map((L, j) => { let q = m; if (j){ q = new THREE.InstancedMesh(m.geometry, m.material, 1); q.userData = { ...m.userData }; for (const k of ['castShadow', 'receiveShadow', 'renderOrder', 'visible', 'frustumCulled', 'matrixAutoUpdate', 'customDepthMaterial']) q[k] = m[k]; q.layers.mask = m.layers.mask; q.position.copy(m.position); q.quaternion.copy(m.quaternion); q.scale.copy(m.scale); q.onBeforeRender = m.onBeforeRender; q.__pvR = m.__pvR; q.__pvH = m.__pvH; }
+      const E2 = new Float32Array(L.length * 16), C2 = new Float32Array(L.length * 3), t2 = new Float32Array(L.length); L.forEach((i, h) => { E2.set(E.subarray(i * 16, i * 16 + 16), h * 16); C2.set(C.subarray(i * 3, i * 3 + 3), h * 3); t2[h] = t[i]; }); return [q, E2, C2, t2]; });
+    for (const [q, E2, C2, t2] of all){ q.instanceMatrix = new THREE.InstancedBufferAttribute(E2, 16); q.instanceColor = new THREE.InstancedBufferAttribute(C2, 3); q.count = t2.length; delete q.userData.ibox; if (q !== m) m.parent.add(q); boxInstances({ traverse:f => f(q) }); q.updateMatrixWorld(true); out.push([q, t2, t2.length, l0, l1]); } }
   // (V598 軽量化) a set of trees is cut along the line into pieces, each with its own shape for its own distance: one tree near
   // the train no longer makes all 500 m of them the finer shape
   for (const [m, t, n, np, l0, l1] of cut){ let i0 = 0; const E = m.instanceMatrix.array, C = m.instanceColor.array, L = t[0] - t[n - 1], pcs = [];
@@ -20028,7 +20059,7 @@ function lampSets(g){ const T = [[], []]; g.updateMatrixWorld(true);
 lampSets.m = []; 
 // a set thinned to nothing (thinSort) not drawn at all: three r128 sets it up all the same
 function noEmpty(g){ g.traverse(m => { if (m.isInstancedMesh && !m.userData.l5){ m.userData.l5 = 1; const L = m.layers; L.test = l => m.count > 0 && (L.mask & l.mask) !== 0 && !(PV.on && (m.__pvH || m.__fo)); } }); }
-function finishChunk(g){ if (L5) lampSets(g); if (GLOW.night) litWindows(true); trimInstances(g); boxInstances(g); twinInstanced(g); nightLightMats(g); smallList(g); markCasters(g); thinSort(g, g.userData.k); backSort(g); if (L5) noEmpty(g); return addChunk(g); }
+function finishChunk(g){ if (L5) lampSets(g); if (GLOW.night) litWindows(true); trimInstances(g); boxInstances(g); twinInstanced(g); nightLightMats(g); smallList(g); markCasters(g); thinSort(g, g.userData.k); g.__hill = g.userData.k * CHUNK >= 12500; backSort(g); if (L5) noEmpty(g); return addChunk(g); }
 // (V480, ユーザー: 夜の明るさのミスを路線全体で点検 — tools/night-audit.js found some 400 materials made where they were
 // needed (a station's posts, a square's benches and planters, the masts, signs...) with neither the town's faint light
 // nor the street lamps' (lampWashMat), beside the shared ones that have them: darker after dark than what stood by
@@ -20116,7 +20147,7 @@ function* chunkJob(k, job){
   // (markCasters, a step boundary every 60 meshes: 3 ms for 新田's depot at once)
   g.userData.cast = false; const ms = []; g.traverse(c => { if (c.isMesh) ms.push(c); });
   for (let i = 0; i < ms.length; i++){ markCaster(ms[i]); if (i % 60 === 59) yield; }
-  yield; thinSort(g, k); yield; backSort(g); if (L5) noEmpty(g);
+  yield; thinSort(g, k); yield; g.__hill = k * CHUNK >= 12500; backSort(g); if (L5) noEmpty(g);
 }
 function buildChunk(k){ const job = {}, it = chunkSteps(k, job); for (;;){ CHUNK_O = job.g ? job.g.userData.origin : null; if (it.next().done) break; } return finishChunk(job.g); }
 function disposeChunk(g){
