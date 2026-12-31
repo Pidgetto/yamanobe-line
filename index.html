@@ -1417,6 +1417,18 @@ const VAC = { on:!window.__NOVAC, n:0, skip:0 };
     const fm = gl.uniformMatrix4fv; gl.uniformMatrix4fv = function(o, t, a, x, y){ if (x !== undefined) return y === undefined ? fm.call(gl, o, t, a, x) : fm.call(gl, o, t, a, x, y); if (o && !t && a && a.length && same(o, a) && VAC.on){ VAC.skip++; return; } fm.call(gl, o, t, a); }; }
   const again = () => { map = new WeakMap(); L = []; map.set(none, L); want = real = null; };
   for (const n of ['webglcontextlost', 'webglcontextrestored']) renderer.domElement.addEventListener(n, again, true); })();
+// (V630 軽量化、見た目は同じ) every surface's shader carried the rain's pools, the mist, the night's lamps and the lit town within an if, by dry daylight
+// too. Never gone into, but a phone's GPU sets aside room for a shader's longest way through, and does fewer pixels at a time for it. Weather and
+// hour are settled before a run: what they rule out is left out when the shader is made. The kind goes into the shader's name in three's own store
+// through gammaFactor (a number in that name, used for nothing here); a material met with a shader of another kind gets its own at the next draw
+const COND = { on:!window.__NOCOND, k:-1, off:[], n:0 }, COND_T = ['uWet > 0.0', 'fogRain.w > 0.0', 'fogNMt.w > 0.0', 'fogSun.z > 0.0', 'uLampOn > 0.0', 'uCityOn > 0.0'];
+(() => { if (!COND.on) return; const gl = renderer.getContext(), sS = gl.shaderSource, bd = renderer.renderBufferDirect;
+  gl.shaderSource = function(h, s){ if (COND.day && s.startsWith('#version 300 es')) s = s.replace('\n', '\n#define COND_DAY 1\n'); for (const t of COND.off) if (s.includes(t)) s = s.split(t).join('false'); return sS.call(gl, h, s); };
+  renderer.renderBufferDirect = function(c, s, g, m, o, r){ if (COND.n > 1){ const p = renderer.properties.get(m).currentProgram; if (p){ if (p.__ck === undefined) p.__ck = condOf(p); if (p.__ck !== COND.k) m.needsUpdate = true; } } return bd.call(renderer, c, s, g, m, o, r); };
+  const condOf = p => { const a = /,2\.5(\d\d\d)1,/.exec(p.cacheKey); return a ? +a[1] : COND.k; }; })();
+// the seven values (the last: any window lit; else COND_DAY) as they stand now; true: another kind than before, so every material's shader is to be made anew
+function condSet(v){ if (!COND.on) return false; let k = 0; const off = []; v.forEach((x, i) => { if (x > 0) k |= 1 << i; else if (COND_T[i]) off.push(COND_T[i]); }); if (k === COND.k) return false;
+  COND.k = k; COND.off = off; COND.day = !(v[6] > 0); COND.n++; renderer.gammaFactor = +('2.5' + String(k).padStart(3, '0') + '1'); return COND.n > 1; }
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
 // (V596 軽量化、見た目は同じ) what is drawn with parts cut out (alphaTest: weeds, crowns, flowers) after everything solid, the
 // sky last as before. three sorts by shader and material alone, so they fell in among the solid things; a phone's GPU works out
@@ -1672,6 +1684,9 @@ function setFogMtn(){ const p = P(9500); FOGMTN.x = p.x - W.x; FOGMTN.y = p.z - 
 // (V606 軽量化、見た目は同じ) worked out for every pixel of nearly every material, without a trace in the picture: the light of a probe (there is
 // none: nine coefficients, all nought); the haze and its colour where nothing is far enough for any (nearer than fogNear, no rain); up in the
 // view's frame, brought to length one again; the slope of a level face across the shadow map, multiplied by nought
+const VLIT = { on:!window.__NOVLIT && SH_HW };   // (V630, below)
+// (V630) a surface that gives no light of its own (every house and sign by day) read its picture of lit windows at every pixel, to multiply it by nought
+if (!window.__NOEMZ){ const C = THREE.ShaderChunk; C.emissivemap_fragment = C.emissivemap_fragment.replace('#ifdef USE_EMISSIVEMAP', () => '#ifdef USE_EMISSIVEMAP\n\tif ( emissive.r + emissive.g + emissive.b > 0.0 ) {').replace('#endif', () => '\t}\n#endif'); }
 if (!window.__NOPX1){ const C = THREE.ShaderChunk, one = (k, a, b) => { if (C[k].split(a).length !== 2) throw new Error('px1 ' + k + ' ' + a.slice(0, 40)); C[k] = C[k].replace(a, () => b); };
   one('lights_fragment_begin', 'irradiance += getLightProbeIrradiance( lightProbe, geometry );', '');
   one('lights_lambert_vertex', 'vIndirectFront += getLightProbeIrradiance( lightProbe, geometry );', '');
@@ -1686,6 +1701,60 @@ if (!window.__NOPX1){ const C = THREE.ShaderChunk, one = (k, a, b) => { if (C[k]
     one('shadowmap_pars_fragment', 'float k = min( (', 'k = min( (');
     one('shadowmap_pars_fragment', 'vec4 dz = ( clamp( vec4( dot( g,', 'dz = ( clamp( vec4( dot( g,');
     one('shadowmap_pars_fragment', ' ) - k ) * shadowRadius;', ' ) - k ) * shadowRadius; }'); } }
+// (V630 軽量化、見た目は同じ) nearly every surface is flat shaded, and its pixels each worked out the way the face looks (from the screen's derivatives), the
+// sky's and the ground's light on it, the sun's, and the slope of the face across the shadow map: over one flat face the same all along. Now worked
+// out at the corners. The face looks to the eye's side, as the derivatives gave it; so the corners' normals have to be the face's own but for the
+// sign (flatNormals mends those that are not). After dark the headlight alone by the pixel. NOVL: a shader that bends its normal
+if (VLIT.on){ const C = THREE.ShaderChunk, IF = '#if defined( FLAT_SHADED ) && !defined( NOVL ) && NUM_POINT_LIGHTS == 0 && NUM_DIR_LIGHTS == 1 && NUM_HEMI_LIGHTS == 1 && !defined( USE_NORMALMAP )\n';
+  C.fog_pars_vertex += '\n' + IF + `varying vec3 vLitI; varying vec3 vLitD;
+struct DirectionalLight { vec3 direction; vec3 color; }; struct HemisphereLight { vec3 direction; vec3 skyColor; vec3 groundColor; };
+uniform vec3 ambientLightColor; uniform DirectionalLight directionalLights[ 1 ]; uniform HemisphereLight hemisphereLights[ 1 ];
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+varying vec3 vSC; varying vec4 vSD; varying float vSK;
+#endif
+#endif`;
+  C.fog_vertex += '\n' + IF + `{ vec3 n = normalize( transformedNormal ); if ( dot( n, mvPosition.xyz ) > 0.0 ) n = - n;
+#ifdef VL_UP
+  n = normalize( mix( n, viewMatrix[ 1 ].xyz, 0.75 ) );
+#endif
+  vLitI = PI * ( ambientLightColor + mix( hemisphereLights[ 0 ].groundColor, hemisphereLights[ 0 ].skyColor, 0.5 * dot( n, hemisphereLights[ 0 ].direction ) + 0.5 ) );
+  vLitD = clamp( dot( n, directionalLights[ 0 ].direction ), 0.0, 1.0 ) * directionalLights[ 0 ].color;
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+  { vec4 sc = vDirectionalShadowCoord[ 0 ]; float rd = 1.0 - smoothstep( 0.3, 0.6, abs( dot( n, viewMatrix[ 1 ].xyz ) ) ); vSC = sc.xyz; vSC.z += directionalLightShadows[ 0 ].shadowBias * mix( 0.25, 1.0, rd ); vSD = vec4( 0.0 ); vSK = 0.0;
+    if ( rd > 0.0 ){ vec3 w = n * mat3( viewMatrix ); mat4 m = directionalShadowMatrix[ 0 ]; vec3 r0 = vec3( m[ 0 ].x, m[ 1 ].x, m[ 2 ].x ), r1 = vec3( m[ 0 ].y, m[ 1 ].y, m[ 2 ].y ), r2 = vec3( m[ 0 ].z, m[ 1 ].z, m[ 2 ].z );
+      vec3 s = vec3( dot( r0, w ) / dot( r0, r0 ), dot( r1, w ) / dot( r1, r1 ), dot( r2, w ) / dot( r2, r2 ) ); vec2 g = abs( s.z ) > 1e-9 * length( s.xy ) ? - s.xy / s.z : vec2( 0.0 ); g = clamp( g, - 1e6, 1e6 ); vec2 o = 0.5 / directionalLightShadows[ 0 ].shadowMapSize;
+      float k = min( ( abs( g.x ) + abs( g.y ) ) * 2.0 * o.x, VL_MAX ); vSK = k * rd; vSD = ( clamp( vec4( dot( g, vec2( - o.x, - o.y ) ), dot( g, vec2( o.x, - o.y ) ), dot( g, vec2( - o.x, o.y ) ), dot( g, o ) ), - VL_MAX, VL_MAX ) - k ) * rd; } }
+#endif
+}
+#endif`.replace(/VL_MAX/g, String(SH_RP_MAX));
+  C.lights_pars_begin = C.lights_pars_begin + '\n' + IF + `varying vec3 vLitI; varying vec3 vLitD;
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+varying vec3 vSC; varying vec4 vSD; varying float vSK;
+#endif
+#endif\n`;
+  const L0 = C.lights_fragment_begin, sa = L0.indexOf("#if ( NUM_SPOT_LIGHTS > 0 )"), sb = L0.indexOf("#if ( NUM_DIR_LIGHTS > 0 )"), spot = L0.slice(sa, sb); if (sa < 0 || sb < sa) throw new Error("vlit spot");   // (after dark: the headlight by the pixel)
+  C.lights_fragment_begin = IF + `GeometricContext geometry; geometry.position = - vViewPosition; geometry.normal = normal; geometry.viewDir = normalize( vViewPosition );
+IncidentLight directLight; directLight.color = directionalLights[ 0 ].color; directLight.direction = directionalLights[ 0 ].direction; directLight.visible = true;
+{ float sh = 1.0;
+#if defined( USE_SHADOWMAP ) && NUM_DIR_LIGHT_SHADOWS > 0
+  if ( receiveShadow && vLitD.r + vLitD.g + vLitD.b > 0.0 && vSC.x >= 0.0 && vSC.x <= 1.0 && vSC.y >= 0.0 && vSC.y <= 1.0 && vSC.z <= 1.0 ){
+#ifndef SH_FAR
+#define SH_FAR 0.0125
+#endif
+    if ( gl_FragCoord.w < SH_FAR ) sh = textureLod( directionalShadowMap[ 0 ], vec3( vSC.xy, vSC.z - vSK ), 0.0 );
+    else { vec2 o = 0.5 / directionalLightShadows[ 0 ].shadowMapSize; sh = 0.25 * ( textureLod( directionalShadowMap[ 0 ], vec3( vSC.xy - o, vSC.z + vSD.x ), 0.0 ) + textureLod( directionalShadowMap[ 0 ], vec3( vSC.x + o.x, vSC.y - o.y, vSC.z + vSD.y ), 0.0 )
+      + textureLod( directionalShadowMap[ 0 ], vec3( vSC.x - o.x, vSC.y + o.y, vSC.z + vSD.z ), 0.0 ) + textureLod( directionalShadowMap[ 0 ], vec3( vSC.xy + o, vSC.z + vSD.w ), 0.0 ) ); } }
+#endif
+  reflectedLight.directDiffuse += vLitD * sh * diffuseColor.rgb;
+  if ( specular.r + specular.g + specular.b > 0.0 ) reflectedLight.directSpecular += vLitD * sh * PI * BRDF_Specular_BlinnPhong( directLight, geometry, material.specularColor, material.specularShininess ) * material.specularStrength; }
+` + spot + `
+#if defined( RE_IndirectDiffuse )
+	vec3 iblIrradiance = vec3( 0.0 ); vec3 irradiance = vLitI;
+#endif
+#if defined( RE_IndirectSpecular )
+	vec3 radiance = vec3( 0.0 ); vec3 clearcoatRadiance = vec3( 0.0 );
+#endif
+#else\n` + C.lights_fragment_begin + '\n#endif'; }
 const skyGeo = new THREE.SphereGeometry(3500, 24, 36);   // rings 5° apart, fine enough for the evening glow
 skyGeo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(skyGeo.attributes.position.count * 3), 3));
 const sky = new THREE.Mesh(skyGeo, new THREE.MeshBasicMaterial({ vertexColors:true, side:THREE.BackSide, fog:false, depthWrite:false }));
@@ -2398,6 +2467,10 @@ function litWindows(nt){
   for (const m of [SHOP_MATS[1], SHOP_MATS[2], ...houseMats]) set(m, 1.15);
   for (const [m, c] of nightMats) if (c === '#ffffff' || m.userData.mall || m.userData.board) set(m, m.userData.mall ? 1.25 : 1.15);   // (V277: the name boards' glow BOARD_GLOW)
 }
+// (V630) at the start of a run: what the title's choices had compiled for other weather or hours is let go before the loading (a material's programs all, made anew when next met)
+function condTrim(){ if (!COND.on || COND.n < 2) return; const S = new Set(), add = o => { if (o.material) for (const m of [].concat(o.material)) S.add(m); };
+  scene.traverse(add); if (typeof stash !== 'undefined') for (const g of stash.values()) g.traverse(add);
+  for (const m of S){ const p = renderer.properties.get(m).programs; if (p && p.size > 1) m.dispose(); } }
 function applyTOD(key){
   const t = TOD[key] || TOD.day, nt = !!t.night, w = wx(), oc = w.cloud >= 1 ? OVERCAST[key] || OVERCAST.day : null;
   todShown = TOD[key] ? key : 'day';
@@ -2418,7 +2491,8 @@ function applyTOD(key){
   // 汐見中央's hall, the exposure, works then too: hallAdapt)
   const tm = nt || t.exposure ? THREE.ACESFilmicToneMapping : THREE.CustomToneMapping;
   HALLX.base = nt ? 0.65 : t.exposure || 1; HALLX.sh = !!t.shoulder;
-  if (renderer.toneMapping !== tm){
+  const cnd = condSet([w.rain ? 1 : 0, FOGRAIN.w, FOGNMT.w, !oc && t.sky && t.skyB ? 1 : 0, lt ? 1 : 0, lt ? 1 : 0, lt || key === 'eve' ? 1 : 0]);   // (V630)
+  if (renderer.toneMapping !== tm || cnd){
     renderer.toneMapping = tm;
     const nu = o => { if (o.material) for (const m of [].concat(o.material)) m.needsUpdate = true; };
     scene.traverse(nu);   // (the tone curve is compiled in)
@@ -2526,6 +2600,7 @@ const M = {
 // where a bank is reflected; by the water's edge (uWW) shallow, the gravel showing through. No colour of green.
 M.gravel = phong('#a29e93'); M.gravel.polygonOffset = true; M.gravel.polygonOffsetFactor = -2; M.gravel.polygonOffsetUnits = -2;
 const WATER_U = { uWHor:{ value:new THREE.Color() }, uWTop:{ value:new THREE.Color() }, uWBank:{ value:new THREE.Color() }, uWW:{ value:30.5 }, uWB:{ value:34 }, uWBH:{ value:9 } };
+M.water.defines = { ...(M.water.defines || {}), NOVL:'' };
 shaderPatch(M.water, 'river1', sh => {
   Object.assign(sh.uniforms, WATER_U); sh.uniforms.uTime = FIELD_U.uTime;
   sh.vertexShader = 'attribute vec2 aWL;\nattribute vec2 aAx;\nvarying vec2 vWL;\nvarying vec3 vWP;\nvarying vec3 vWAx;\nvarying vec3 vWAz;\n' + sh.vertexShader.replace('#include <project_vertex>', `vWL = aWL; vWP = (modelMatrix * vec4(position, 1.0)).xyz;
@@ -3264,7 +3339,7 @@ function glassPatch(m, key = 'glass', set = ''){
   return m; }
 // a wall all of glass: mirroring wherever its picture is not its frame's near-white, more weakly (the rooms show)
 function glassAll(m){ return glassPatch(m, 'glassA', `	#ifdef USE_MAP
-	gM = texture2D(map, vUv).r < 0.84 ? 0.62 : 0.0; gId = 0.8;
+	gM = texelColor.r < 0.84 ? 0.62 : 0.0; gId = 0.8;
 	#endif`); }
 // the same for a picture painted elsewhere: its glass found by its colours (GLASS_INK) and marked in the picture's alpha
 // (a half: glass; the material opaque, so it shows nowhere else), read back by the shader. k: how strongly it mirrors
@@ -3276,7 +3351,7 @@ function glassKey(m, { k = 1, oh = 8, ink = null } = {}){
   if (n < D.length / 4 * 0.004) return m;
   x.putImageData(I, 0, 0); m.map.needsUpdate = true; m.userData.glassK = true;
   return glassPatch(m, 'glassK' + k + '_' + oh, `	#ifdef USE_MAP
-	gM = (1.0 - texture2D(map, vUv).a) * 2.0 * ${k.toFixed(2)}; gId = 0.7; diffuseColor.a = 1.0;
+	gM = (1.0 - texelColor.a) * 2.0 * ${k.toFixed(2)}; gId = 0.7; diffuseColor.a = 1.0;
 	#endif`); }
 // flat roofs: the wall colour, a little darker and greyer (the top 3 rows of a 256-high facade, see G.bld)
 const ROOF_TONE = '#bdbab3';
@@ -4078,11 +4153,11 @@ function bldAtlasMat(m, curved){
     sh.uniforms.bldMask = { value:BLD_ATLAS.mask };
     // (bldP: BW, FH, lobby, the light plus four times the type's row of the atlas; bldQ: back, side, the back's plain
     // ground-floor bay's column (-1: none), the ground floor's height (0: BLD_GF))
-    sh.uniforms.bldP = { value:BLD_LIST.map(T => new THREE.Vector4(T.BW, T.FH, T.lobby, T.warm + 4 * T.arow)) };
+    sh.uniforms.bldP = { value:BLD_LIST.map(T => new THREE.Vector4(T.BW, T.FH, T.lobby + (BLD_LIST.find(q => q.arow === T.arow).finish === 'frame' ? 0.1 : 0), T.warm + 4 * T.arow)) };
     sh.uniforms.bldQ = { value:BLD_LIST.map(T => new THREE.Vector4(T.back, T.side, T.plain, T.GF || 0)) };
     // (bInfo.z: the front, ±1 or ±2, plus ten times the stair: 0 none, 1 / 2 built at the back's left / right end,
     // 3 / 4 painted. vBI.z: 1 the front, -1 the back, 0 a side)
-    sh.vertexShader = (curved ? '#define BLD_CURVED\nattribute vec4 bFace;\n' : '') + 'attribute vec4 bInfo;\nuniform vec4 bldP[' + BLD_LIST.length + '];\nuniform vec4 bldQ[' + BLD_LIST.length + '];\nvarying vec4 vB;\nvarying vec4 vBI;\nvarying vec4 vBP;\nvarying vec4 vBQ;\nvarying float vLC;\nvarying float vBS;\nvarying float vGK;\n' +
+    sh.vertexShader = (curved ? '#define BLD_CURVED\nattribute vec4 bFace;\n' : '') + 'attribute vec4 bInfo;\nuniform vec4 bldP[' + BLD_LIST.length + '];\nuniform vec4 bldQ[' + BLD_LIST.length + '];\nvarying vec4 vB;\nvarying vec4 vBI;\nvarying vec4 vBP;\nvarying vec4 vBQ;\nvarying float vLC;\nvarying float vBS;\nvarying float vGK;\nvarying vec4 vBF;\nvarying float vBJ;\n' +
       sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
 	float bGK = floor((bInfo.z + 2.5) / 100.0), bZ = bInfo.z - bGK * 100.0, bSt = floor((bZ + 2.5) / 10.0), bF = bZ - bSt * 10.0;
 #ifdef BLD_CURVED
@@ -4099,19 +4174,20 @@ function bldAtlasMat(m, curved){
 	vB = vec4(bU, position.y * bS.y, bW, bS.y); vLC = bW * 0.5;
 #endif
 	vB.y -= bInfo.w; vB.w -= bInfo.w; vBI = vec4(bInfo.x, bInfo.y, bFr, bRf); vBP = bldP[int(bInfo.x + 0.5)];
-	vBQ = bldQ[int(bInfo.x + 0.5)]; vBS = bSt; vGK = bGK;`);
-    sh.fragmentShader = 'uniform sampler2D bldMask;\nvarying vec4 vB;\nvarying vec4 vBI;\nvarying vec4 vBP;\nvarying vec4 vBQ;\nvarying float vLC;\nvarying float vBS;\nvarying float vGK;\n' +
+	vBQ = bldQ[int(bInfo.x + 0.5)]; vBS = bSt; vGK = bGK;
+	{ float gf = min(vBQ.w > 0.5 ? vBQ.w : ${BLD_GF.toFixed(1)}, max(vB.w - 1.2, 2.6)), n = max(0.0, floor((vB.w - gf - ${BLD_PAR.toFixed(1)}) / vBP.y)), nb = max(1.0, floor((vB.z - 1.2) / vBP.x)); vBF = vec4(gf, gf + n * vBP.y, nb, (vB.z - nb * vBP.x) * 0.5); vBJ = max(1.0, floor(vB.z / 3.0 + 0.5)) / max(vB.z, 0.1); }   // (V630: the same all over a wall)`);
+    sh.fragmentShader = 'uniform sampler2D bldMask;\nvarying vec4 vB;\nvarying vec4 vBI;\nvarying vec4 vBP;\nvarying vec4 vBQ;\nvarying float vLC;\nvarying float vBS;\nvarying float vGK;\nvarying vec4 vBF;\nvarying float vBJ;\n#ifdef COND_DAY\n#define BONS(a, b) 0.0\n#else\n#define BONS(a, b) step(a, b)\n#endif\n' +
       'float bH1(float n){ return fract(sin(n) * 43758.5453); }\n' +
       // (the shops' sign colours kept quiet (ユーザー): white, cream, charcoal, navy, a dark green, a dull red, brown, grey)
       'vec3 bSignCol(float h){ float k = floor(h * 8.0); return k < 1.0 ? vec3(0.92, 0.92, 0.90) : k < 2.0 ? vec3(0.86, 0.82, 0.70) : k < 3.0 ? vec3(0.28, 0.29, 0.30) : k < 4.0 ? vec3(0.17, 0.25, 0.38) : k < 5.0 ? vec3(0.19, 0.34, 0.27) : k < 6.0 ? vec3(0.50, 0.22, 0.19) : k < 7.0 ? vec3(0.42, 0.32, 0.22) : vec3(0.63, 0.64, 0.63); }\n' +
       sh.fragmentShader.replace('void main() {', `void main() {
 	vec2 bA = vec2(0.5), bGx = vec2(0.0), bGy = vec2(0.0); float bOn = 0.0, bK = 1.0; vec3 bSign = vec3(1.0);
-	float bJ = 1.0, bShop = 0.0, bWarm = mod(vBP.w + 0.5, 4.0) - 0.5, bBl = 0.0, bId = 0.0, bLy = 0.0, bUp = 0.0;
+	float bIs = 0.0; bool bPl = false; float bJ = 1.0, bShop = 0.0, bWarm = mod(vBP.w + 0.5, 4.0) - 0.5, bBl = 0.0, bId = 0.0, bLy = 0.0, bUp = 0.0;
 	{ float u = vB.x, v = vB.y, W = vB.z, H = vB.w, BW = vBP.x, FH = vBP.y, row = floor((vBP.w + 0.5) / 4.0), seed = vBI.y;
 	  vec2 dx = dFdx(vec2(u, v)), dy = dFdy(vec2(u, v));
-	  float gf = min(vBQ.w > 0.5 ? vBQ.w : ${BLD_GF.toFixed(1)}, max(H - 1.2, 2.6)), n = max(0.0, floor((H - gf - ${BLD_PAR.toFixed(1)}) / FH)), topY = gf + n * FH;
+	  float gf = vBF.x, topY = vBF.y;
 	  vec2 cell = vec2(1.0, row), loc = vec2(u, v) / 2.0, csz = vec2(2.0); float idx = 0.0;
-	  float nb = max(1.0, floor((W - 1.2) / BW)), e = (W - nb * BW) * 0.5, fx = (u - e) / BW, st = vBS;
+	  float nb = floor(vBF.z + 0.5), e = vBF.w, fx = (u - e) / BW, st = vBS;
 	  bool bBk = vBI.z < -0.5 && vBQ.x > 0.5, bSd = abs(vBI.z) < 0.5 && vBQ.y > 0.5 && vBI.w < 0.5, bL = abs(st - 1.0) < 0.5 || abs(st - 3.0) < 0.5;
 	  float bT = bBk && st > 0.5 ? (bL ? u : W - u) : -1.0, bk0 = e + floor(fx) * BW;
 	  bool bInS = bT > -0.5 && (bL ? bk0 < ${BLD_SW.toFixed(1)} : bk0 + BW > W - ${BLD_SW.toFixed(1)});
@@ -4130,7 +4206,11 @@ function bldAtlasMat(m, curved){
 	      else { float e0 = fract(seed * 7.13) < 0.5 ? 0.0 : W - 1.6;
 	        if (u >= e0 && u < e0 + 1.6){ cell = vec2(1.0, ${BLD_SHARED}.0); loc = vec2((u - e0) / 1.6, v / gf); csz = vec2(1.6, gf); }
 	        else { float s0 = e0 > 0.0 ? 0.0 : 1.6; cell = vGK > 0.5 ? vec2(vGK, ${BLD_GFR}.0) : vec2(0.0, ${BLD_SHARED}.0); loc = vec2((u - s0) / (W - 1.6), v / gf); csz = vec2(W - 1.6, gf); bOn = step(bH1(seed * 23.1), 0.5); } }
-	      bSign = bSignCol(bH1(seed * 13.7 + idx * 3.1)); bShop = cell.x == 1.0 && cell.y == ${BLD_SHARED}.0 ? 0.0 : 1.0 + mod(floor(seed) * 7.0 + idx * 13.0, 100.0) / 100.0; if (bShop > 0.5 && (abs(vGK - 1.0) < 0.5 || vGK > 6.5)) bShop = 1.35 + (bShop - 1.0) * 0.65; }
+	      bSign = bSignCol(bH1(seed * 13.7 + idx * 3.1));
+#ifndef COND_DAY
+	      bShop = cell.x == 1.0 && cell.y == ${BLD_SHARED}.0 ? 0.0 : 1.0 + mod(floor(seed) * 7.0 + idx * 13.0, 100.0) / 100.0; if (bShop > 0.5 && (abs(vGK - 1.0) < 0.5 || vGK > 6.5)) bShop = 1.35 + (bShop - 1.0) * 0.65;
+#endif
+	      }
 	    else if (bBk){
 	      if (bT >= 0.0 && bT < ${BLD_SW.toFixed(1)}){ cell = vec2(3.0, ${BLD_SHARED}.0); loc = vec2(bT / ${BLD_SW.toFixed(1)}, v / gf); csz = vec2(${BLD_SW.toFixed(1)}, gf); bOn = 1.0; }
 	      else if (fx >= 0.0 && fx < nb && !bInS){ float k = floor(fx), kd = vBS > 0.5 ? -1.0 : fract(seed * 3.71) < 0.5 ? 0.0 : nb - 1.0;
@@ -4145,15 +4225,19 @@ function bldAtlasMat(m, curved){
 	      bOn = step(bH1(seed * 97.1 + floor(fx) * 12.9898 + j * 78.233), 0.55); }
 	  if (bSd && vBI.w < 0.5 && abs(u - (fract(seed * 5.77) < 0.5 ? 0.4 : W - 0.4)) < 0.05) bK *= 0.6;   // (a side's downpipe)
 	  // (V629) the back's and the sides' plain walls: a joint at every floor and about every 3 m, a paler or deeper shade panel by panel; gone where finer than the screen
-	  if (vBI.w < 0.5 && vBI.z < 0.5){ float jw = W / max(1.0, floor(W / 3.0 + 0.5)), jq = v < gf ? 0.0 : floor((v - gf) / FH) + 1.0, jy = v < gf ? min(v, gf - v) : FH * 0.5 - abs(fract((v - gf) / FH) - 0.5) * FH, jx = jw * 0.5 - abs(fract(u / jw) - 0.5) * jw, px = length(vec2(dx.x, dy.x)) + length(vec2(dx.y, dy.y));
-	    bJ = (1.0 - 0.34 * min(1.0, 0.03 / (px + 0.004)) * (1.0 - smoothstep(0.018, 0.022 + px, min(jx, jy)))) * (0.955 + 0.09 * bH1(floor(u / jw) * 3.1 + jq * 7.7 + seed * 11.3)); }
+	  if (vBI.w < 0.5 && vBI.z < 0.5){ float p1 = u * vBJ, p2 = (v - gf) / FH, jq = v < gf ? 0.0 : floor(p2) + 1.0, jy = v < gf ? min(v, gf - v) : (0.5 - abs(fract(p2) - 0.5)) * FH, jx = (0.5 - abs(fract(p1) - 0.5)) / vBJ, px = 0.8 * (abs(dx.x) + abs(dy.x) + abs(dx.y) + abs(dy.y));
+	    bJ = (1.0 - 0.34 * min(1.0, 0.03 / (px + 0.004)) * (1.0 - smoothstep(0.018, 0.022 + px, min(jx, jy)))) * (0.955 + 0.09 * fract(floor(p1) * 0.61803 + jq * 0.35491 + seed * 0.7311)); }
 	  vec2 lf = clamp(fract(loc), 0.002, 0.998), sc = vec2(${BLD_CP}.0 / ${BLD_AW}.0, -${BLD_CP}.0 / ${BLD_AH}.0) / csz;
 	  bA = vec2((cell.x * ${BLD_ST}.0 + 8.0 + lf.x * ${BLD_CP}.0) / ${BLD_AW}.0, 1.0 - (cell.y * ${BLD_ST}.0 + 8.0 + (1.0 - lf.y) * ${BLD_CP}.0) / ${BLD_AH}.0);
 	  bGx = dx * sc; bGy = dy * sc;
-	  bUp = v >= gf ? 1.0 : 0.0; bLy = lf.y; bId = fract(sin(seed * 31.7 + floor(fx) * 5.3 + floor((v - gf) / FH) * 9.1 + bUp * 3.0) * 43758.5453); }`)
+	  bUp = v >= gf ? 1.0 : 0.0; bLy = lf.y; bIs = seed * 31.7 + floor(fx) * 5.3 + floor((v - gf) / FH) * 9.1 + bUp * 3.0; bPl = cell.x == 1.0 && cell.y == row; }`)
       .replace('#include <map_fragment>', THREE.ShaderChunk.map_fragment.replace('texture2D( map, vUv )', look('map')))
       .replace('#include <color_fragment>', `#ifdef USE_COLOR
-	vec4 bM = ${look('bldMask')};
+	vec4 bM = bPl ? vec4(fract(vBP.z) > 0.05 ? 1.0 : 0.0, 0.0, 0.0, 0.0) : ${look('bldMask')};
+#ifdef COND_DAY
+	if (bM.b > 0.004)
+#endif
+	bId = fract(sin(bIs) * 43758.5453);
 	if (vBI.w > 0.5) diffuseColor.rgb = bWarm > 1.5 ? vec3(0.6, 0.62, 0.63) : vColor * vec3(0.74, 0.73, 0.70);
 	else { diffuseColor.rgb *= mix(vColor, vec3(1.0), bM.r); if (bM.g > 0.05) diffuseColor.rgb = bSign * (bM.g > 0.75 ? 1.0 : 0.55); diffuseColor.rgb *= bK; }
 #endif
@@ -4167,14 +4251,20 @@ function bldAtlasMat(m, curved){
 	  // (dirt: streaks down from the roof's edge, the foot of the wall)
 	  diffuseColor.rgb *= 1.0 - (1.0 - gM) * (0.10 * max(0.0, 1.0 - (vB.w - vB.y) * 0.45) + 0.12 * max(0.0, 1.0 - vB.y)); }`))
       // (by day, with no emissive, the lit texture not read at all)
-      .replace('#include <emissivemap_fragment>', `vec4 bL = totalEmissiveRadiance.r + totalEmissiveRadiance.g + totalEmissiveRadiance.b > 0.0 ? ${look('emissiveMap')} : vec4(0.0);
+      .replace('#include <emissivemap_fragment>', `
+#ifdef COND_DAY
+	totalEmissiveRadiance = vec3(0.0);
+#else
+	vec4 bL = totalEmissiveRadiance.r + totalEmissiveRadiance.g + totalEmissiveRadiance.b > 0.0 ? ${look('emissiveMap')} : vec4(0.0);
 	vec3 bWin = bWarm > 0.5 && bWarm < 1.5 ? vec3(1.0, 0.82, 0.54) : vec3(0.9, 0.95, 1.0);
 ${WINLIT ? `	{ float c = fract(bId * 57.7); if (bWarm > 0.5 && bWarm < 1.5) bWin = c < 0.32 ? vec3(0.88, 0.95, 0.96) : mix(bWin, vec3(1.0, 0.89, 0.68), 0.7 * fract(bId * 23.9));
 	  bL.r *= (0.6 + 0.45 * fract(bId * 37.1)) * (1.0 - 0.45 * bBl); }
 	vec3 bSh = vec3(1.0, 0.95, 0.85) * 1.08;
 	if (bShop > 0.5){ float q = bShop - 1.0, c = fract(q * 17.3); bSh = (c < 0.4 ? vec3(0.97, 1.0, 1.0) : c < 0.75 ? vec3(1.0, 0.95, 0.83) : vec3(1.0, 0.85, 0.60)) * 1.12;
 	  if (q < 0.14){ bSh *= 0.07; bL.g *= 0.12; } else if (q < 0.34) bSh *= 1.0 - 0.45 * smoothstep(-0.01, 0.01, bLy - 0.42 - 0.2 * fract(q * 53.0)); }
-` : ''}	totalEmissiveRadiance *= vBI.w > 0.5 ? vec3(0.0) : bL.r * bOn * bWin + ${SHOPN ? 'bL.g * (bSign * 1.25 + 0.04) + bL.b * bSh' : 'bL.g * bSign * 1.3 + bL.b * vec3(1.0, 0.94, 0.82)'};`); };
+` : ''}	totalEmissiveRadiance *= vBI.w > 0.5 ? vec3(0.0) : bL.r * bOn * bWin + ${SHOPN ? 'bL.g * (bSign * 1.25 + 0.04) + bL.b * bSh' : 'bL.g * bSign * 1.3 + bL.b * vec3(1.0, 0.94, 0.82)'};
+#endif
+`).split('bOn = step(').join('bOn = BONS('); };
   m.customProgramCacheKey = () => curved ? 'bld5c' : 'bld5'; m.userData.ownShader = true;
 }
 // (V294, ユーザー: 駅前・国道沿いの商業ビルが街灯に照らされていない) the street lamps' light on them too, as on the houses (lampWashMat)
@@ -8089,6 +8179,7 @@ const mkTK = (deep => { const m = phong('#ffffff'); m.vertexColors = true; const
   vColor *= color.b > 0.01 ? instanceColor.rgb : mix(${v3(b0)}, ${v3(b1)}, color.g);
 #endif`); if (!deep) g4Yield(sh, 'color.b > 0.01'); });
   return m; }), M_TK = mkTK(false), M_TKF = mkTK(true);
+for (const m of [M_TK, M_TKF]) m.defines = { ...(m.defines || {}), NOVL:'' };   // (V630: the trees' corners are shared by faces of all ways, too many to split)
 // (M_TKF: the plain shapes of the trees deep in the woods, which stay as they are however near)
 // (V579, ユーザー: 木をもっとリアルに — 木全体の一体感、スギは丸い房の重なり) the trees near the camera, of leaf cards:
 // a dark inner foliage without a break, small pads or one grooved body, and over it cards of leaves facing out (none
@@ -9694,7 +9785,7 @@ const FIELD_MAT = (() => { const m = phong('#ffffff'); m.extensions = { derivati
   transformed.z += (0.5 * abs(aSl.x) + aSl.x * position.x) * (0.5 - position.z) - (0.5 * abs(aSl.y) + aSl.y * position.x) * (0.5 + position.z);
   transformed.x += (0.5 * abs(aSl.z) + aSl.z * position.z) * (0.5 - position.x) - (0.5 * abs(aSl.w) + aSl.w * position.z) * (0.5 + position.x);`);
     // (the rim and the sides, between and behind the plants, lit nearly as the top: no black line behind them)
-    if (RICE_ON) sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(mix(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), 0.75));');
+    if (RICE_ON) sh.vertexShader = '#define VL_UP\n' + sh.vertexShader, sh.fragmentShader = sh.fragmentShader.replace('#include <normal_fragment_begin>', '#include <normal_fragment_begin>\n  normal = normalize(mix(normal, normalize((viewMatrix * vec4(0.0, 1.0, 0.0, 0.0)).xyz), 0.75));');
     sh.fragmentShader = sh.fragmentShader.replace('uniform float uTime;', 'uniform float uTime; varying float vDT;')
       .replace('#include <color_fragment>', `#include <color_fragment>
   { float e = min(vFS.x * 0.5 - abs(vFL.x), vFS.y * 0.5 - abs(vFL.z)), aw = max(fwidth(e), 0.01);
@@ -20453,7 +20544,7 @@ function updateSmall(){
     for (const [m, b, sz] of L){ const near = _sb.copy(b).translate(g.position).distanceToPoint(camera.position) < (sz < LOWQ.small ? far2 : LOWQ.viewFar); m.layers.set(near ? 0 : 1); }
   }
 }
-function addChunk(g){ const o = g.userData.origin; g.position.set(o.x - W.x, 0, o.z - W.z); if (L5) stillChunk(g); scene.add(g); return g; }
+function addChunk(g){ if (!g.__fn){ g.__fn = true; flatNormals(g); } const o = g.userData.origin; g.position.set(o.x - W.x, 0, o.z - W.z); if (L5) stillChunk(g); scene.add(g); return g; }
 // (V592 軽量化) what never moves in a chunk — its instanced sets, and the plain shapes built in place — worked out again only when the
 // chunk itself is put elsewhere (the world's shift), not every frame
 function stillChunk(g){ g.traverse(m => { if (!m.isMesh || !m.matrixAutoUpdate) return; const p = m.position, q = m.quaternion, s = m.scale;
@@ -20827,6 +20918,18 @@ function markCasters(g){
 // first face met there sets the direction its group is judged by); a point at a crease split, one copy per side, so
 // a face's normal is its own (and its neighbours' within 30°, such as a curve's or a slope's next faces). Every
 // attribute copied; the index keeps its order, so groups (several materials) still fit
+// (V630, VLIT) a chunk's flat-shaded shapes whose corners do not carry their faces' own direction (ribbons with one for two slopes, turned
+// ones, profiles made without): the corners split where the faces differ. The same triangles in the same order, so all that counts them agrees
+const FLATN = { m:new WeakMap(), n:0, bad:0 };
+function flatGeo(g){ const c = FLATN.m.get(g); if (c) return c; const P = g.attributes.position, N = g.attributes.normal; let out = g; FLATN.n++;
+  if (P && !P.isInterleavedBufferAttribute && !(N && N.isInterleavedBufferAttribute)){ const p = P.array, q = N && N.array, I = g.index && g.index.array, n = I ? I.length : P.count; let bad = !q;
+    for (let t = 0; t + 2 < n && !bad; t += 3){ const a = (I ? I[t] : t) * 3, b = (I ? I[t + 1] : t + 1) * 3, d = (I ? I[t + 2] : t + 2) * 3, ax = p[b] - p[a], ay = p[b + 1] - p[a + 1], az = p[b + 2] - p[a + 2], bx = p[d] - p[a], by = p[d + 1] - p[a + 1], bz = p[d + 2] - p[a + 2];
+      const x = ay * bz - az * by, y = az * bx - ax * bz, z = ax * by - ay * bx, l = Math.hypot(x, y, z); if (l < 1e-6) continue;
+      for (const i of [a, b, d]){ const w = Math.hypot(q[i], q[i + 1], q[i + 2]); if (w < 0.01 || Math.abs(x * q[i] + y * q[i + 1] + z * q[i + 2]) < 0.99995 * l * w){ bad = true; break; } } }
+    if (bad){ const src = new THREE.BufferGeometry(); for (const k in g.attributes) if (!g.attributes[k].isInstancedBufferAttribute) src.setAttribute(k === "normal" ? "nOld" : k, g.attributes[k]);
+      src.setIndex(g.index || new THREE.BufferAttribute(Uint32Array.from({ length:P.count }, (_, i) => i), 1)); out = creaseNormals(src, 0.99995); { const u = out.attributes.nOld, v = out.attributes.normal; if (u) for (let i = 0; i < v.count; i++) if (u.getX(i) * v.getX(i) + u.getY(i) * v.getY(i) + u.getZ(i) * v.getZ(i) < 0) v.setXYZ(i, -v.getX(i), -v.getY(i), -v.getZ(i)); out.deleteAttribute("nOld"); } for (const k in out.attributes) g.setAttribute(k, out.attributes[k]); g.setIndex(out.index); out = g; FLATN.bad++; } }
+  FLATN.m.set(g, g); return g; }
+function flatNormals(g){ if (!VLIT.on) return; g.traverse(o => { if (o.isMesh && [].concat(o.material).some(m => m && m.isMeshPhongMaterial && m.flatShading && !(m.defines && 'NOVL' in m.defines)))flatGeo(o.geometry) }); }
 function creaseNormals(geo, cosT = 0.866){
   const Pa = geo.attributes.position, I = geo.index.array, nT = Math.floor(I.length / 3);
   const fn = new Float32Array(nT * 3), a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3();
@@ -24618,6 +24721,7 @@ document.querySelectorAll('input[name="dir"]').forEach(r => r.addEventListener('
 syncTitle();
 
 async function beginRun(save){
+  condTrim();
   if (loading) return;
   finished = false; view = 'cab'; inLook.yaw = inLook.pitch = 0;
   if (save){ st = Object.assign(freshState(runOpts), save.st); restoreTraffic(save.tr); }   // (V354: 続きから)
