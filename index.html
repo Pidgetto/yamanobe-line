@@ -152,7 +152,7 @@ details.jank table{margin-top:8px}
   .seg label small{margin-left:2px;font-size:10px}
 }
 /* phone held sideways: slim console on the left, controls in a column on the right */
-@media (orientation:landscape) and (max-height:520px){
+@media (orientation:landscape) and (max-height:520px), (orientation:landscape) and (min-width:900px){
   .hud-top{top:calc(env(safe-area-inset-top,0px) + 6px);left:max(12px,env(safe-area-inset-left,0px));right:max(12px,env(safe-area-inset-right,0px))}
   .plate{padding:4px 8px}
   .plate .lbl{font-size:9px}
@@ -216,6 +216,48 @@ details.jank table{margin-top:8px}
   .card h1{font-size:28px}
   .seg label{padding:6px 12px;font-size:13px}
   .card p.sub{font-size:13px;line-height:1.5}
+}
+/* (V629) a PC or a tablet held sideways: the same layout a size larger, the title and the pages as before */
+@media (orientation:landscape) and (min-width:900px) and (min-height:521px){
+  .hud-top{top:12px;left:16px;right:16px}
+  .plate{padding:8px 12px}
+  .plate .lbl{font-size:11px}
+  .clock{font-size:26px}
+  .sub-line{font-size:12px;margin-top:4px}
+  .tlbl{width:80px}
+  .toast{top:96px;font-size:18px;padding:10px 18px;max-width:calc(100% - 32px)}
+  .route-map{top:12px;width:min(46vw,520px)}
+  .hud-btns .row button{font-size:13px;min-width:54px;min-height:40px;padding:6px 12px;cursor:pointer}
+  #console{right:226px;padding:8px 14px 8px 16px;grid-template-columns:auto minmax(0,1fr) minmax(210px,260px);gap:6px 14px}
+  #speedo{width:106px;height:106px}
+  .notch{gap:3px}
+  .notch div{padding:4px 0;font-size:12px}
+  .lamps{gap:3px;justify-content:center}
+  .lamp{font-size:10px;padding:1px 8px}
+  .led{padding:4px 14px;gap:2px}
+  .led .l1{font-size:14px}
+  .led .l2{font-size:26px}
+  .led .l2 small{font-size:13px}
+  .led .l3{display:block;position:absolute;right:14px;bottom:8px;font-size:13px;max-width:45%}
+  .led:has(.cue:not([hidden])) .l3{display:none}
+  .led-btns{right:10px;top:8px;gap:8px}
+  .led-btns button{font-size:13px;padding:6px 14px;cursor:pointer}
+  .led:has(.led-btns button:not([hidden])) .l1{padding-right:120px}
+  .led:has(.led-btns button:not([hidden]) ~ button:not([hidden])) .l1{padding-right:240px}
+  .cue{right:10px;font-size:18px;padding:6px 14px;max-width:none;border-width:2px}
+  .led:has(.cue:not([hidden])) .l1,.led:has(.cue:not([hidden])) .l2{padding-right:150px}
+  #console #limitPlate{padding:6px 14px;gap:5px}
+  #console #limitPlate .sub-line{font-size:14px}
+  #console #limitPlate .lim-foot{font-size:13px}
+  .pad{right:16px;width:200px;padding:8px 0;gap:6px}
+  .pad .side{flex:0 0 62px;gap:5px}
+  .pad .stack{gap:5px}
+  .pad .side button,.pad .stack button{font-size:14px;cursor:pointer}
+  .pad .side button{font-size:13px}
+  .card{padding:24px;gap:18px}
+  .card h1{font-size:40px}
+  .seg label{padding:8px 16px;font-size:14px}
+  .card p.sub{font-size:inherit;line-height:1.6}
 }
 /* a narrower phone held sideways: the speedometer and the limit plate a little smaller, the LED box's lines whole */
 @media (orientation:landscape) and (max-height:520px) and (max-width:760px){
@@ -2396,6 +2438,7 @@ function applyTOD(key){
   for (const m of [...bldMats, SHOP_MATS[1], SHOP_MATS[2]]) m.emissive.set(lt ? '#ffffff' : '#000000');
   for (const m of houseMats) m.emissive.set(lt ? '#ffffff' : '#000000');
   for (const [m, c] of nightMats) m.emissive.set(lt ? c : m.userData.daySign ? '#3c3c3c' : '#000000');
+  if (key === 'eve' && !lt && !window.__NOEVEL){ const k = '#a2a09a'; for (const m of [...bldMats, SHOP_MATS[1], SHOP_MATS[2]]) m.emissive.set(k); for (const [m, c] of nightMats) if (c === '#ffffff' && m !== TB_MAT && !m.userData.daySign) m.emissive.set(k); }   // (V629: at half past five the shops, offices and the department store have their lights on under the evening sky)
   frostWinTOD(lt);   // (V255: 本町's frosted windows, dark from the platform after dark)
   litWindows(lt);
   M.platform.emissive.set(lt ? '#34322c' : '#000000'); if (PFD_ON){ const q = PFD.get(); q.F.emissive.set(lt ? '#1e1e1d' : '#000000'); q.W.emissive.set(lt ? '#1c1b18' : '#000000'); }
@@ -2420,8 +2463,8 @@ function applyTOD(key){
   CAR_AMB.value = nt ? CAR_LIT.amb : lt ? CAR_LIT.ambEve : 0;              // (the cars' light from round them: lightCars)
   LAMPW.uLampOn.value = nt ? 1 : lt ? 0.5 : 0; CITYG.uCityOn.value = nt ? 1 : lt ? 0.4 : 0;   // (V197: the lamps on houses and cars; the town's light on its blocks)
   // (V203, ユーザー: バスの夜の窓の光は現実に即して結構暗めで; the windscreen with them, BUSG)
-  BUS_WIN.emissive.set(lt ? '#5f5b4f' : '#000000'); BUSG.uBusGlow.value.set(lt ? '#4a473e' : '#000000');
-  BUS_SIGN.emissive.set(lt ? '#bdb8a8' : '#000000');   // (V201: the destination blinds lit from inside)
+  BUS_WIN.emissive.set(lt ? '#4a473e' : '#000000'); BUSG.uBusGlow.value.set(lt ? '#4a473e' : '#000000');
+  BUS_SIGN.emissive.set(lt ? '#f6efdc' : '#000000');   // (V201: the destination blinds lit from inside)
   const top = new THREE.Color(oc ? oc.top : t.top).multiplyScalar(dk), hor = new THREE.Color(oc ? oc.hor : t.hor).multiplyScalar(dk);
   const col = skyGeo.attributes.color, pos = skyGeo.attributes.position;
   // t.sky: [elevation°, colour] stops from the horizon up (the evening glow held up past the sun); otherwise a blend
@@ -2975,6 +3018,7 @@ const GLOW = (() => {
   const m = {
     pool:mat(poolS, '#a8946e'),          // street lamps: warm white
     poolW:mat(pool, '#b4b8b4'),          // pitches: white
+    poolSh:mat(poolS, '#8a8a8a'),        // the shops' light on the pavement (coloured one by one)
     poolP:mat(poolS, '#d4d8d4'),         // platforms: a little brighter, so a station shows from some way off
     beamW:mat(down, '#26292b', THREE.DoubleSide),   // floodlights
     tube:mat(up, '#4a4c46', THREE.DoubleSide),
@@ -2991,7 +3035,7 @@ const GLOW = (() => {
     sigY:new THREE.SpriteMaterial({ map:halo, color:'#ffa31a', transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, fog:false }),
     sigR:new THREE.SpriteMaterial({ map:halo, color:'#ff2a1a', transparent:true, blending:THREE.AdditiveBlending, depthWrite:false, fog:false })
   };
-  m.all = [m.pool, m.poolW, m.poolP, m.beamW, m.tube, m.halo, m.haloS, m.carHead, m.carTail, m.trainHead, m.trainTail, m.trainHeadAI, m.sigG, m.sigY, m.sigR];
+  m.all = [m.pool, m.poolSh, m.poolW, m.poolP, m.beamW, m.tube, m.halo, m.haloS, m.carHead, m.carTail, m.trainHead, m.trainTail, m.trainHeadAI, m.sigG, m.sigY, m.sigR];
   // (signal glows keep their size on the screen however far off, as a lit signal reads from a long way)
   for (const k of [m.sigG, m.sigY, m.sigR]) k.sizeAttenuation = false;
   m.haloTex = halo;
@@ -3100,7 +3144,7 @@ function lampKit(cap){
 function haloAdd(HA, x, y, z, r, ax){ HA.push(x, y, z); (HA.r || (HA.r = [])).push(r || 0); (HA.ax || (HA.ax = [])).push(...(ax || [0, 0, 0])); }
 // a pool of radius r on the ground at gy under the lamp at (x, hy, z), and the lamp's glow (small: the small halo)
 function lightAt(K, x, hy, z, gy, r, small){
-  put(K.pool, x, gy + 0.06, z, 0, 2 * r, 1, 2 * r);
+  put(K.pool, x, gy + 0.085, z, 0, 2 * r, 1, 2 * r);
   haloAdd(small ? K.HS : K.H, x, hy, z, r);
 }
 // street lamp: a pole of height h at (x, y, z), an arm of length arm reaching along the world direction (dx, dz), a lit head.
@@ -3125,7 +3169,7 @@ function streetLamp(K, x, y, z, dx, dz, h, arm, r, aim, small){
   const ax = aim ? aim[0] - hx : 0, az = aim ? aim[1] - hz : 0, off = Math.hypot(ax, az);
   const hyaw = off > 0.5 ? Math.atan2(-az, ax) : yaw;
   const HA = small ? K.HS : K.H; rec.halo = [HA, HA.length]; haloAdd(HA, gx, gy1, gz, r, gax);   // (its glow just under the glass)
-  if (r > 0) p(K.pool, hx + ax, y + 0.06, hz + az, hyaw, 2 * r * (off > 0.5 ? 1.2 : 1), 1, 2 * r);
+  if (r > 0) p(K.pool, hx + ax, y + 0.085, hz + az, hyaw, 2 * r * (off > 0.5 ? 1.2 : 1), 1, 2 * r);
   (K.reg || (K.reg = [])).push(rec);
 }
 // (V333, ユーザー: 電柱が家の軒先に食い込んでいる) the chunk's lamps (each kit's, handed to the chunk by kitDone), after
@@ -3856,6 +3900,8 @@ const BLD_GFR = 17;
 // (tbPack's way), so a far wall's coarser texture does not take in its neighbour's. Day, mask (red: keep the painted
 // colour; green: the shop's colour, 1 its sign, about half its canopy) and lit (red a window, green a sign, blue a shop
 // front or lobby, always lit; half blue a door).
+const SHOPN = !window.__NOSHOPN;   // (X_LIT: a frame's bar, dark on the lit picture only)
+const X_LIT = (p, x, y, w, h) => p.K(x, y, w, h);
 const BLD_ATLAS = (() => {
   const mk = (w, h, fill) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.fillStyle = fill; x.fillRect(0, 0, w, h); return c; };
   const A = { day:mk(BLD_AW, BLD_AH, '#ffffff'), mask:mk(BLD_AW, BLD_AH, '#000000'), lit:mk(BLD_AW, BLD_AH, '#000000') };
@@ -3873,9 +3919,18 @@ const BLD_ATLAS = (() => {
       N(x, y, w, h, l){ const L = X.lit, ch = l === 1 ? v => `rgb(${v * 255 | 0},0,0)` : v => `rgb(0,0,${v * 255 | 0})`; if (l === 1 && h > 0.45){ L.fillStyle = ch(0.92); L.fillRect(x, y, w, h);
           let g = L.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(0,0,0,0.12)'); g.addColorStop(0.3, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.45)'); L.fillStyle = g; L.fillRect(x, y, w, h);
           for (const u of [x, x + w - 0.09]){ L.fillStyle = 'rgba(0,0,0,0.35)'; L.fillRect(u, y, 0.09, h); } }
-        if (l === 3 && w > 1.2 && h > 0.7){ L.fillStyle = ch(0.9); L.fillRect(x, y, w, h); const g = L.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.35)'); L.fillStyle = g; L.fillRect(x, y, w, h);
+        if (l === 4 && SHOPN){ L.fillStyle = ch(0.70); L.fillRect(x, y, w, h); L.fillStyle = '#000000'; for (const [a, b, u, v] of [[x, y, w, 0.06], [x, y, 0.05, h], [x + w - 0.05, y, 0.05, h], [x + w / 2 - 0.025, y, 0.05, h]]) L.fillRect(a, b, u, v); }
+        if (l === 3 && w > 1.2 && h > 0.7 && SHOPN){   // (V629, ユーザー: 夜の店が四角だらけ、住宅の窓より暗い) no shelves: the even light of the room, its lamps in two rows near the ceiling, something low and blurred behind the glass
+          L.fillStyle = ch(0.74); L.fillRect(x, y, w, h);
+          let g = L.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(0,0,0,0.16)'); g.addColorStop(0.25, 'rgba(0,0,0,0)'); g.addColorStop(0.55, 'rgba(0,0,0,0.10)'); g.addColorStop(1, 'rgba(0,0,0,0.36)'); L.fillStyle = g; L.fillRect(x, y, w, h);
+          L.save(); L.beginPath(); L.rect(x, y, w, h); L.clip();
+          if (w > 3){ L.fillStyle = ch(1); for (const [v, d, e] of [[0.09, 1.5, 1.0], [0.17, 0.9, 0.7]]) for (let u = x + 0.3; u < x + w; u += d + e) L.fillRect(u, y + h * v, d, 0.055);
+            for (let u = x + 0.6 * lr(); u < x + w; u += 1.3 + 1.5 * lr()){ const R = 0.75 + 0.5 * lr(), k = h * (0.30 + 0.16 * lr()); L.save(); L.translate(u, y + h); L.scale(R, k); const q = L.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, 'rgba(0,0,0,0.13)'); q.addColorStop(0.6, 'rgba(0,0,0,0.07)'); q.addColorStop(1, 'rgba(0,0,0,0)'); L.fillStyle = q; L.fillRect(-1, -1, 2, 1); L.restore(); } }
+          L.restore(); }
+        else if (l === 3 && w > 1.2 && h > 0.7){ L.fillStyle = ch(0.9); L.fillRect(x, y, w, h); const g = L.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.35)'); L.fillStyle = g; L.fillRect(x, y, w, h);
           
           if (w > 3) for (let u = x + 0.2; u < x + w - 0.9; u += 1.15 + 0.5 * lr()){ if (lr() < 0.25) continue; const sw = 0.9, sh = h * (0.32 + 0.12 * lr()), sy = y + h - sh; L.fillStyle = ch(0.45); L.fillRect(u, sy, sw, sh); for (let q = 0; q < 4; q++) for (let i = 0; i < 7; i++){ L.fillStyle = ch(0.5 + 0.5 * lr()); L.fillRect(u + 0.05 + i * 0.12, sy + 0.05 + q * sh / 4, 0.1, sh / 4 - 0.09); } } } },
+      K(x, y, w, h){ X.lit.fillStyle = '#000000'; X.lit.fillRect(x, y, w, h); },
       // (the recess's shade on a window's glass: its head and its side)
       D(x, y, w, h){ const g = X.day.createLinearGradient(0, y, 0, y + 0.4); g.addColorStop(0, 'rgba(8,10,14,0.55)'); g.addColorStop(1, 'rgba(8,10,14,0)'); X.day.fillStyle = g; X.day.fillRect(x, y, w, 0.4); X.day.fillStyle = 'rgba(8,10,14,0.3)'; X.day.fillRect(x, y, 0.07, h); },
       // (V592, ユーザー: ビルの窓に立体感が無い) a window set 15 cm into the wall: round the frame the opening's sides (the head
@@ -3973,7 +4028,7 @@ const BLD_ATLAS = (() => {
   cell(0, BLD_SHARED, 8, BLD_GF, p => {   // a shop: its sign band and canopy, glass front and door
     p.W(0.85, 0, 0, 8, BLD_GF); p.S(1, 0.15, 0.3, 7.7, 0.8, 2); p.S(0.55, 0.15, 1.1, 7.7, 0.22);
     p.R('#46525a', 0.3, 1.45, 7.4, BLD_GF - 1.45, 3); p.T(0.3, 1.45, 7.4, BLD_GF - 1.45, 0.3);
-    for (let m = 1.7; m < 7.6; m += 1.4) p.R('#b0b5b8', m, 1.45, 0.05, BLD_GF - 1.45);
+    for (let m = 1.7; m < 7.6; m += 1.4){ p.R('#b0b5b8', m, 1.45, 0.05, BLD_GF - 1.45); if (SHOPN){ X_LIT(p, m - 0.03, 1.45, 0.11, BLD_GF - 1.45); } } if (SHOPN) X_LIT(p, 0.3, 1.95, 7.4, 0.06);
     p.R('#2a3034', 3.45, 2.0, 1.1, BLD_GF - 2.0, 4); p.W(0.65, 0, 0, 0.15, BLD_GF); p.W(0.65, 7.85, 0, 0.15, BLD_GF); });
   cell(1, BLD_SHARED, 1.6, BLD_GF, p => {   // the way in to the floors above, the tenants' little board over it
     p.W(0.82, 0, 0, 1.6, BLD_GF); p.R('#3a4148', 0.25, 1.5, 1.1, BLD_GF - 1.5, 4); p.R('#ecebe6', 0.25, 0.55, 1.1, 0.75);
@@ -4051,7 +4106,7 @@ function bldAtlasMat(m, curved){
       'vec3 bSignCol(float h){ float k = floor(h * 8.0); return k < 1.0 ? vec3(0.92, 0.92, 0.90) : k < 2.0 ? vec3(0.86, 0.82, 0.70) : k < 3.0 ? vec3(0.28, 0.29, 0.30) : k < 4.0 ? vec3(0.17, 0.25, 0.38) : k < 5.0 ? vec3(0.19, 0.34, 0.27) : k < 6.0 ? vec3(0.50, 0.22, 0.19) : k < 7.0 ? vec3(0.42, 0.32, 0.22) : vec3(0.63, 0.64, 0.63); }\n' +
       sh.fragmentShader.replace('void main() {', `void main() {
 	vec2 bA = vec2(0.5), bGx = vec2(0.0), bGy = vec2(0.0); float bOn = 0.0, bK = 1.0; vec3 bSign = vec3(1.0);
-	float bWarm = mod(vBP.w + 0.5, 4.0) - 0.5, bBl = 0.0, bId = 0.0, bLy = 0.0, bUp = 0.0;
+	float bJ = 1.0, bShop = 0.0, bWarm = mod(vBP.w + 0.5, 4.0) - 0.5, bBl = 0.0, bId = 0.0, bLy = 0.0, bUp = 0.0;
 	{ float u = vB.x, v = vB.y, W = vB.z, H = vB.w, BW = vBP.x, FH = vBP.y, row = floor((vBP.w + 0.5) / 4.0), seed = vBI.y;
 	  vec2 dx = dFdx(vec2(u, v)), dy = dFdy(vec2(u, v));
 	  float gf = min(vBQ.w > 0.5 ? vBQ.w : ${BLD_GF.toFixed(1)}, max(H - 1.2, 2.6)), n = max(0.0, floor((H - gf - ${BLD_PAR.toFixed(1)}) / FH)), topY = gf + n * FH;
@@ -4075,7 +4130,7 @@ function bldAtlasMat(m, curved){
 	      else { float e0 = fract(seed * 7.13) < 0.5 ? 0.0 : W - 1.6;
 	        if (u >= e0 && u < e0 + 1.6){ cell = vec2(1.0, ${BLD_SHARED}.0); loc = vec2((u - e0) / 1.6, v / gf); csz = vec2(1.6, gf); }
 	        else { float s0 = e0 > 0.0 ? 0.0 : 1.6; cell = vGK > 0.5 ? vec2(vGK, ${BLD_GFR}.0) : vec2(0.0, ${BLD_SHARED}.0); loc = vec2((u - s0) / (W - 1.6), v / gf); csz = vec2(W - 1.6, gf); bOn = step(bH1(seed * 23.1), 0.5); } }
-	      bSign = bSignCol(bH1(seed * 13.7 + idx * 3.1)); }
+	      bSign = bSignCol(bH1(seed * 13.7 + idx * 3.1)); bShop = cell.x == 1.0 && cell.y == ${BLD_SHARED}.0 ? 0.0 : 1.0 + mod(floor(seed) * 7.0 + idx * 13.0, 100.0) / 100.0; if (bShop > 0.5 && (abs(vGK - 1.0) < 0.5 || vGK > 6.5)) bShop = 1.35 + (bShop - 1.0) * 0.65; }
 	    else if (bBk){
 	      if (bT >= 0.0 && bT < ${BLD_SW.toFixed(1)}){ cell = vec2(3.0, ${BLD_SHARED}.0); loc = vec2(bT / ${BLD_SW.toFixed(1)}, v / gf); csz = vec2(${BLD_SW.toFixed(1)}, gf); bOn = 1.0; }
 	      else if (fx >= 0.0 && fx < nb && !bInS){ float k = floor(fx), kd = vBS > 0.5 ? -1.0 : fract(seed * 3.71) < 0.5 ? 0.0 : nb - 1.0;
@@ -4089,6 +4144,9 @@ function bldAtlasMat(m, curved){
 	  else if (fx >= 0.0 && fx < nb && !bInS){ float j = floor((v - gf) / FH); cell = vec2(bBk ? 3.0 : 0.0, row); loc = vec2(fx, (v - gf) / FH); csz = vec2(BW, FH);
 	      bOn = step(bH1(seed * 97.1 + floor(fx) * 12.9898 + j * 78.233), 0.55); }
 	  if (bSd && vBI.w < 0.5 && abs(u - (fract(seed * 5.77) < 0.5 ? 0.4 : W - 0.4)) < 0.05) bK *= 0.6;   // (a side's downpipe)
+	  // (V629) the back's and the sides' plain walls: a joint at every floor and about every 3 m, a paler or deeper shade panel by panel; gone where finer than the screen
+	  if (vBI.w < 0.5 && vBI.z < 0.5){ float jw = W / max(1.0, floor(W / 3.0 + 0.5)), jq = v < gf ? 0.0 : floor((v - gf) / FH) + 1.0, jy = v < gf ? min(v, gf - v) : FH * 0.5 - abs(fract((v - gf) / FH) - 0.5) * FH, jx = jw * 0.5 - abs(fract(u / jw) - 0.5) * jw, px = length(vec2(dx.x, dy.x)) + length(vec2(dx.y, dy.y));
+	    bJ = (1.0 - 0.34 * min(1.0, 0.03 / (px + 0.004)) * (1.0 - smoothstep(0.018, 0.022 + px, min(jx, jy)))) * (0.955 + 0.09 * bH1(floor(u / jw) * 3.1 + jq * 7.7 + seed * 11.3)); }
 	  vec2 lf = clamp(fract(loc), 0.002, 0.998), sc = vec2(${BLD_CP}.0 / ${BLD_AW}.0, -${BLD_CP}.0 / ${BLD_AH}.0) / csz;
 	  bA = vec2((cell.x * ${BLD_ST}.0 + 8.0 + lf.x * ${BLD_CP}.0) / ${BLD_AW}.0, 1.0 - (cell.y * ${BLD_ST}.0 + 8.0 + (1.0 - lf.y) * ${BLD_CP}.0) / ${BLD_AH}.0);
 	  bGx = dx * sc; bGy = dy * sc;
@@ -4105,6 +4163,7 @@ function bldAtlasMat(m, curved){
 	  if (gM > 0.02 && bUp > 0.5){ float a = fract(bId * 71.3), dr = a < 0.42 ? 0.0 : a < 0.7 ? 0.22 : a < 0.86 ? 0.5 : 1.0, bl = smoothstep(-0.01, 0.01, bLy - (0.74 - 0.5 * dr)) * step(0.01, dr);
 	    float sl = 0.94; bBl = bl;
 	    diffuseColor.rgb = mix(diffuseColor.rgb * (0.62 + 0.5 * fract(bId * 13.1)), vec3(0.60, 0.61, 0.58) * sl, bl * gM * 0.85); }
+	  diffuseColor.rgb *= mix(bJ, 1.0, clamp(gM * 1.6, 0.0, 1.0));
 	  // (dirt: streaks down from the roof's edge, the foot of the wall)
 	  diffuseColor.rgb *= 1.0 - (1.0 - gM) * (0.10 * max(0.0, 1.0 - (vB.w - vB.y) * 0.45) + 0.12 * max(0.0, 1.0 - vB.y)); }`))
       // (by day, with no emissive, the lit texture not read at all)
@@ -4112,7 +4171,10 @@ function bldAtlasMat(m, curved){
 	vec3 bWin = bWarm > 0.5 && bWarm < 1.5 ? vec3(1.0, 0.82, 0.54) : vec3(0.9, 0.95, 1.0);
 ${WINLIT ? `	{ float c = fract(bId * 57.7); if (bWarm > 0.5 && bWarm < 1.5) bWin = c < 0.32 ? vec3(0.88, 0.95, 0.96) : mix(bWin, vec3(1.0, 0.89, 0.68), 0.7 * fract(bId * 23.9));
 	  bL.r *= (0.6 + 0.45 * fract(bId * 37.1)) * (1.0 - 0.45 * bBl); }
-` : ''}	totalEmissiveRadiance *= vBI.w > 0.5 ? vec3(0.0) : bL.r * bOn * bWin + bL.g * bSign * 1.3 + bL.b * vec3(1.0, 0.94, 0.82);`); };
+	vec3 bSh = vec3(1.0, 0.95, 0.85) * 1.08;
+	if (bShop > 0.5){ float q = bShop - 1.0, c = fract(q * 17.3); bSh = (c < 0.4 ? vec3(0.97, 1.0, 1.0) : c < 0.75 ? vec3(1.0, 0.95, 0.83) : vec3(1.0, 0.85, 0.60)) * 1.12;
+	  if (q < 0.14){ bSh *= 0.07; bL.g *= 0.12; } else if (q < 0.34) bSh *= 1.0 - 0.45 * smoothstep(-0.01, 0.01, bLy - 0.42 - 0.2 * fract(q * 53.0)); }
+` : ''}	totalEmissiveRadiance *= vBI.w > 0.5 ? vec3(0.0) : bL.r * bOn * bWin + ${SHOPN ? 'bL.g * (bSign * 1.25 + 0.04) + bL.b * bSh' : 'bL.g * bSign * 1.3 + bL.b * vec3(1.0, 0.94, 0.82)'};`); };
   m.customProgramCacheKey = () => curved ? 'bld5c' : 'bld5'; m.userData.ownShader = true;
 }
 // (V294, ユーザー: 駅前・国道沿いの商業ビルが街灯に照らされていない) the street lamps' light on them too, as on the houses (lampWashMat)
@@ -4123,7 +4185,7 @@ const bldMats = [BLD_MAT, BLD_MAT_C];
 // (and its steel stairs' pieces, bldStair3D: sk.box, the thin rails in sk.fine)
 // (V294: the finer box, G.bldS)
 function bldKit(cap){ const g = G.bldS.clone(); g.userData = {}; g.setAttribute('bInfo', new THREE.InstancedBufferAttribute(new Float32Array(cap * 4), 4));
-  const m = inst(g, BLD_MAT, cap); m.userData.sk = { box:inst(G.box, M.inst, Math.max(80, cap * 6)), fine:fineKit(Math.max(90, cap * 3)) }; m.userData.stairs = []; m.userData.sq = []; return m; }
+  const m = inst(g, BLD_MAT, cap); m.userData.sk = { box:inst(G.box, M.inst, Math.max(80, cap * 6)), fine:fineKit(Math.max(90, cap * 3)), glow:inst(G.poolL, GLOW.poolSh, cap) }; m.userData.stairs = []; m.userData.sq = []; return m; }
 // The striped awnings and the drinks machines' faces (V91) on one texture (STREET: 1024 × 512): the three machines'
 // faces at the top left (95 × 185 each: the glass of the cans' display above, lit after dark, its buttons, the coin
 // slot, the slot below), under them a row of stripes in each of GF_AWN's colours (36 stripes of 0.45 m with white);
@@ -4288,6 +4350,9 @@ function putBld(m, seed, x, y, z, yaw, w, h, dep, sink, front, T, sd, col){
     const gk = m.userData.sk ? bldGFKind(m, T, seed, x, z, w, h - sink, dep, front) : 0;
     m.geometry.attributes.bInfo.setXYZW(n, T.row, sy, front + 10 * st + 100 * gk, sink);
     if (st === 1 || st === 2) bldStair3D(m.userData.sk, T, x, y + sink, z, yaw, w, h, dep, sink, front, st === 1);
+    // (V629) an open shop's light on the pavement in front, in the colour its room has (the same numbers as the shader's: bShop)
+    if (SHOPN && m.userData.sk && !(T.lobby > 0.5) && (gk < 3 || gk === 7) && front && Math.abs(front) < 3 && sd && Math.abs(sd[1]) < 75){ const q8 = Math.floor(sy) * 7 % 100 / 100, q9 = gk === 1 || gk === 7 ? 0.35 + q8 * 0.65 : q8, c9 = q9 * 17.3 % 1, W9 = Math.abs(front) === 1 ? w : dep, o9 = (Math.abs(front) === 1 ? dep : w) / 2 + 0.7, Y9 = yaw + (front === 1 ? 0 : front === -1 ? Math.PI : front === 2 ? Math.PI / 2 : -Math.PI / 2);
+      if (q9 >= 0.14) put(m.userData.sk.glow, x + Math.sin(Y9) * o9, y + sink + 0.1, z + Math.cos(Y9) * o9, Y9, W9 + 1.5, 1, 7.5, c9 < 0.4 ? '#c9d0cf' : c9 < 0.75 ? '#d0c4a8' : '#d0ad78'); }
     if (!m.userData.noGF && gk !== 6) bldGF3D(m, gk, sy, x, y + sink, z, yaw, w, dep, front, sd); }
   return T;
 }
@@ -4505,7 +4570,7 @@ function bldCurvedGeo(w, d, H, kind, r, mirror, back){
   geo.setAttribute('bFace', new THREE.Float32BufferAttribute(bf, 4)); geo.setIndex(idx); return geo;
 }
 function bldDone(g, m){ if (m.count){ m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = m.geometry.attributes.bInfo.needsUpdate = true; g.add(m); } else m.dispose();
-  const K = m.userData.sk; if (K) for (const k of [K.box, K.fine]){ if (k.count){ k.instanceMatrix.needsUpdate = true; if (k.instanceColor) k.instanceColor.needsUpdate = true; g.add(k); } else k.dispose(); }
+  const K = m.userData.sk; if (K) K.glow.userData.extra = K.glow.userData.noCast = true; for (const k of [K.box, K.fine, K.glow]){ if (k.count){ k.instanceMatrix.needsUpdate = true; if (k.instanceColor) k.instanceColor.needsUpdate = true; g.add(k); } else k.dispose(); }
   streetDone(g, m.userData.sq); }
 
 // ================= 平屋・アパート・マンション (TB) =================
@@ -4981,6 +5046,10 @@ function shopTex(floors, lit){
   if (!lit){ x.fillStyle = ROOF_TONE; x.fillRect(0, 0, 64, 3); }
   const gTop = floors === 1 ? 92 : 150;                                    // shop-front glazing down to a low sill
   x.fillStyle = lit ? '#eaf4ff' : '#5b6a74'; x.fillRect(2, gTop, 60, 242 - gTop);   // shop light: cool white
+  if (SHOPN && lit){ const h9 = 242 - gTop, g = x.createLinearGradient(0, gTop, 0, 242); g.addColorStop(0, '#b9bcb8'); g.addColorStop(0.3, '#d2d3cd'); g.addColorStop(0.6, '#a9a89f'); g.addColorStop(1, '#6d6b64'); x.fillStyle = g; x.fillRect(2, gTop, 60, h9);
+    x.fillStyle = '#ffffff'; for (const [v, a, d, e] of [[0.09, 3, 9, 6], [0.17, 5, 6, 4]]) for (let u = a; u < 60; u += d + e) x.fillRect(u, gTop + h9 * v, d, 2);
+    const r9 = mulberry32(floors * 31); for (let u = 6; u < 60; u += 7 + r9() * 9){ const R = 5 + r9() * 4, k = h9 * (0.3 + 0.18 * r9()); x.save(); x.beginPath(); x.rect(2, gTop, 60, h9); x.clip(); x.translate(u, 242); x.scale(R, k); const q = x.createRadialGradient(0, 0, 0, 0, 0, 1); q.addColorStop(0, 'rgba(0,0,0,0.3)'); q.addColorStop(0.6, 'rgba(0,0,0,0.15)'); q.addColorStop(1, 'rgba(0,0,0,0)'); x.fillStyle = q; x.fillRect(-1, -1, 2, 1); x.restore(); }
+    x.fillStyle = '#1c1c1a'; for (let k = 0; k <= 4; k++) x.fillRect(k * 15, gTop, 2, h9); }
   if (!lit){ x.fillStyle = '#e9e7e2'; for (let k = 0; k <= 4; k++) x.fillRect(k * 15, gTop, 2, 242 - gTop); x.fillRect(0, gTop - 4, 64, 4); }
   if (floors === 2){
     const rnd = mulberry32(77);
@@ -7031,15 +7100,21 @@ const busCol = (k, pale) => (pale ? '#f4f3e' : '#e9e4d') + k.toString(16);
 const busDestTex = () => { const c = document.createElement('canvas'); c.width = 512; c.height = 1024; const x = c.getContext('2d'); x.fillStyle = '#f2f1ea'; x.fillRect(0, 0, 512, 1024); x.fillStyle = '#1b2126'; x.textBaseline = 'middle'; x.textAlign = 'center';
   for (let k = 0; k < 16; k++){ const [n, s] = BUS_DEST[k] || BUS_DEST[5], y = k * 64 + 34; const t = (a, X, W, h) => { x.save(); x.font = '700 ' + h + 'px "Hiragino Sans","Noto Sans JP","Yu Gothic",sans-serif'; const w = x.measureText(a).width, q = Math.min(1.35, W / w); x.translate(X, y); x.scale(q, 1); x.fillText(a, 0, 0); x.restore(); }; t(n, 58, 70, 46); t(s, 306, 360, 46); }
   const t = new THREE.CanvasTexture(c); t.anisotropy = 4; return t; };
+// (V629, ユーザー: 夜はバスも適切に光るべき、窓は住宅より少し暗め) how strongly the bus's glass glows at p (its own metres: x forward, y up, z its right): the side windows dim, less
+// toward the foot, the saloon's lamps as dots near their top; the doors' glass a step brighter; the windscreen and the rear dark
+const BUS_GL = `float busG(vec3 p){ if (p.x > 4.98) return 0.22; if (p.x < -5.1) return 0.42;
+	bool dr = p.z < -1.0 && (abs(p.x - 4.35) < 0.6 || abs(p.x - 0.25) < 0.6); float h = clamp((p.y - (dr ? 0.42 : 1.55)) / (dr ? 2.3 : 1.15), 0.0, 1.0);
+	float l = smoothstep(0.075, 0.03, abs(p.y - 2.50)) * smoothstep(0.20, 0.14, abs(fract(p.x / 1.25 + 0.3) - 0.5)); return (dr ? mix(0.80, 2.1, h) : mix(0.42, 1.7, h * h)) + l * 4.5; }
+`;
 const carNMat = (K, S) => { const m = new THREE.MeshPhongMaterial({ color:'#ffffff', map:carGen(K, S).pic(), specular:0, shininess:0, shadowSide:THREE.DoubleSide }), bus = K.L > 5;
   m.onBeforeCompile = sh => { sh.uniforms.uGl = CARN.uGl;
     if (bus){ sh.uniforms.uDst = { value:busDestTex() }; const q = Math.min(119 / K.hz, 208 / K.hy), u = (o, z) => ((o + (z + K.hz) * q) / 512).toFixed(5), v = y => (1 - (212 + (K.hy - y) * q) / 576).toFixed(5);
-      sh.vertexShader = 'varying float vDst;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING_COLOR\n\tvDst = mod(floor(instanceColor.b * 255.0 + 0.5), 16.0);\n#else\n\tvDst = 5.0;\n#endif');
-      sh.fragmentShader = 'uniform sampler2D uDst;\nvarying float vDst;\n' + sh.fragmentShader.replace('#include <map_fragment>', `vec4 cq = texture2D(map, vUv);
+      sh.vertexShader = 'varying float vDst;\nvarying vec3 vBsP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING_COLOR\n\tvDst = mod(floor(instanceColor.b * 255.0 + 0.5), 16.0);\n#else\n\tvDst = 5.0;\n#endif\n\tvBsP = position;');
+      sh.fragmentShader = 'uniform sampler2D uDst;\nvarying float vDst;\nvarying vec3 vBsP;\n' + BUS_GL + sh.fragmentShader.replace('#include <map_fragment>', `vec4 cq = texture2D(map, vUv);
 	{ bool rr = vUv.x > 0.47; vec2 a = rr ? vec2(${u(242, -.6)}, ${v(2.56)}) : vec2(${u(0, 1.0)}, ${v(2.54)}), b = rr ? vec2(${u(242, .6)}, ${v(2.79)}) : vec2(${u(0, -1.0)}, ${v(2.88)}), t = (vUv - a) / (b - a);
 	vec3 dq = texture2D(uDst, vec2(t.x, 1.0 - (floor(vDst + 0.5) + 1.0 - t.y) / 16.0)).rgb; if (t.x > 0.0 && t.x < 1.0 && t.y > 0.0 && t.y < 1.0) cq = vec4(dq, 0.0); }`); }
     sh.fragmentShader = 'uniform vec3 uGl;\n' + sh.fragmentShader.replace('#include <map_fragment>', 'vec4 cq = texture2D(map, vUv);').replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb = cq.rgb * mix(vec3(1.0), diffuseColor.rgb, cq.a);')
-    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (bus ? '\tif (cq.a < 0.1) totalEmissiveRadiance += uGl * (0.9 * smoothstep(0.07, 0.02, distance(cq.rgb, vec3(0.149, 0.192, 0.227))) + smoothstep(0.25, 0.03, distance(cq.rgb, vec3(0.949, 0.945, 0.918))));' : '')); };
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (bus ? '\tif (cq.a < 0.1) totalEmissiveRadiance += uGl * (busG(vBsP) * smoothstep(0.07, 0.02, distance(cq.rgb, vec3(0.149, 0.192, 0.227))) + 3.6 * smoothstep(0.25, 0.03, distance(cq.rgb, vec3(0.949, 0.945, 0.918))));' : '')); };
   m.customProgramCacheKey = () => bus ? 'carNb' : 'carN'; return m; };
 // the far shape of a car that stands among the near ones: gone (its points on one place), at the very distance the
 // near ones are picked by (carNear)
@@ -7238,12 +7313,24 @@ shaderPatch(M.vehT, 'vehShape', sh => {
 	if (color.r > 0.99 && color.g > 0.99) vColor *= instanceColor.rgb;
 #endif`);
   sh.fragmentShader = 'uniform vec3 uBusGlow;\nvarying float vBusGl;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-	totalEmissiveRadiance += uBusGlow * vBusGl;`);
+	totalEmissiveRadiance += uBusGlow * vBusGl * 0.24;`);
 });
 lampWashMat(M.vehT);
 // (V201, ユーザー: 行き先表示は幕式のイメージで白に) the buses' destination signs: a white blind, lit from inside after
 // dark (applyTOD); its words to come later, as a picture on this material
 const BUS_SIGN = phong('#f2f1ea');
+// (the far buses' glass and signs are boxes of their own: told apart by their size, so each knows its place on its bus, and gone with the far bus where the near one stands)
+for (const [m, sg] of [[BUS_WIN, 0], [BUS_SIGN, 1]]) shaderPatch(m, 'busP' + sg, sh => { carnV(sh);
+  sh.vertexShader = CARN_HEAD + 'varying vec3 vBsP;\n' + sh.vertexShader.replace('#include <begin_vertex>', `#include <begin_vertex>
+#ifdef USE_INSTANCING
+	{ vec3 k0 = instanceMatrix[0].xyz, k1 = instanceMatrix[1].xyz, k2 = instanceMatrix[2].xyz; float a = length(k0), b = length(k1), c = length(k2);
+	  vec3 f = ${sg ? 'a > 0.5 ? vec3(2.95, 2.28, -1.242) : c > 1.5 ? vec3(5.18, 2.55, 0.0) : vec3(-5.29, 2.62, 0.0)' : 'a > 5.0 ? vec3(-0.4, 1.55, 0.0) : a < 0.5 ? vec3(-5.26, 1.95, 0.0) : vec3(c > 0.0305 ? 0.25 : 4.35, 0.42, -1.24)'};
+	  vBsP = f + position * vec3(a, b, c); vec4 bCn = vec4(instanceMatrix[3].xyz - k0 / a * f.x - k1 / b * f.y - k2 / c * f.z, 1.0);
+	  ${CARN_BODY.replace(/#ifdef USE_INSTANCING|#endif/g, '').replace(/instanceMatrix\[3\]/g, 'bCn')} }
+#else
+	vBsP = position;
+#endif`);
+  if (!sg) sh.fragmentShader = 'varying vec3 vBsP;\n' + BUS_GL + sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\ttotalEmissiveRadiance *= busG(vBsP);'); });
 const VEHT_DEPTH = new THREE.MeshDepthMaterial({ depthPacking:THREE.RGBADepthPacking });
 VEHT_DEPTH.onBeforeCompile = sh => { carnV(sh); sh.vertexShader = CARN_HEAD + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + CARN_BODY); }; VEHT_DEPTH.customProgramCacheKey = () => 'vehTDepth';
 const vehTInst = (g, cap) => { const m = inst(g, M.vehT, cap); m.customDepthMaterial = VEHT_DEPTH; return m; };
@@ -7308,7 +7395,7 @@ function vehicle(V, x, y, z, yaw, type, color, vs){
     const L = 10.5, Wd = 2.45, HW = Wd / 2;
     put(V.bus, x, y, z, yaw, 1, 1, 1, color);
     part(V.win, -0.4, 0, 1.55, 8.9, 1.15, Wd + 0.02);                                    // side windows
-    for (const fx of [4.35, 0.25]) part(V.win, fx, -HW - 0.015, 0.42, 1.05, 2.3, 0.03);  // doors
+    for (const fx of [4.35, 0.25]) part(V.win, fx, -HW - 0.015, 0.42, 1.05, 2.3, fx > 1 ? 0.03 : 0.031);  // doors
     part(V.win, -L / 2 - 0.01, 0, 1.95, 0.04, 0.90, Wd - 0.3);                           // rear window, up near the roof (the sign inside its top)
     // (V203, ユーザー: 側面の行先表示器はそういう形はあまりない) the side one inside the window behind the front door, as
     // on the buses themselves, not along the roof's edge
@@ -8505,7 +8592,7 @@ function buildTSig(g, s0, s1, o){
   const here = TSIG_J.filter(J => J.s >= s0 && J.s < s1); if (!here.length) return;
   g.updateMatrixWorld(true);
   const ray = new THREE.Raycaster(), _o = new THREE.Vector3(), _dn = new THREE.Vector3(0, -1, 0), solid = [];
-  g.traverse(m => { if (m.isMesh && m.visible) solid.push(m); });
+  g.traverse(m => { if (m.isMesh && m.visible && !GLOW.all.includes(m.material)) solid.push(m); });   // (V629: not the lamps' pools: a line laid on one stood over its light, dark blue)
   const surf = (s, d, fb) => { const q = at(s, d, o); _o.set(q.x, 60, q.z); ray.set(_o, _dn); ray.far = 120;
     const h = ray.intersectObjects(solid, false).find(x => x.object.material !== M.pole && ![M.lamp, M.lampGl, M.lampFl].includes(x.object.material)); return h ? h.point.y : fb; };
   const posts = inst(G.boxB, M.pole, 60), boxes = inst(G.box, M.inst, 60), lens = inst(G.box, TSIG_LENS, 120), marks = inst(G.box, M.inst, 400);
@@ -8534,7 +8621,7 @@ function buildTSig(g, s0, s1, o){
       put(posts, P0.p.x, gy0 - 0.2, P0.p.z, 0, 0.12, 2.9, 0.12);
       const hy = gy0 + 2.45; putF(boxes, P0.p.x + F[0] * 0.12, hy, P0.p.z + F[1] * 0.12, F, 0.42, 0.82, 0.24, '#3a3f44');
       [['R', 0.2], ['G', -0.2]].forEach(([lamp, k]) => { lamps.push([lens, lens.count, kind, lamp]); putF(lens, P0.p.x + F[0] * 0.25, hy + k, P0.p.z + F[1] * 0.25, F, 0.3, 0.3, 0.03, TSIG_OFF); }); };
-    const mark = (ss, dd, ls, ld, y) => { const P0 = frame(ss, dd), F = unit(P0.fd); putF(marks, P0.p.x, y + 0.012, P0.p.z, F, ls, 0.02, ld, '#e8e8e2'); };
+    const mark = (ss, dd, ls, ld, y) => { const P0 = frame(ss, dd), F = unit(P0.fd); putF(marks, P0.p.x, y + 0.006, P0.p.z, F, ls, 0.012, ld, '#e8e8e2'); };
     // the main road's signals: each at the far left corner (left: −d going +s, +d going −s), past the crosswalk there
     const xs = J.xq > 0 ? 5 : J.xq === 0 ? 3 : 0, xm = J.xq < 0 ? 5 : J.xq === 0 ? 3 : 0;
     vehicle('m+', s + J.hwA + 1.5 + xs, Dm - mw - 0.8, s + J.hwA + 1.5 + xs, Dm - mw / 2, [-1, 0]);
@@ -14451,8 +14538,8 @@ function depotShedMat(){ if (_shedMat) return _shedMat; const S = 1024, mk = () 
 function depotYardMats(){
   if (_dyMats) return _dyMats;
   const W = 1024, H = 512, k = 16, day = document.createElement('canvas'), lit = document.createElement('canvas');
-  day.width = lit.width = W; day.height = lit.height = H;
-  const x = day.getContext('2d'), l = lit.getContext('2d'); l.fillStyle = '#000000'; l.fillRect(0, 0, W, H);
+  const DS = FINE2 ? 2 : 1; day.width = W * DS; day.height = H * DS; lit.width = W; lit.height = H;
+  const x = day.getContext('2d'), l = lit.getContext('2d'); x.scale(DS, DS); l.fillStyle = '#000000'; l.fillRect(0, 0, W, H);
   const uv = {}, rl = mulberry32(6701); let cx = 0, cy = 0, rowH = 0;
   // a face w × h metres in wall colour; paint(R) draws on it in metres (u from its left as seen from outside, y up)
   const face = (key, w, h, wall, paint) => {
@@ -14461,12 +14548,18 @@ function depotYardMats(){
     const X = cx, Y = cy; cx += pw + 2; rowH = Math.max(rowH, ph);
     x.fillStyle = wall; x.fillRect(X, Y, pw, ph);
     const R = (u, y, uw, yh, col, ctx = x) => { ctx.fillStyle = col; ctx.fillRect(X + u * k, Y + (h - y - yh) * k, uw * k, yh * k); };
+    if (FINE2){ const q = mulberry32(key.charCodeAt(0) * 31 + key.charCodeAt(1)); for (let a = 0; a < w; a += 1.5) for (let b = 0; b < h; b += 1.17){ R(a, b, Math.min(1.5, w - a), Math.min(1.17, h - b), q() < 0.5 ? `rgba(60,58,50,${0.05 * q()})` : `rgba(255,255,252,${0.12 * q()})`); } for (let i = 0; i < w * h * 1.5; i++) R(q() * (w - 0.3), q() * (h - 0.1), 0.08 + 0.2 * q(), 0.06, q() < 0.5 ? 'rgba(60,56,48,0.05)' : 'rgba(255,255,255,0.08)');
+      for (let a = 3; a < w - 0.5; a += 3) R(a, 0.25, 0.03, h - 0.25, 'rgba(50,50,46,0.28)'); R(0, h - 0.5, w, 0.5, 'rgba(40,42,44,0.22)'); R(0, h - 0.25, w, 0.25, 'rgba(40,42,44,0.22)'); R(0, 0.25, w, 0.45, 'rgba(80,72,56,0.10)'); }
     R(0, 0, w, 0.25, '#a9a8a2');
     paint(R, w);
     uv[key] = [X / W, 1 - (Y + ph) / H, (X + pw) / W, 1 - Y / H];
   };
   // a sliding window (two sashes), its sill; lit: its glow after dark (null: dark)
   const win = (R, uc, y, w, h, lc) => { const u = uc - w / 2;
+    if (FINE2){ const n = ((uc * 0.618 + y * 0.37 + w) % 1 + 1) % 1, v = (n * 41.3) % 1; R(u - 0.12, y - 0.3, w + 0.3, h + 0.4, 'rgba(50,50,46,0.20)'); R(u - 0.07, y - 0.07, w + 0.14, h + 0.14, '#c9cccc'); for (let j = 0; j < 8; j++) R(u, y + h * j / 8, w, h / 8 + 0.01, `rgb(${46 + j * 8},${57 + j * 9},${65 + j * 9})`);
+      R(u + w * 0.12, y + h * 0.84, w * 0.5, 0.05, 'rgba(255,250,232,0.55)'); if (n < 0.45){ const b = h * (0.2 + 0.5 * v); R(u, y + h - b, w, b, 'rgba(214,212,202,0.75)'); for (let k = 0.08; k < b; k += 0.12) R(u, y + h - k, w, 0.03, 'rgba(70,70,64,0.30)'); } else if (n < 0.7) R(u + w * (0.1 + 0.5 * v), y, w * 0.3, h * 0.34, 'rgba(18,24,28,0.40)');
+      R(u, y + h - 0.13, w, 0.13, 'rgba(8,12,16,0.5)'); R(u, y, 0.06, h, 'rgba(8,12,16,0.35)'); for (const e of [0, w - 0.05]) R(u + e, y, 0.05, h, '#aab0b2'); R(u, y, w, 0.05, '#aab0b2'); R(u + w / 2 - 0.045, y, 0.09, h, '#aab0b2'); R(u + w / 2 + 0.045, y, 0.03, h, 'rgba(8,12,16,0.4)'); R(u - 0.14, y - 0.17, w + 0.28, 0.1, '#dcdbd5'); R(u - 0.14, y - 0.25, w + 0.28, 0.08, 'rgba(40,40,36,0.35)');
+      if (lc){ for (let j = 0; j < 6; j++){ l.globalAlpha = 0.55 + 0.07 * j + (j === 5 ? 0.1 : 0); R(u, y + h * j / 6, w, h / 6, lc, l); } l.globalAlpha = 1; if (n < 0.45) R(u, y + h - h * (0.2 + 0.5 * v), w, h * (0.2 + 0.5 * v), 'rgba(0,0,0,0.30)', l); R(u + w / 2 - 0.045, y, 0.09, h, '#000000', l); } return; }
     R(u - 0.06, y - 0.06, w + 0.12, h + 0.12, '#b9bcbc'); R(u, y, w, h, '#4e5c64'); R(u, y + h * 0.55, w, h * 0.45, '#5d6b73'); R(u + w / 2 - 0.03, y, 0.06, h, '#8d9497');
     R(u - 0.1, y - 0.16, w + 0.2, 0.1, '#d6d4ce');
     if (lc){ R(u, y, w / 2 - 0.03, h, lc, l); R(u + w / 2 + 0.03, y, w / 2 - 0.03, h, lc, l); } };
@@ -15259,7 +15352,8 @@ const CHAIN_FRONT = {
 function chainGlassFront(r, L, W, H, stripes){
   const gt = H - 2.45, n = Math.max(2, Math.round((W - 1.2) / 2));
   r(0.6, 0, W - 1.2, gt, L('#55646f', '#eaf4ff')); r(0.6, gt - 0.6, W - 1.2, 0.6, L('rgba(190,215,230,0.35)', 'rgba(0,0,0,0)'));
-  for (let p = 1.2; p < W - 1.6; p += 1.4) if (p + 1 < W / 2 - 1.2 || p > W / 2 + 1.2) r(p, 0, 1.0, 1.5, L('rgba(0,0,0,0.25)', 'rgba(0,0,0,0.2)'));
+  for (let p = 1.2; p < W - 1.6; p += 1.4) if (p + 1 < W / 2 - 1.2 || p > W / 2 + 1.2) r(p, 0, 1.0, 1.5, L('rgba(0,0,0,0.25)', SHOPN ? 'rgba(0,0,0,0)' : 'rgba(0,0,0,0.2)'));
+  if (SHOPN){ r(0.6, 0, W - 1.2, gt, L('rgba(0,0,0,0)', 'rgba(0,0,0,0.12)')); for (let i = 0; i < 9; i++) r(0.6, 0, W - 1.2, 1.25 - i * 0.12, L('rgba(0,0,0,0)', 'rgba(0,0,0,0.022)')); for (const [v, d, e] of [[0.3, 1.6, 1.0], [0.55, 1.0, 0.7]]) for (let p = 0.9; p < W - 0.8 - d; p += d + e) r(p, gt - v, d, 0.07, L('rgba(0,0,0,0)', '#ffffff')); }
   for (let k = 0; k <= n; k++) r(0.6 + k * (W - 1.2) / n - 0.06, 0, 0.12, gt, L('#e8eaeb'));
   r(W / 2 - 1.18, 0, 2.36, 2.38, L('#c9cdd0')); r(W / 2 - 1.1, 0, 2.2, 2.3, L('#3c4a55', '#ffffff')); r(W / 2 - 0.05, 0, 0.1, 2.3, L('#c9cdd0'));
   if (stripes) for (const a of [0, W - 0.6]){ r(a, 0, 0.6, gt, L('#1f2f6b')); r(a + 0.2, 0, 0.2, gt, L('#ef6a2b')); }
@@ -15688,7 +15782,7 @@ function cladPanels(x, w, h, Y, foot, base){ x.fillStyle = base || '#a39d92'; x.
   x.fillStyle = '#f3efe6'; x.fillRect(0, Y(h), w, 0.6); }
 function wallMat(key, w, h, base, paint, lit, ppm = 16, after = null){
   const k = ppm, sc = (x, fn) => { x.save(); x.scale(k, k); fn(x, w, h, y => h - y); x.restore(); };
-  return litPanelMat('wall' + key, Math.round(w * k), Math.round(h * k), x => sc(x, (x) => { WF = !window.__NOWF && WF_KEY.test(key) && w > 4 && h > 3 ? 1 : 0; x.fillStyle = base; x.fillRect(0, 0, w, h); if (paint) paint(x, w, h, y => h - y); wallAge(x, w, h, key); WF = 0; if (after) after(x, w, h, y => h - y); }),
+  return litPanelMat('wall' + key, Math.round(w * k), Math.round(h * k), x => sc(x, (x) => { WF = !window.__NOWF && WF_KEY.test(key) && w > 4 && h > 3 ? 1 : FINE2 && WF_KEY2.test(key) && w > 4 ? 2 : 0; x.fillStyle = base; x.fillRect(0, 0, w, h); if (paint) paint(x, w, h, y => h - y); wallAge(x, w, h, key); WF = 0; if (after) after(x, w, h, y => h - y); }),
     '#ffffff', x => { if (lit) sc(x, lit); });
 }
 // (FACADE, ユーザー: 個別の建物の壁や窓も) over a wall's picture: the shade under its top, the rain's streaks from it and
@@ -15704,8 +15798,22 @@ function wallAge(x, w, h, key){ if (!FACADE_ON || w < 3 || h < 2.6 || /Name|Clk|
 // (V626, ユーザー: 運動公園の体育館や図書館等がのっぺり) WF: while a wall of the park's buildings is painted. wFine: concrete cast in panels, each a shade of its own, its grain,
 // four tie holes a panel, the wet edge under every joint. wRoom: what is behind the glass, floor by floor: the ceiling and its lamps, the dark toward the foot,
 // shelves and people's things standing at it, here and there a blind; the sky's slant over some panes; the shade of the wall over it all
-let WF = 0; const WF_KEY = /^(gym|lib|hall|pool)/;
+// (V629) FINE2: the university, the department store and the hotel painted likewise: WF 2, cut stone (no tie holes, the blocks' shades fainter)
+const FINE2 = !window.__NOFINE2;
+let WF = 0; const WF_KEY = /^(gym|lib|hall|pool)/, WF_KEY2 = /^(sc[FEUL]|sgh)/;
+// what is seen in a window's glass by day: the sky in its upper part, the dark room, a lamp by the ceiling, curtains drawn back or let down (n: the window's own number 0..1)
+const fGlass = (x, X, y, ww, hh, n) => { const v = (n * 41.3) % 1, u = (n * 17.9) % 1; let g = x.createLinearGradient(0, y, 0, y + hh); g.addColorStop(0, n < 0.5 ? '#8ea4b0' : '#73899a'); g.addColorStop(0.42, '#52636f'); g.addColorStop(1, '#2b363e'); x.fillStyle = g; x.fillRect(X, y, ww, hh);
+  x.fillStyle = `rgba(255,248,226,${0.16 + 0.3 * u})`; x.fillRect(X + ww * 0.16, y + hh * 0.17, ww * 0.5, Math.max(0.05, hh * 0.022));
+  if (n < 0.22){ x.fillStyle = v < 0.5 ? 'rgba(206,202,188,0.80)' : 'rgba(170,168,158,0.80)'; const b = hh * (0.3 + 0.45 * v); x.fillRect(X, y, ww, b); x.fillStyle = 'rgba(60,58,52,0.25)'; for (let k = 0.16; k < b; k += 0.16) x.fillRect(X, y + k, ww, 0.04); }
+  else if (n < 0.62){ const c = ww * (0.13 + 0.12 * v); x.fillStyle = 'rgba(212,206,190,0.78)'; x.fillRect(X, y, c, hh); x.fillRect(X + ww - c, y, c, hh); x.fillStyle = 'rgba(70,64,54,0.28)'; for (let k = 0.07; k < c; k += 0.13){ x.fillRect(X + k, y, 0.04, hh); x.fillRect(X + ww - k, y, 0.04, hh); } }
+  else if (v < 0.5){ x.fillStyle = 'rgba(16,22,26,0.35)'; x.fillRect(X + ww * (0.1 + 0.4 * u), y + hh * 0.7, ww * 0.42, hh * 0.3); }
+  x.fillStyle = 'rgba(226,238,246,0.13)'; x.beginPath(); x.moveTo(X + ww * 0.55, y); x.lineTo(X + ww * 0.85, y); x.lineTo(X + ww * 0.35, y + hh); x.lineTo(X + ww * 0.05, y + hh); x.fill();
+  g = x.createLinearGradient(0, y, 0, y + Math.min(0.5, hh * 0.3)); g.addColorStop(0, 'rgba(8,12,16,0.62)'); g.addColorStop(1, 'rgba(8,12,16,0)'); x.fillStyle = g; x.fillRect(X, y, ww, Math.min(0.5, hh * 0.3)); x.fillStyle = 'rgba(8,12,16,0.36)'; x.fillRect(X, y, 0.11, hh); };
+// a floor of a store or a hotel's hall lit alike from end to end: brightest under its lamps, falling off downward
+const fLit = (x, X, y, ww, hh, c, dim = 1) => { x.fillStyle = c; x.fillRect(X, y, ww, hh); const g = x.createLinearGradient(0, y, 0, y + hh), a = v => `rgba(0,0,0,${1 - (1 - v) * dim})`; g.addColorStop(0, a(0.12)); g.addColorStop(0.22, a(0.05)); g.addColorStop(0.6, a(0.30)); g.addColorStop(1, a(0.52)); x.fillStyle = g; x.fillRect(X, y, ww, hh);
+  x.fillStyle = `rgba(255,255,250,${0.75 * dim})`; for (const [v, d, e] of [[0.09, 0.9, 0.5], [0.17, 0.6, 0.35]]) for (let u = 0.2; u + 0.2 < ww; u += d + e) x.fillRect(X + u, y + hh * v, Math.min(d, ww - u - 0.1), Math.max(0.06, hh * 0.02)); };
 const wFine = (x, w, h, step, horiz) => { const r = mulberry32(Math.round(w * 91 + h * 13 + step * 7)), hz = horiz || h;
+  if (WF === 2){ let j = 0; for (let b = 0; b < h; b += hz, j++) for (let a = j % 2 ? -step / 2 : 0; a < w; a += step){ const q = r(); x.fillStyle = q < 0.5 ? `rgba(92,74,48,${0.02 + 0.10 * r()})` : `rgba(255,252,242,${0.02 + 0.13 * r()})`; x.fillRect(a, b, step, hz); x.fillStyle = 'rgba(60,48,32,0.16)'; x.fillRect(a, b + hz - 0.05, step, 0.05); x.fillStyle = 'rgba(255,255,248,0.16)'; x.fillRect(a, b, step, 0.05); } return; }
   for (let a = 0; a < w; a += step) for (let b = 0; b < h; b += hz){ const ww = Math.min(step, w - a), hh = Math.min(hz, h - b), q = r(); x.fillStyle = q < 0.5 ? `rgba(48,42,34,${0.02 + 0.075 * r()})` : `rgba(255,252,244,${0.03 + 0.12 * r()})`; x.fillRect(a, b, ww, hh);
     x.fillStyle = 'rgba(40,34,28,0.10)'; x.fillRect(a, b + 0.03, ww, 0.14); x.fillStyle = 'rgba(255,255,250,0.16)'; x.fillRect(a, b + hh - 0.1, ww, 0.05);
     if (ww > 1.6 && hh > 1.2) for (const u of [0.24, 0.76]) for (const v of [0.26, 0.74]){ x.fillStyle = 'rgba(40,34,28,0.17)'; x.fillRect(a + ww * u - 0.05, b + hh * v - 0.05, 0.1, 0.1); } }
@@ -15763,10 +15871,14 @@ function uBrick(x, w, h, col, seed){
   for (let i = 0, n = Math.round(w * h * 5); i < n; i++){ x.fillStyle = r() < 0.55 ? 'rgba(70,25,15,0.13)' : 'rgba(255,215,180,0.09)';
     x.fillRect(Math.floor(r() * w / 0.23) * 0.23, Math.floor(r() * h / 0.075) * 0.075, 0.23, 0.075); }
   x.fillStyle = 'rgba(60,25,15,0.10)'; for (let y = 0.3; y < h; y += 0.3) x.fillRect(0, y, w, 0.02);
+  // (V629) the courses' joints pale, the burnt headers, the brick a shade deeper or paler over some metres, the rain's wash under the top
+  if (!FINE2) return; x.fillStyle = 'rgba(236,214,190,0.16)'; for (let y = 0.15; y < h; y += 0.15) x.fillRect(0, y, w, 0.025);
+  for (let i = 0, n = Math.round(w * h * 2.2); i < n; i++){ x.fillStyle = r() < 0.6 ? 'rgba(52,18,14,0.26)' : 'rgba(255,190,140,0.17)'; x.fillRect(Math.floor(r() * w / 0.23) * 0.23, Math.floor(r() * h / 0.075) * 0.075, 0.115, 0.075); }
+  for (let i = 0, n = Math.round(w * h / 9); i < n; i++){ const X = r() * w, Y1 = r() * h, R = 1 + 2.2 * r(), g = x.createRadialGradient(X, Y1, 0, X, Y1, R), a = 0.03 + 0.06 * r(), c = r() < 0.5 ? '60,22,16' : '255,196,150'; g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(1, `rgba(${c},0)`); x.fillStyle = g; x.fillRect(X - R, Y1 - R, 2 * R, 2 * R); }
 }
 // quoins up a corner: stone blocks long and short in turn (right: the face's right-hand edge at X)
 function uQuoins(x, X, y0, y1, Y, right, col){ x.fillStyle = col || UNI.stone;
-  for (let y = y0, k = 0; y < y1 - 0.1; y += 0.42, k++){ const qw = k % 2 ? 0.45 : 0.75, hh = Math.min(0.37, y1 - y); x.fillRect(right ? X - qw : X, Y(y + hh), qw, hh); } }
+  for (let y = y0, k = 0; y < y1 - 0.1; y += 0.42, k++){ const qw = k % 2 ? 0.45 : 0.75, hh = Math.min(0.37, y1 - y); x.fillRect(right ? X - qw : X, Y(y + hh), qw, hh); if (FINE2){ const X0 = right ? X - qw : X; x.fillStyle = 'rgba(70,58,40,0.34)'; x.fillRect(X0, Y(y) - 0.05, qw, 0.09); x.fillRect(right ? X0 - 0.05 : X0 + qw, Y(y + hh) + 0.03, 0.06, hh); x.fillStyle = k % 3 ? 'rgba(120,100,70,0.10)' : 'rgba(255,255,250,0.22)'; x.fillRect(X0, Y(y + hh), qw, hh); x.fillStyle = col || UNI.stone; } } }
 // the outline of an opening ww × hh (its foot at y0, centred on cx) grown by pad: head 'arch' (round), 'seg' or 'flat'
 function uHead(x, cx, y0, ww, hh, Y, head, pad){
   const r = ww / 2 + pad, top = y0 + hh + pad; x.beginPath();
@@ -15791,12 +15903,19 @@ function uWin(x, cx, y0, ww, hh, Y, head){
   x.fillStyle = UNI.stone; uHead(x, cx, y0, ww, hh, Y, head, 0.14); x.fill();                                          // the stone surround
   if (head === 'flat'){ x.fillRect(cx - ww / 2 - 0.28, Y(y0 + hh + 0.42), ww + 0.56, 0.42); x.fillStyle = UNI.key; x.fillRect(cx - 0.18, Y(y0 + hh + 0.5), 0.36, 0.55); }   // lintel, keystone
   else { x.fillStyle = UNI.key; x.fillRect(cx - 0.17, Y(y0 + hh + 0.2), 0.34, 0.42); }
-  x.fillStyle = UNI.glass; uHead(x, cx, y0, ww, hh, Y, head, 0); x.fill();
-  x.save(); uHead(x, cx, y0, ww, hh, Y, head, 0); x.clip(); x.fillStyle = 'rgba(190,215,232,0.22)'; x.fillRect(cx - ww / 2, Y(y0 + hh), ww, hh * 0.4); x.restore();
+  if (FINE2){ const X = cx - ww / 2, T = Y(y0 + hh), n = ((cx * 0.7236 + y0 * 0.3819 + ww * 0.137) % 1 + 1) % 1;
+    x.fillStyle = 'rgba(70,56,38,0.42)'; for (let k = 0.45; k < hh * 0.8; k += 0.45) for (const e of [X - 0.14, X + ww]) x.fillRect(e, Y(y0 + k), 0.14, 0.035);
+    x.fillStyle = 'rgba(46,18,12,0.40)'; x.fillRect(X + ww + 0.14, T + 0.1, 0.09, hh);
+    x.save(); uHead(x, cx, y0, ww, hh, Y, head, 0); x.clip(); fGlass(x, X, T, ww, hh, n); x.restore(); x.save(); x.translate(0.045, 0.05); uBars(x, cx, y0, ww, hh, Y, head, 'rgba(6,10,14,0.55)'); x.restore(); }
+  else { x.fillStyle = UNI.glass; uHead(x, cx, y0, ww, hh, Y, head, 0); x.fill();
+  x.save(); uHead(x, cx, y0, ww, hh, Y, head, 0); x.clip(); x.fillStyle = 'rgba(190,215,232,0.22)'; x.fillRect(cx - ww / 2, Y(y0 + hh), ww, hh * 0.4); x.restore(); }
   uBars(x, cx, y0, ww, hh, Y, head, UNI.bar);
   x.fillStyle = UNI.stone; x.fillRect(cx - ww / 2 - 0.25, Y(y0), ww + 0.5, 0.17);                                     // the sill
+  if (FINE2){ const X = cx - ww / 2 - 0.25, T = Y(y0) + 0.17; x.fillStyle = 'rgba(255,255,250,0.35)'; x.fillRect(X, T - 0.17, ww + 0.5, 0.05); const g = x.createLinearGradient(0, T, 0, T + 0.26); g.addColorStop(0, 'rgba(34,12,8,0.62)'); g.addColorStop(1, 'rgba(34,12,8,0)'); x.fillStyle = g; x.fillRect(X, T, ww + 0.56, 0.26);
+    for (const e of [X + 0.08, X + ww + 0.36]){ const q = x.createLinearGradient(0, T, 0, T + 1.1); q.addColorStop(0, 'rgba(40,20,16,0.24)'); q.addColorStop(1, 'rgba(40,20,16,0)'); x.fillStyle = q; x.fillRect(e, T, 0.09, 1.1); } }
 }
-function uWinLit(x, cx, y0, ww, hh, Y, head, col){ x.fillStyle = col; uHead(x, cx, y0, ww, hh, Y, head, 0); x.fill(); uBars(x, cx, y0, ww, hh, Y, head, '#000000'); }
+function uWinLit(x, cx, y0, ww, hh, Y, head, col){ if (FINE2){ const X = cx - ww / 2, T = Y(y0 + hh), n = ((cx * 0.7236 + y0 * 0.3819 + ww * 0.137) % 1 + 1) % 1; x.save(); uHead(x, cx, y0, ww, hh, Y, head, 0); x.clip(); litGlass(x, X, T, ww, hh, col); if (n >= 0.22 && n < 0.62){ const c = ww * (0.13 + 0.12 * ((n * 41.3) % 1)); x.fillStyle = 'rgba(0,0,0,0.42)'; x.fillRect(X, T, c, hh); x.fillRect(X + ww - c, T, c, hh); } x.restore(); }
+  else { x.fillStyle = col; uHead(x, cx, y0, ww, hh, Y, head, 0); x.fill(); } uBars(x, cx, y0, ww, hh, Y, head, '#000000'); }
 // the porch's door: panelled double doors under a fanlight in a stone arch
 function uDoor(x, cx, y0, Y){ const dw = 2.4, dh = 3.9, fc = y0 + dh - dw / 2;
   x.fillStyle = UNI.stone; uHead(x, cx, y0, dw, dh, Y, 'arch', 0.3); x.fill();
@@ -15807,7 +15926,7 @@ function uDoor(x, cx, y0, Y){ const dw = 2.4, dh = 3.9, fc = y0 + dh - dw / 2;
   x.strokeStyle = '#7a5236'; x.lineWidth = 0.05; for (const sg of [-1, 1]) for (const [a, b] of [[0.3, 1.3], [1.5, 2.6]]) x.strokeRect(cx + (sg < 0 ? -dw / 2 + 0.15 : 0.15), Y(y0 + b), dw / 2 - 0.3, b - a);
   x.fillStyle = '#c9a23a'; x.fillRect(cx - 0.15, Y(y0 + 1.5), 0.06, 0.18); x.fillRect(cx + 0.09, Y(y0 + 1.5), 0.06, 0.18);
 }
-function uDoorLit(x, cx, y0, Y){ const dw = 2.4, dh = 3.9; x.fillStyle = '#ffd9a0'; x.beginPath(); x.arc(cx, Y(y0 + dh - dw / 2), dw / 2 - 0.12, Math.PI, Math.PI * 2); x.fill(); }
+function uDoorLit(x, cx, y0, Y){ const dw = 2.4, dh = 3.9; x.fillStyle = '#ffd9a0'; x.beginPath(); x.arc(cx, Y(y0 + dh - dw / 2), dw / 2 - 0.12, Math.PI, Math.PI * 2); x.fill(); if (FINE2){ const fc = y0 + dh - dw / 2, R = dw / 2 - 0.12; x.strokeStyle = '#000000'; x.lineWidth = 0.05; for (const a of [0.25, 0.5, 0.75]){ x.beginPath(); x.moveTo(cx, Y(fc)); x.lineTo(cx - Math.cos(a * Math.PI) * R, Y(fc + Math.sin(a * Math.PI) * R)); x.stroke(); } x.beginPath(); x.arc(cx, Y(fc), R * 0.42, Math.PI, Math.PI * 2); x.stroke(); } }
 // a hall's face w × h: n floors over the plinth (P), bays about bay m apart; door: the porch's door in the middle and no
 // windows behind the porch below pt; about half the windows lit after dark, a different few on each face
 function hallFace(key, w, h, n, bay, seed, door, pt){
@@ -15821,6 +15940,9 @@ function hallFace(key, w, h, n, bay, seed, door, pt){
     x.fillStyle = UNI.stoneD; x.fillRect(0, Y(P), w, P);
     for (let k = 1; k < n; k++){ x.fillStyle = UNI.stone; x.fillRect(0, Y(P + k * fh + 0.12), w, 0.24); }
     x.fillStyle = UNI.stone; x.fillRect(0, Y(P + n * fh + 0.2), w, 0.2); for (let k = 0.1; k < w; k += 0.36) x.fillRect(k, Y(h - 0.45), 0.17, 0.22);
+    if (FINE2){ const sh = (y, a, t) => { const g = x.createLinearGradient(0, Y(y), 0, Y(y) + t); g.addColorStop(0, `rgba(34,12,8,${a})`); g.addColorStop(1, 'rgba(34,12,8,0)'); x.fillStyle = g; x.fillRect(0, Y(y), w, t); };
+      for (let k = 1; k < n; k++){ sh(P + k * fh - 0.12, 0.6, 0.3); x.fillStyle = 'rgba(255,255,250,0.4)'; x.fillRect(0, Y(P + k * fh + 0.12), w, 0.06); } sh(P + n * fh, 0.55, 0.4); sh(h - 0.67, 0.5, 0.35);
+      x.fillStyle = 'rgba(72,60,42,0.34)'; for (let y = 0.45; y < P; y += 0.6) x.fillRect(0, Y(y), w, 0.05); for (let y = 0, j = 0; y < P; y += 0.6, j++) for (let k = j % 2 ? 0.6 : 1.2; k < w; k += 1.2) x.fillRect(k, Y(Math.min(P, y + 0.45)), 0.04, 0.6); x.fillStyle = 'rgba(255,255,250,0.4)'; x.fillRect(0, Y(P), w, 0.07); }
     uQuoins(x, 0, P, h - 0.45, Y, false); uQuoins(x, w, P, h - 0.45, Y, true);
     for (const q of wins) uWin(x, q[0], q[1], q[2], q[3], Y, q[4]);
     if (door) uDoor(x, w / 2, P, Y);
@@ -15916,18 +16038,19 @@ function stadiumMats(){
       x.fillStyle = 'rgba(0,0,0,0.10)'; for (let k = 1.5; k < w; k += 1.5) x.fillRect(k, 0, 0.04, h);
       // ground floor: windows, two to a bay but for a glass door in the second (offices, a shop, a first-aid room)
       for (const [u, k] of [[0.25, 'w'], [0.75, 'w'], [1.2, 'w'], [1.5, 'd'], [1.8, 'w']]){ const cx = u * w / 2;
-        if (k === 'w'){ x.fillStyle = '#c9c4b8'; x.fillRect(cx - 0.92, Y(2.72), 1.84, 1.34); x.fillStyle = '#3d4b55'; x.fillRect(cx - 0.8, Y(2.6), 1.6, 1.1); x.fillStyle = '#c9c4b8'; x.fillRect(cx - 0.03, Y(2.6), 0.06, 1.1); }
+        if (k === 'w'){ x.fillStyle = '#c9c4b8'; x.fillRect(cx - 0.92, Y(2.72), 1.84, 1.34); x.fillStyle = '#3d4b55'; x.fillRect(cx - 0.8, Y(2.6), 1.6, 1.1); if (FINE2){ fGlass(x, cx - 0.8, Y(2.6), 1.6, 1.1, (u * 0.618) % 1); x.fillStyle = 'rgba(50,46,38,0.35)'; x.fillRect(cx - 0.92, Y(1.38), 1.84, 0.12); x.fillStyle = '#c9c4b8'; x.fillRect(cx - 1.0, Y(1.46), 2.0, 0.08); } x.fillStyle = '#c9c4b8'; x.fillRect(cx - 0.03, Y(2.6), 0.06, 1.1); }
         else { x.fillStyle = '#c9c4b8'; x.fillRect(cx - 1.02, Y(2.6), 2.04, 2.6); x.fillStyle = '#2a3238'; x.fillRect(cx - 0.9, Y(2.5), 1.8, 2.5); x.fillStyle = '#cfd5d8'; x.fillRect(cx - 0.03, Y(2.5), 0.06, 2.5); } }
       // the upper concourse: a way into the seats (a dark passage) in the first bay, small windows
       x.fillStyle = '#20262b'; x.fillRect(w / 4 - 1.6, Y(F2 + 3.6), 3.2, 3.0);
-      for (const cx of [w / 2 + 1.6, w - 1.6]){ x.fillStyle = '#3d4b55'; x.fillRect(cx - 0.8, Y(F2 + 3.2), 1.6, 1.1); }
+      for (const cx of [w / 2 + 1.6, w - 1.6]){ x.fillStyle = '#3d4b55'; x.fillRect(cx - 0.8, Y(F2 + 3.2), 1.6, 1.1); if (FINE2){ x.fillStyle = '#c9c4b8'; x.fillRect(cx - 0.92, Y(F2 + 3.32), 1.84, 1.34); fGlass(x, cx - 0.8, Y(F2 + 3.2), 1.6, 1.1, (cx * 0.27) % 1); x.fillStyle = '#c9c4b8'; x.fillRect(cx - 0.03, Y(F2 + 3.2), 0.06, 1.1); } }
+      if (FINE2){ const r = mulberry32(5020); for (let k = 0; k < w; k += 1.5) for (let y = 0.4; y < h; y += 1.3){ x.fillStyle = r() < 0.5 ? `rgba(60,54,44,${0.05 * r()})` : `rgba(255,255,250,${0.08 * r()})`; x.fillRect(k, Y(y + 1.3), 1.5, 1.3); } }
       x.fillStyle = '#b9b5ab'; x.fillRect(0, Y(F3 + 0.3), w, 0.3); },        // above: a plain wall, a band where the concourse's ceiling meets it
     (x, w, h, Y) => {
       x.fillStyle = '#3a3630'; x.fillRect(0, 0, w, h);                                                   // floodlit, softly
-      for (const u of [0.25, 1.2, 1.8]){ x.fillStyle = '#f6f1e4'; x.fillRect(u * w / 2 - 0.8, Y(2.6), 1.6, 1.1); x.fillStyle = '#000'; x.fillRect(u * w / 2 - 0.03, Y(2.6), 0.06, 1.1); }
-      x.fillStyle = '#fbf7ee'; x.fillRect(1.5 * w / 2 - 0.9, Y(2.5), 1.8, 2.5); x.fillStyle = '#000'; x.fillRect(1.5 * w / 2 - 0.03, Y(2.5), 0.06, 2.5);
-      const gr = x.createLinearGradient(0, Y(F2 + 3.6), 0, Y(F2 + 0.6)); gr.addColorStop(0, '#fffaf0'); gr.addColorStop(1, '#efe6d2'); x.fillStyle = gr; x.fillRect(w / 4 - 1.6, Y(F2 + 3.6), 3.2, 3.0);
-      for (const cx of [w / 2 + 1.6, w - 1.6]){ x.fillStyle = '#f2eee2'; x.fillRect(cx - 0.8, Y(F2 + 3.2), 1.6, 1.1); }
+      for (const u of [0.25, 1.2, 1.8]){ if (FINE2) fLit(x, u * w / 2 - 0.8, Y(2.6), 1.6, 1.1, '#dcd2ba'); else { x.fillStyle = '#f6f1e4'; x.fillRect(u * w / 2 - 0.8, Y(2.6), 1.6, 1.1); } x.fillStyle = '#000'; x.fillRect(u * w / 2 - 0.03, Y(2.6), 0.06, 1.1); }
+      if (FINE2) fLit(x, 1.5 * w / 2 - 0.9, Y(2.5), 1.8, 2.5, '#dcd2ba'); else { x.fillStyle = '#fbf7ee'; x.fillRect(1.5 * w / 2 - 0.9, Y(2.5), 1.8, 2.5); } x.fillStyle = '#000'; x.fillRect(1.5 * w / 2 - 0.03, Y(2.5), 0.06, 2.5);
+      const gr = x.createLinearGradient(0, Y(F2 + 3.6), 0, Y(F2 + 0.6)); gr.addColorStop(0, FINE2 ? '#d6ccb6' : '#fffaf0'); gr.addColorStop(1, FINE2 ? '#8f8672' : '#efe6d2'); x.fillStyle = gr; x.fillRect(w / 4 - 1.6, Y(F2 + 3.6), 3.2, 3.0);
+      for (const cx of [w / 2 + 1.6, w - 1.6]){ if (FINE2){ fLit(x, cx - 0.8, Y(F2 + 3.2), 1.6, 1.1, '#cfc5ad'); x.fillStyle = '#000'; x.fillRect(cx - 0.03, Y(F2 + 3.2), 0.06, 1.1); continue; } x.fillStyle = '#f2eee2'; x.fillRect(cx - 0.8, Y(F2 + 3.2), 1.6, 1.1); }
       const sp = x.createRadialGradient(w / 4, Y(F2 + 1.6), 0.5, w / 4, Y(F2 + 1.6), 5); sp.addColorStop(0, 'rgba(250,246,236,0.35)'); sp.addColorStop(1, 'rgba(250,246,236,0)'); x.fillStyle = sp; x.fillRect(w / 4 - 5, Y(F2 + 6), 10, 6); },
     S.NBS / 2);
   M2.rail = tex(1, 1.1, (x, w, h) => { x.clearRect(0, 0, w, h); x.fillStyle = '#e4e3dd'; x.fillRect(0, 0, w, 0.08); x.fillRect(0, 0, 0.05, h); x.fillRect(0.5, 0, 0.05, h); }, null, 200, true);
@@ -15940,12 +16063,12 @@ function stadiumMats(){
   M2.col = phong('#e6e4dd'); M2.col.emissive.set(GLOW.night ? '#7a766c' : '#000000'); nightMats.push([M2.col, '#7a766c']);   // the leaning columns, floodlit
   M2.roofUnder = phong('#6b7276'); M2.roofUnder.side = THREE.BackSide; M2.roofUnder.emissive.set(GLOW.night ? '#5c5a54' : '#000000'); nightMats.push([M2.roofUnder, '#5c5a54']);
   // the glass hall: its sides, and its front with four pairs of glass doors under a transom with an 入口 plate
-  const glass = (x, w, h, Y) => { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#9fbccb'); gr.addColorStop(1, '#4d6573'); x.fillStyle = gr; x.fillRect(0, 0, w, h);
+  const glass = (x, w, h, Y) => { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#9fbccb'); gr.addColorStop(1, '#4d6573'); x.fillStyle = gr; x.fillRect(0, 0, w, h); if (FINE2) wRoom(x, 0, 0, w, h, 2, F2);
     x.fillStyle = '#e8eae8'; for (let k = 0; k <= w; k += 2) x.fillRect(k - 0.06, 0, 0.12, h); x.fillRect(0, Y(F2) - 0.3, w, 0.6); };
-  const glassLit = (x, w, h, Y) => { x.fillStyle = '#f8f2e4'; x.fillRect(0, 0, w, h); x.fillStyle = '#000'; for (let k = 0; k <= w; k += 2) x.fillRect(k - 0.06, 0, 0.12, h); x.fillRect(0, Y(F2) - 0.3, w, 0.6); };
+  const glassLit = (x, w, h, Y) => { if (FINE2){ fLit(x, 0, 0, w, h - F2, '#d8cfb8'); fLit(x, 0, Y(F2), w, F2, '#e2d8c0'); } else { x.fillStyle = '#f8f2e4'; x.fillRect(0, 0, w, h); } x.fillStyle = '#000'; for (let k = 0; k <= w; k += 2) x.fillRect(k - 0.06, 0, 0.12, h); x.fillRect(0, Y(F2) - 0.3, w, 0.6); };
   const doors = (x, w, h, Y, lit) => { const n = 4, dw = 2.0, x0 = w / 2 - n * dw / 2, DH = 2.5;
     x.fillStyle = lit ? '#000' : '#cfd2d2'; x.fillRect(x0 - 0.12, Y(DH + 0.75), n * dw + 0.24, DH + 0.75);
-    for (let i = 0; i < n; i++){ const X = x0 + i * dw; x.fillStyle = lit ? '#fbf6ea' : '#2f3c46'; x.fillRect(X + 0.06, Y(DH), dw - 0.12, DH);
+    for (let i = 0; i < n; i++){ const X = x0 + i * dw; x.fillStyle = lit ? (FINE2 ? '#b9af98' : '#fbf6ea') : '#2f3c46'; x.fillRect(X + 0.06, Y(DH), dw - 0.12, DH);
       if (!lit){ x.fillStyle = 'rgba(170,205,225,0.3)'; x.fillRect(X + 0.06, Y(DH), (dw - 0.12) * 0.45, DH); }
       x.fillStyle = lit ? '#000' : '#cfd2d2'; x.fillRect(X + dw / 2 - 0.03, Y(DH), 0.06, DH);
       x.fillStyle = lit ? '#000' : '#9aa0a3'; for (const s of [-1, 1]) x.fillRect(X + dw / 2 + s * 0.22 - 0.03, Y(1.45), 0.06, 0.6); }
@@ -16191,7 +16314,9 @@ function* buildLandmarks(g, s0, s1, o){
       const rows = []; for (let f = fHC; f < F10 - 1; f += 4.3) rows.push([f + 0.8, f + 4.3 - 1.0]);
       const r3 = [fPF + 1.0, fHC - 1.4], slits = q.ends ? [EW / 2 - 0.5, w - EW / 2 - 0.5] : [];
       const win = (x, Y, X, a, b, lit) => { if (b <= off || a >= off + h) return; a = Math.max(a, off); b = Math.min(b, off + h);
-        if (lit){ x.fillStyle = lit; x.fillRect(X, Y(b - off), SW, b - a); return; }
+        if (lit){ if (FINE2){ fLit(x, X, Y(b - off), SW, b - a, lit); x.fillStyle = '#000000'; x.fillRect(X + SW / 2 - 0.06, Y(b - off), 0.12, b - a); return; } x.fillStyle = lit; x.fillRect(X, Y(b - off), SW, b - a); return; }
+        if (FINE2){ const T = Y(b - off), H = b - a, n = ((X * 0.7236 + a * 0.3819 + w * 0.13) % 1 + 1) % 1; x.fillStyle = 'rgba(60,46,28,0.38)'; x.fillRect(X - 0.1, T - 0.1, SW + 0.3, H + 0.26); x.fillStyle = '#efe7d6'; x.fillRect(X - 0.22, T - 0.34, SW + 0.44, 0.24); x.fillRect(X - 0.24, T + H + 0.05, SW + 0.48, 0.16); x.fillStyle = 'rgba(50,38,24,0.45)'; x.fillRect(X - 0.22, T - 0.1, SW + 0.44, 0.08); x.fillRect(X - 0.24, T + H + 0.21, SW + 0.5, 0.14);
+          x.fillStyle = '#857b69'; x.fillRect(X - 0.06, T - 0.06, SW + 0.12, H + 0.12); fGlass(x, X, T, SW, H, n * 0.55 + (n < 0.5 ? 0 : 0.45)); wMark(x, X, T, SW, H); x.fillStyle = '#857b69'; x.fillRect(X + SW / 2 - 0.05, T, 0.1, H); x.fillRect(X, T + H * 0.7, SW, 0.08); return; }
         x.fillStyle = '#9d9482'; x.fillRect(X - 0.06, Y(b - off) - 0.06, SW + 0.12, b - a + 0.12); x.fillStyle = GLS; x.fillRect(X, Y(b - off), SW, b - a);
         const T = Y(b - off), H = b - a, q = ((X * 0.7236 + a * 0.3819 + w * 0.13) % 1 + 1) % 1;   /* (ユーザー: 窓の模様が不自然) plain panes, blinds down, some all the way, a mullion; the glass marked here, not looked for by its colour */
         if (q < 0.32){ const v = (q * 41.3) % 1; x.fillStyle = v < 0.5 ? "#8d8f8a" : "#7d807d"; x.fillRect(X, T, SW, q < 0.13 ? H : H * (0.25 + 0.55 * v)); }   /* (ユーザー: 全て下りている窓も) */
@@ -16203,7 +16328,7 @@ function* buildLandmarks(g, s0, s1, o){
         if (off < fHC){ const t = Math.min(hh, fHC - off); x.fillStyle = BASE; x.fillRect(0, Y(t), ww, t);
           x.fillStyle = 'rgba(80,65,45,0.25)'; for (let y = 0.6; y < t; y += 0.6) x.fillRect(0, Y(y) - 0.03, ww, 0.06); for (let k = 1.8; k < ww; k += 1.8) x.fillRect(k - 0.02, Y(t), 0.04, t); }
         for (const k of bays){ x.fillStyle = '#5a4a3c'; x.fillRect(k - 0.15, Y(4.1 - off), 5.8, 3.9); x.fillStyle = GLS; x.fillRect(k, Y(3.95 - off), 5.5, 3.5);
-          x.fillStyle = 'rgba(205,228,240,0.25)'; x.fillRect(k, Y(3.95 - off), 5.5, 1.2); wMark(x, k, Y(3.95 - off), 5.5, 3.5); }
+          x.fillStyle = 'rgba(205,228,240,0.25)'; x.fillRect(k, Y(3.95 - off), 5.5, 1.2); if (FINE2){ wRoom(x, k, Y(3.95 - off), 5.5, 3.5, 5.5, 3.5); x.fillStyle = '#4a3c30'; for (const e of [1.83, 3.66]) x.fillRect(k + e - 0.04, Y(3.95 - off), 0.08, 3.5); x.fillStyle = 'rgba(40,28,16,0.45)'; x.fillRect(k - 0.15, Y(4.1 - off), 5.8, 0.16); x.fillStyle = '#a89b82'; x.fillRect(k - 0.3, Y(0.45 - off), 6.1, 0.2); } wMark(x, k, Y(3.95 - off), 5.5, 3.5); }
         if (q.shop){ x.fillStyle = '#b3a78f'; x.fillRect(0, Y(4.9 - off), ww, 0.6); }
         for (const c of doors){ x.fillStyle = '#5a4a3c'; x.fillRect(c - 3.8, Y(4.65), 7.6, 4.35);
           x.fillStyle = '#3d4b55'; x.fillRect(c - 3.5, Y(3.6), 7.0, 3.3); x.fillStyle = 'rgba(255,240,215,0.35)'; x.fillRect(c - 3.5, Y(3.6), 7.0, 3.3);
@@ -16230,19 +16355,19 @@ function* buildLandmarks(g, s0, s1, o){
           band(x, Y, X, fHC + 0.6, F10 - 0.8, 1.0, 1.0, 2.15); }
         band(x, Y, 1.2, F10 + 0.5, FT - 1.1, ww - 2.4, 1.8, 4.0);
       }, (x, ww, hh, Y) => {
-        for (const k of bays){ x.fillStyle = '#fff0d2'; x.fillRect(k, Y(3.95 - off), 5.5, 3.5); }
+        for (const k of bays){ if (FINE2){ fLit(x, k, Y(3.95 - off), 5.5, 3.5, '#fff0d2'); x.fillStyle = '#000000'; for (const e of [1.83, 3.66]) x.fillRect(k + e - 0.04, Y(3.95 - off), 0.08, 3.5); continue; } x.fillStyle = '#fff0d2'; x.fillRect(k, Y(3.95 - off), 5.5, 3.5); }
         for (const c of doors){ x.fillStyle = '#fff0d2'; x.fillRect(c - 3.5, Y(3.6), 7.0, 3.3); x.fillStyle = '#000000'; for (let k = -3.5; k <= 3.51; k += 1.75) x.fillRect(c + k - 0.05, Y(3.6), 0.1, 3.3);
           wText(x, '汐見電鉄百貨店', c, Y(4.12), 0.42, '#e6c66e'); }
-        if (g2){ x.fillStyle = '#ffe6bc'; x.fillRect(g2[0], Y(fPF - 0.8), g2[1] - g2[0], fPF - 6.0); x.fillStyle = '#fff3dc'; x.fillRect(md - 6, Y(7.95), 12, 2.65);
+        if (g2){ if (FINE2) fLit(x, g2[0], Y(fPF - 0.8), g2[1] - g2[0], fPF - 6.0, '#ffe6bc'); else { x.fillStyle = '#ffe6bc'; x.fillRect(g2[0], Y(fPF - 0.8), g2[1] - g2[0], fPF - 6.0); } x.fillStyle = '#fff3dc'; x.fillRect(md - 6, Y(7.95), 12, 2.65);
           x.fillStyle = '#000000'; for (let k = -6; k <= 6.01; k += 1.5) x.fillRect(md + k - 0.05, Y(7.95), 0.1, 2.65); }
         for (const k of cols) if (!g2 || k + SW < g2[0] || k > g2[1]) win(x, Y, k, r3[0], r3[1], '#d8c49a');
         for (const k of cols) if (midCol(k)) for (const [a, b] of rows) win(x, Y, k, a, b, '#c4ae82');
         const lb = (X, a, b, ww2, c) => { a = Math.max(a, off); b = Math.min(b, off + hh); if (b - a > 0.2){ x.fillStyle = c; x.fillRect(X, Y(b - off), ww2, b - a); } };
-        if (ctr){ lb(ctr[0], fHC + 0.4, F10 - 0.4, ctr[1] - ctr[0], '#a8946c'); x.fillStyle = '#000000';   // (the bay dimmer, its mullions and floors dark)
+        if (ctr){ if (FINE2) for (let f = fHC; f < F10 - 1; f += 4.3) fLit(x, ctr[0], Y(f + 4.3 - 0.35 - off), ctr[1] - ctr[0], 3.6, '#d0bc92'); else lb(ctr[0], fHC + 0.4, F10 - 0.4, ctr[1] - ctr[0], '#a8946c'); x.fillStyle = '#000000';   // (the bay dimmer, its mullions and floors dark)
           for (let k = 0; k <= ctr[1] - ctr[0] + 0.01; k += 2.0) x.fillRect(ctr[0] + k - 0.1, Y(F10 - 0.4 - off), 0.2, F10 - fHC - 0.8);
           for (let f = fHC + 4.3; f < F10 - 0.5; f += 4.3) x.fillRect(ctr[0], Y(f - off) - 0.35, ctr[1] - ctr[0], 0.7); }
         for (const X of slits) lb(X, fHC + 0.6, F10 - 0.8, 1.0, '#d8c49a');
-        lb(1.2, F10 + 0.5, FT - 1.1, ww - 2.4, '#e2c896');
+        if (FINE2){ const a = Math.max(F10 + 0.5, off), b = Math.min(FT - 1.1, off + hh); if (b - a > 0.2){ fLit(x, 1.2, Y(b - off), ww - 2.4, b - a, '#f0cf96'); x.fillStyle = '#000000'; for (let k = 0; k <= ww - 2.39; k += 1.8) x.fillRect(1.2 + k - 0.06, Y(b - off), 0.12, b - a); } } else lb(1.2, F10 + 0.5, FT - 1.1, ww - 2.4, '#e2c896');
       }, 8, (x, ww, hh, Y) => { for (const k of cols){ if (!g2 || k + SW < g2[0] || k > g2[1]) win(x, Y, k, r3[0], r3[1]); if (midCol(k)) for (const [a, b] of rows) win(x, Y, k, a, b); } });
     };
     const ML = S1 - SM, MR = SM - S0, DOORS = [MR - 50, MR, MR + 50];   // (the rotary's middle in each front's picture: the left one seen from the other side)
@@ -16791,7 +16916,7 @@ function* buildLandmarks(g, s0, s1, o){
             x.fillStyle = 'rgba(205,228,240,0.22)'; x.fillRect(k, Y(4.25), 5, 1.2); } }
         for (const [a, b] of q.g2 || []) wCurtain(x, a, H1 + 0.7, b - a, 3.3, Y, 1.6, 3.3);
         for (const [a, b] of q.ban || []) for (let k = a + 1; k + 0.9 <= b - 1; k += 3){ x.fillStyle = '#8a8070'; x.fillRect(k - 0.12, Y(HT - 1.7), 1.14, HT - 1.7 - H2 - 0.6);
-          x.fillStyle = HG; x.fillRect(k, Y(HT - 1.8), 0.9, HT - 1.8 - H2 - 0.8); x.fillStyle = '#8a8070'; for (const yy of [14.0, 18.2]) x.fillRect(k, Y(yy + 0.1), 0.9, 0.2); }
+          x.fillStyle = HG; x.fillRect(k, Y(HT - 1.8), 0.9, HT - 1.8 - H2 - 0.8); if (FINE2){ const q0 = ((k * 0.618 + ww * 0.1) % 1); [[HT - 1.8, HT - 1.8 - 18.2], [18.2, 4.2], [14.0, 14.0 - H2 - 0.8]].forEach(([t, H], j) => { if (H > 0.3) fGlass(x, k, Y(t), 0.9, H, (q0 + j * 0.37) % 1); }); x.fillStyle = 'rgba(50,38,24,0.4)'; x.fillRect(k - 0.12, Y(H2 + 0.8) + 0.12, 1.2, 0.2); x.fillStyle = '#d8cfbd'; x.fillRect(k - 0.2, Y(H2 + 0.8), 1.3, 0.14); } x.fillStyle = '#8a8070'; for (const yy of [14.0, 18.2]) x.fillRect(k, Y(yy + 0.1), 0.9, 0.2); }
         for (const [a, b] of q.lobby || []){ x.fillStyle = '#4a4038'; x.fillRect(a - 0.25, Y(13.9), b - a + 0.5, 13.6); wCurtain(x, a, 0.4, b - a, 13.3, Y, 1.8, 4.45); }
         for (const c of q.doors || []){ x.fillStyle = '#4a3c30'; x.fillRect(c - 3, Y(3.9), 6, 3.6); x.fillStyle = '#3d4b55'; x.fillRect(c - 2.8, Y(3.7), 5.6, 3.4);
           x.fillStyle = 'rgba(255,240,215,0.3)'; x.fillRect(c - 2.8, Y(3.7), 5.6, 3.4); x.fillStyle = '#c9c4b8'; for (let k = -2.8; k <= 2.81; k += 1.4) x.fillRect(c + k - 0.05, Y(3.7), 0.1, 3.4); }
@@ -16799,10 +16924,10 @@ function* buildLandmarks(g, s0, s1, o){
           x.fillStyle = 'rgba(255,240,215,0.3)'; x.fillRect(a, Y(H1 + 2.75), b - a, 2.7); x.fillStyle = '#c9c4b8'; for (let k = a; k <= b + 0.01; k += 1.4) x.fillRect(k - 0.05, Y(H1 + 2.75), 0.1, 2.7); }
         x.fillStyle = '#a59c8a'; x.fillRect(0, Y(H2 + 0.15), ww, 0.3); x.fillStyle = '#cfc6b4'; x.fillRect(0, Y(HT), ww, 0.6);
       }, (x, ww, hh, Y0) => { const Y = y => Y0(y - off);
-        for (const [a, b] of q.shop || []) for (let k = a + 0.5; k + 5 <= b; k += 6){ x.fillStyle = '#ffe9c4'; x.fillRect(k, Y(4.25), 5, 3.85); }
-        for (const [a, b] of q.g2 || []){ x.fillStyle = '#ffe2b4'; x.fillRect(a, Y(H1 + 4.0), b - a, 3.3); x.fillStyle = '#000000'; for (let k = a; k <= b + 0.01; k += 1.6) x.fillRect(k - 0.06, Y(H1 + 4.0), 0.12, 3.3); }
-        for (const [a, b] of q.ban || []) for (let k = a + 1, i = 0; k + 0.9 <= b - 1; k += 3, i++) if (hash2(i + 7, ww * 3) < 0.6){ x.fillStyle = '#efcd92'; x.fillRect(k, Y(HT - 1.8), 0.9, HT - 1.8 - H2 - 0.8); }
-        for (const [a, b] of q.lobby || []){ x.fillStyle = '#ffe8bf'; x.fillRect(a, Y(13.7), b - a, 13.3); x.fillStyle = '#000000'; for (let k = a; k <= b + 0.01; k += 1.8) x.fillRect(k - 0.06, Y(13.7), 0.12, 13.3);
+        for (const [a, b] of q.shop || []) for (let k = a + 0.5; k + 5 <= b; k += 6){ if (FINE2){ fLit(x, k, Y(4.25), 5, 3.85, '#ffe9c4'); continue; } x.fillStyle = '#ffe9c4'; x.fillRect(k, Y(4.25), 5, 3.85); }
+        for (const [a, b] of q.g2 || []){ if (FINE2) fLit(x, a, Y(H1 + 4.0), b - a, 3.3, '#ffe2b4'); else { x.fillStyle = '#ffe2b4'; x.fillRect(a, Y(H1 + 4.0), b - a, 3.3); } x.fillStyle = '#000000'; for (let k = a; k <= b + 0.01; k += 1.6) x.fillRect(k - 0.06, Y(H1 + 4.0), 0.12, 3.3); }
+        for (const [a, b] of q.ban || []) for (let k = a + 1, i = 0; k + 0.9 <= b - 1; k += 3, i++) if (hash2(i + 7, ww * 3) < 0.6){ if (FINE2){ for (let y1 = HT - 1.8, H = (HT - 1.8 - H2 - 0.8) / 3, j = 0; j < 3; j++) fLit(x, k, Y(y1 - j * H), 0.9, H - 0.2, '#efcd92'); continue; } x.fillStyle = '#efcd92'; x.fillRect(k, Y(HT - 1.8), 0.9, HT - 1.8 - H2 - 0.8); }
+        for (const [a, b] of q.lobby || []){ if (FINE2) for (const y1 of [4.85, 9.3, 13.7]) fLit(x, a, Y(y1), b - a, 4.45, '#ffe8bf'); else { x.fillStyle = '#ffe8bf'; x.fillRect(a, Y(13.7), b - a, 13.3); } x.fillStyle = '#000000'; for (let k = a; k <= b + 0.01; k += 1.8) x.fillRect(k - 0.06, Y(13.7), 0.12, 13.3);
           for (let k = 0.4; k <= 13.71; k += 4.45) x.fillRect(a, Y(k) - 0.08, b - a, 0.16); }
         for (const c of q.doors || []){ x.fillStyle = '#fff0d2'; x.fillRect(c - 2.8, Y(3.7), 5.6, 3.4); }
         if (q.deck){ x.fillStyle = '#fff3dc'; x.fillRect(q.deck[0], Y(H1 + 2.75), q.deck[1] - q.deck[0], 2.7); }
@@ -16812,6 +16937,7 @@ function* buildLandmarks(g, s0, s1, o){
       const FN = SGH.fn, FH = 68 / 21, RT = FN * FH;
       const tface = (key, w, seed) => { const nb = Math.floor((w - 4) / 4), bx0 = (w - nb * 4) / 2, core = w > 40 ? [nb / 2 - 1, nb / 2] : [];
         const win = (x, Y, X, a, ww) => { x.fillStyle = '#a99d85'; x.fillRect(X - 0.07, Y(a + 1.85) - 0.07, ww + 0.14, 1.99); x.fillStyle = HG; x.fillRect(X, Y(a + 1.85), ww, 1.85);
+          if (FINE2){ fGlass(x, X, Y(a + 1.85), ww, 1.85, ((X * 0.7236 + a * 0.3819 + w * 0.13) % 1 + 1) % 1 * 0.72); x.fillStyle = 'rgba(60,46,28,0.34)'; x.fillRect(X - 0.07, Y(a) + 0.07, ww + 0.2, 0.2); x.fillStyle = '#f5edda'; x.fillRect(X - 0.12, Y(a), ww + 0.24, 0.1); return; }
           x.fillStyle = 'rgba(200,222,236,0.22)'; x.fillRect(X, Y(a + 1.85), ww, 0.6); };
         return cg(wallMat(key, w, TH, TILE, (x, ww, hh, Y) => {
           wJoints(x, ww, hh, 0.9, 'rgba(120,100,70,0.06)', 0.45);
@@ -16828,8 +16954,8 @@ function* buildLandmarks(g, s0, s1, o){
             for (let b = 0; b < nb; b++){ const X = bx0 + b * 4;
               if (core.includes(b)){ if (b === core[1]){ x.fillStyle = '#e8d8b0'; x.fillRect(X - 0.4, Y(a + 1.85), 0.8, 1.85); } continue; }
               const r = hash2(f * 37 + b * 11 + seed, b * 7 + f * 3 + seed); if (r >= 0.42) continue;
-              x.fillStyle = LC[Math.floor(r * 70) % 3]; x.fillRect(X + 0.5, Y(a + 1.85), 1.35, 1.85); x.fillRect(X + 2.15, Y(a + 1.85), 1.35, 1.85); } }
-          x.fillStyle = '#ffdca0'; x.fillRect(0.8, Y(RT + 6.4), ww - 1.6, 5.8); x.fillStyle = '#000000';
+              x.fillStyle = LC[Math.floor(r * 70) % 3]; if (FINE2){ const c = LC[Math.floor(r * 70) % 3], q = (r * 97) % 1; for (const e of [0.5, 2.15]){ x.fillStyle = c; x.fillRect(X + e, Y(a + 1.85), 1.35, 1.85); const g = x.createLinearGradient(0, Y(a + 1.85), 0, Y(a)); g.addColorStop(0, 'rgba(0,0,0,0.38)'); g.addColorStop(0.5, 'rgba(0,0,0,0.12)'); g.addColorStop(1, 'rgba(0,0,0,0.30)'); x.fillStyle = g; x.fillRect(X + e, Y(a + 1.85), 1.35, 1.85); x.fillStyle = 'rgba(0,0,0,0.45)'; const cw = 0.2 + 0.5 * q; if (e < 1) x.fillRect(X + e, Y(a + 1.85), cw, 1.85); else x.fillRect(X + e + 1.35 - cw, Y(a + 1.85), cw, 1.85); } continue; } x.fillRect(X + 0.5, Y(a + 1.85), 1.35, 1.85); x.fillRect(X + 2.15, Y(a + 1.85), 1.35, 1.85); } }
+          if (FINE2){ fLit(x, 0.8, Y(RT + 6.4), ww - 1.6, 2.9, '#ffdca0'); fLit(x, 0.8, Y(RT + 3.5), ww - 1.6, 2.9, '#f2cf96'); } else { x.fillStyle = '#ffdca0'; x.fillRect(0.8, Y(RT + 6.4), ww - 1.6, 5.8); } x.fillStyle = '#000000';
           for (let k = 0.8; k <= ww - 0.79; k += 1.5) x.fillRect(k - 0.06, Y(RT + 6.4), 0.12, 5.8); x.fillRect(0.8, Y(RT + 3.5) - 0.08, ww - 1.6, 0.16);
         }, 8)); };
       // the crown: louvres, a plain band (b0–b1 up) round it for the letters
@@ -17129,7 +17255,7 @@ function* buildLandmarks(g, s0, s1, o){
       // block, the auditorium, hall 1 and the library face it), the back walk (the tall block, halls 2 and 4), three
       // paths between the blocks, a paved square round the clock tower at the avenue's end, a path to hall 3's porch
       // (the paving in 10 m pieces, all one instanced mesh: as pieces of M.asphalt each would be a draw of its own)
-      const PV = '#c9bfa8', pave = inst(G.box, M.inst, 160);
+      const PV = FINE2 ? '#a0978a' : '#c9bfa8', pave = inst(G.box, M.inst, 160);   // (V629: less white under the sun)
       const pv = (s1, d1, s2, d2, wd, th, lift) => { const a = at(s1, d1, o), b = at(s2, d2, o), y = (gy(s1, d1) + gy(s2, d2)) / 2 + (lift || 0);
         put(pave, (a.x + b.x) / 2, y + th / 2, (a.z + b.z) / 2, Math.atan2(-(b.z - a.z), b.x - a.x), Math.hypot(b.x - a.x, b.z - a.z) + wd * 0.5, th, wd, PV); };
       const pflat = (s, d, w, th, dep, lift) => { const p = at(s, d, o); put(pave, p.x, gy(s, d) + lift + th / 2, p.z, -p.h, w, th, dep, PV); };
@@ -17183,7 +17309,7 @@ function* buildLandmarks(g, s0, s1, o){
       const fl = (T, n) => 0.5 + BLD_GF + n * T.FH + BLD_PAR + 0.02;
       const RS = 3500, RD = 95, LS = 3716, LD = 99, TS = 3500;
       const p1 = at(RS, RD, o); putBld(bk, 0.31, p1.x, gy(RS, RD) - 0.5, p1.z, -p1.h, 40, fl(BLD_TYPES.D, 3), 20, 0.5, -1, BLD_TYPES.D);
-      const p2 = at(LS, LD, o); putBld(bk, 0.77, p2.x, gy(LS, LD) - 0.5, p2.z, -p2.h, 36, fl(BLD_TYPES.B, 2), 22, 0.5, -1, BLD_TYPES.B);
+      const p2 = at(LS, LD, o); if (FINE2) putBld(bk, 0.77, p2.x, gy(LS, LD) - 0.5, p2.z, -p2.h, 36, fl(BLD_TYPES.D, 2), 22, 0.5, -1, BLD_TYPES.D, null, '#d6c8ae'); else putBld(bk, 0.77, p2.x, gy(LS, LD) - 0.5, p2.z, -p2.h, 36, fl(BLD_TYPES.B, 2), 22, 0.5, -1, BLD_TYPES.B);   // (V629: the library in the halls' stone, not a dark glass box beside them)
       // the one tall block (V111): nine storeys at the back of the 汐見 end, behind the research block
       const p3 = at(TS, 148, o); putBld(bk, 0.53, p3.x, gy(TS, 148) - 0.5, p3.z, -p3.h, 30, fl(BLD_TYPES.D, 8), 18, 0.5, -1, BLD_TYPES.D, null, '#e2dccf');
       bldDone(g, bk);
@@ -17862,8 +17988,8 @@ function* buildLandmarks(g, s0, s1, o){
           x.fillStyle = col; x.fillRect(ex + e - 1.7, Y(F + 3.15), 3.4, 0.4); }
         POS.forEach((px, i) => { x.fillStyle = '#f4f2ea'; x.fillRect(px - 0.55, Y(F + 2.2), 1.1, 1.5); x.fillStyle = i % 2 ? col : '#f2c230'; x.fillRect(px - 0.45, Y(F + 2.1), 0.9, 0.6); x.fillStyle = '#5a5a5a'; x.fillRect(px - 0.4, Y(F + 1.2), 0.8, 0.12); }); },
       (x, W, H, Y) => { x.fillStyle = pfWash(wall); x.fillRect(0, 0, W, H);   // (V294, ユーザー: 国道等の商業施設も照らされていない — the car park's lamps on the front: pfWash)
-        x.fillStyle = '#eaf2fb'; x.fillRect(X0, Y(G1), X1 - X0, G1 - F);
-        x.fillStyle = '#9fa7ad'; for (let k = X0 + 0.3; k < X1 - 2.3; k += 2.6) x.fillRect(k, Y(F + 2.1), 2.2, 2.0);
+        if (FINE2) fLit(x, X0, Y(G1), X1 - X0, G1 - F, '#d6dde2'); else { x.fillStyle = '#eaf2fb'; x.fillRect(X0, Y(G1), X1 - X0, G1 - F);
+        x.fillStyle = '#9fa7ad'; for (let k = X0 + 0.3; k < X1 - 2.3; k += 2.6) x.fillRect(k, Y(F + 2.1), 2.2, 2.0); }
         x.fillStyle = '#000000'; for (let k = X0; k <= X1 + 0.01; k += (X1 - X0) / 16) x.fillRect(k - 0.08, Y(G1), 0.16, G1 - F); x.fillRect(X0, Y(F + 2.7) - 0.06, X1 - X0, 0.12); });
     front.userData.mall = true;
     // the sides: their three small windows near the front (as before) and a service door near the back; on 's+' the
@@ -17958,7 +18084,7 @@ function* buildLandmarks(g, s0, s1, o){
     // and the back stay dark but for those windows.
     { const MF = 5.8, MG = 0.4, CL = '#e9e3d6';
       const panels = (x, w, h, Y) => cladPanels(x, w, h, Y, MG);
-      const glass = (x, Y, X, y0, ww, hh, step, lit) => { x.fillStyle = lit || '#56636e'; x.fillRect(X, Y(y0 + hh), ww, hh); if (lit) litGlass(x, X, Y(y0 + hh), ww, hh, lit, { step, blind:0.08, goods:ww > 5 ? 1 : 0 });
+      const glass = (x, Y, X, y0, ww, hh, step, lit) => { x.fillStyle = lit || '#56636e'; x.fillRect(X, Y(y0 + hh), ww, hh); if (lit) if (FINE2 && ww > 60) fLit(x, X, Y(y0 + hh), ww, hh, '#c9d2dc'); else litGlass(x, X, Y(y0 + hh), ww, hh, lit, { step, blind:0.08, goods:ww > 5 && !FINE2 ? 1 : 0 });
         if (!lit){ if (FACADE_ON){ for (let k = 0, i = 0; k < ww - 0.01; k += step, i++){ const q = ((i * 0.618 + X * 0.137 + y0 * 0.31) % 1 + 1) % 1; x.fillStyle = q < 0.3 ? 'rgba(20,24,28,0.25)' : 'rgba(215,220,215,' + (q < 0.6 ? 0.1 : 0) + ')'; x.fillRect(X + k, Y(y0 + hh), step, hh); } const g = x.createLinearGradient(0, Y(y0 + hh), 0, Y(y0 + hh) + 0.5); g.addColorStop(0, 'rgba(8,10,14,0.5)'); g.addColorStop(1, 'rgba(8,10,14,0)'); x.fillStyle = g; x.fillRect(X, Y(y0 + hh), ww, 0.5); wMark(x, X, Y(y0 + hh), ww, hh); } else { x.fillStyle = 'rgba(190,215,230,0.25)'; x.fillRect(X, Y(y0 + hh), ww, hh * 0.35); } }
         x.fillStyle = lit ? '#000000' : '#eef0f0'; for (let k = 0; k <= ww + 0.01; k += step) x.fillRect(X + k - 0.05, Y(y0 + hh), 0.1, hh); };
       const band = i => MG + i * MF + 1.5;
@@ -24584,7 +24710,7 @@ if (window.ResizeObserver) new ResizeObserver(() => { document.documentElement.s
 // a phone held sideways: the limit plate goes into the console beside the LED box, pause / view / sound to the top
 // left where it was, the stop's 早送り / 折り返し into the LED box; the driving controls stay on the pad, at the right edge, the
 // horn and 非常 in a slim column, 力行 / N / ブレーキ by it (CSS). Back as they were otherwise.
-const LAND = window.matchMedia ? window.matchMedia('(orientation: landscape) and (max-height: 520px)') : null;
+const LAND = window.matchMedia ? window.matchMedia('(orientation: landscape) and (max-height: 520px), (orientation: landscape) and (min-width: 900px)') : null;
 let placedLand = null;
 function placeControls(){
   const land = !!(LAND && LAND.matches);
