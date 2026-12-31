@@ -1371,8 +1371,8 @@ const VAC = { on:!window.__NOVAC, n:0, skip:0 };
   // shader: sent only when a number in them has changed since that shader last had them
   const same = (o, a) => { const v = o.__v; if (!v || v.length !== a.length){ o.__v = Float32Array.from(a); return false; } let k = 0; const n = a.length; while (k < n && v[k] === a[k]) k++; if (k === n) return true; for (; k < n; k++) v[k] = a[k]; return false; };
   if (!window.__NOUNI){ for (const n of ["uniform2f", "uniform3f", "uniform4f"]){ const f = gl[n]; gl[n] = function(o, x, y, z, w){ if (o && o.__v) o.__v = null; f.call(gl, o, x, y, z, w); }; }
-    for (const n of ['uniform1iv', 'uniform2fv', 'uniform3fv', 'uniform4fv']){ const f = gl[n]; gl[n] = function(o, a, ...r){ if (o && !r.length && a && a.length && same(o, a) && VAC.on){ VAC.skip++; return; } f.call(gl, o, a, ...r); }; }
-    const fm = gl.uniformMatrix4fv; gl.uniformMatrix4fv = function(o, t, a, ...r){ if (o && !t && !r.length && a && a.length && same(o, a) && VAC.on){ VAC.skip++; return; } fm.call(gl, o, t, a, ...r); }; }
+    for (const n of ['uniform1iv', 'uniform2fv', 'uniform3fv', 'uniform4fv']){ const f = gl[n]; gl[n] = function(o, a, x, y){ if (x !== undefined) return y === undefined ? f.call(gl, o, a, x) : f.call(gl, o, a, x, y); if (o && a && a.length && same(o, a) && VAC.on){ VAC.skip++; return; } f.call(gl, o, a); }; }
+    const fm = gl.uniformMatrix4fv; gl.uniformMatrix4fv = function(o, t, a, x, y){ if (x !== undefined) return y === undefined ? fm.call(gl, o, t, a, x) : fm.call(gl, o, t, a, x, y); if (o && !t && a && a.length && same(o, a) && VAC.on){ VAC.skip++; return; } fm.call(gl, o, t, a); }; }
   const again = () => { map = new WeakMap(); L = []; map.set(none, L); want = real = null; };
   for (const n of ['webglcontextlost', 'webglcontextrestored']) renderer.domElement.addEventListener(n, again, true); })();
 renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
@@ -5499,10 +5499,12 @@ function put(m, x, y, z, yaw, sx, sy, sz, color){
   m.setMatrixAt(m.count, dummy.matrix);
   if (color){
     if (!m.instanceColor) m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(m.instanceMatrix.count * 3), 3);
-    m.setColorAt(m.count, tmpCol.set(color));
+    let c = color; if (typeof c === 'string'){ c = PUT_COL.get(color); if (!c){ c = new THREE.Color(color); if (PUT_COL.size < 3000) PUT_COL.set(color, c); } } else c = tmpCol.set(color);
+    m.setColorAt(m.count, c);
   }
   m.count++;
 }
+const PUT_COL = new Map();   // (V608: a colour's words read once, not at every car of every picture)
 // (V531) put, tilted too: turned tilt about its own z (square to its x) before the yaw
 function putR(m, x, y, z, yaw, tilt, sx, sy, sz, color){
   if (m.count >= m.instanceMatrix.count && !growInst(m)) return;
@@ -6525,7 +6527,7 @@ function updateTreeG4(){
     for (let j = 0; j < 16; j++) b[t + j] = a[o + j]; b[t + 12] += w[12]; b[t + 13] += w[13]; b[t + 14] += w[14];
     const c = p.m.instanceColor.array; for (let j = 0; j < 3; j++) m.instanceColor.array[k * 3 + j] = c[p.i * 3 + j]; }
   for (const p of P) p.m = null;
-  g4N.sets.forEach((s, i) => { for (const m of s){ m.count = cnt[i]; m.visible = cnt[i] > 0; } s[0].instanceMatrix.needsUpdate = true; s[0].instanceColor.needsUpdate = true; });
+  g4N.sets.forEach((s, i) => { for (const m of s){ m.count = cnt[i]; m.visible = cnt[i] > 0; } if (cnt[i]){ const A = s[0].instanceMatrix, C = s[0].instanceColor; A.updateRange.offset = C.updateRange.offset = 0; A.updateRange.count = cnt[i] * 16; C.updateRange.count = cnt[i] * 3; A.needsUpdate = C.needsUpdate = true; } });
 }
 function updateTreeLod(){
   for (const g of chunks.values()){ if (!g.userData.fineList) continue;
@@ -7234,7 +7236,7 @@ function carNear(cam){
   for (const m of S.sets) m.count = 0;
   for (let j = 0; j < n; j++){ const [, o, i, k] = L[j], m = S.sets[k], q = m.count++; CARN_M.fromArray(o.instanceMatrix.array, i * 16).premultiply(o.matrixWorld); m.setMatrixAt(q, CARN_M);
     if (o.instanceColor) m.instanceColor.array.set(o.instanceColor.array.subarray(i * 3, i * 3 + 3), q * 3); }
-  for (const m of S.sets){ m.visible = m.count > 0; if (m.count){ m.instanceMatrix.needsUpdate = true; m.instanceColor.needsUpdate = true; } }
+  for (const m of S.sets) sendUsed(m);
 }
 const CARN_M = new THREE.Matrix4();
 // (V598, ユーザー: タクシーは屋根にサイン) a taxi's roof sign: a lamp box narrowing upward on a black foot, TAXI before and behind; lit after dark
@@ -8252,6 +8254,16 @@ function updateRoadCars(dt){
   }
 }
 let RC = null;
+// (V608 軽量化) the moving cars' sets went to the graphics card whole at every picture, room for 110 cars each (170-215 KB in 16-35 goes among the
+// town's streets, nothing in the woods): only what is in use goes now, a set's colours only when one has changed, and the cars well out of the cab's
+// view are not laid out at all (a car's own shadow at the lowest sun is within the margins)
+const sendUsed = m => { const n = m.count, A = m.instanceMatrix; m.visible = n > 0; if (!n) return; if (window.__NOUSED){ A.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; return; } A.updateRange.offset = 0; A.updateRange.count = n * 16; A.needsUpdate = true;
+  sendIf(m.instanceColor, n); const K = m.geometry.attributes.vKind; if (K && K.isInstancedBufferAttribute) sendIf(K, n); };
+// (what was still waiting to go, the set not having been drawn since, goes with it)
+const sendIf = (C, n) => { if (!C) return; const a = C.array, k = n * C.itemSize; let p = C.__was; if (!p || p.length !== a.length){ C.__was = a.slice(); C.updateRange.count = -1; C.needsUpdate = true; return; }
+  let i = 0; while (i < k && p[i] === a[i]) i++; if (i === k) return; for (; i < k; i++) p[i] = a[i]; const w = C.updateRange.count; C.updateRange.offset = 0; C.updateRange.count = C.__top = w > 0 ? Math.max(w, k) : k; C.needsUpdate = true; };
+const carSeen = { on:false, x:0, z:0, fx:0, fz:1, t:1, set(){ const C = camera.position; camera.getWorldDirection(_g4d); const l = Math.hypot(_g4d.x, _g4d.z) || 1; this.on = view === 'cab' && l > 0.5 && !window.__NOUSED; this.x = C.x; this.z = C.z; this.fx = _g4d.x / l; this.fz = _g4d.z / l; this.t = Math.tan(camera.fov * Math.PI / 360) * camera.aspect * 1.1; },
+  ok(q){ if (!this.on) return true; const dx = q.x - this.x, dz = q.z - this.z, a = dx * this.fx + dz * this.fz; return a > -35 && Math.abs(dx * this.fz - dz * this.fx) < Math.max(0, a) * this.t + 45; } };
 function placeRoadCars(){
   if (!RC){
     // (room for 大通りA's too, scaLanes: 110 cars)
@@ -8270,20 +8282,20 @@ function placeRoadCars(){
   let nh = 0, nt = 0;
   for (const m of RC.sets) m.count = 0;
   V.onLamp = GLOW.night ? (x, y, z, head) => { if (head){ if (nh < 440) hp.setXYZ(nh++, x, y, z); } else if (nt < 440) tp.setXYZ(nt++, x, y, z); } : null;
+  carSeen.set();
   for (const { lane, cars } of roadLanes) for (const c of cars){
     if (Math.abs(c.s - st.s) > ROADCAR_SEE) continue;
-    const q = at(c.s, roadD(c.s) + lane * 3, W);
+    const q = at(c.s, roadD(c.s) + lane * 3, W); if (!carSeen.ok(q)) continue;
     vehicle(V, q.x, -0.17, q.z, -q.h - Math.atan((roadD(c.s + 1) - roadD(c.s - 1)) / 2) + (lane > 0 ? Math.PI : 0), c.type, c.color, c.vs);
   }
   // 大通りA (its road 0.1 m up on the ground, as built: SCR's part)
   for (const { d, dir, cars } of scaLanes) for (const c of cars){
     if (Math.abs(c.s - st.s) > ROADCAR_SEE) continue;
-    const q = at(c.s, d, W);
+    const q = at(c.s, d, W); if (!carSeen.ok(q)) continue;
     vehicle(V, q.x, groundH(c.s, d) + 0.1, q.z, -q.h + (dir < 0 ? Math.PI : 0), c.type, c.color, c.vs);
   }
-  V.shell.geometry.attributes.vKind.needsUpdate = true;
-  for (const m of RC.sets){ m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
-  RC.head.geometry.setDrawRange(0, nh); RC.tail.geometry.setDrawRange(0, nt);
+  for (const m of RC.sets) sendUsed(m);
+  RC.head.geometry.setDrawRange(0, nh); RC.tail.geometry.setDrawRange(0, nt); hp.updateRange.count = nh * 3; tp.updateRange.count = nt * 3;
   hp.needsUpdate = nh > 0; tp.needsUpdate = nt > 0;
 }
 // ---- (V115, ユーザー: 高速道路の車も走らせて) the expressway's traffic, the same way as the 国道's: two lanes each way
@@ -8336,9 +8348,8 @@ function placeHwCars(){
     const q = at(HIGHWAY + e, c.d, W);
     vehicle(V, q.x, y, q.z, -q.h + (dir > 0 ? -1 : 1) * Math.PI / 2, c.type, c.color, c.vs);
   }
-  V.shell.geometry.attributes.vKind.needsUpdate = true;
-  for (const m of HC.sets){ m.visible = m.count > 0; m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; }
-  HC.head.geometry.setDrawRange(0, nh); HC.tail.geometry.setDrawRange(0, nt);
+  for (const m of HC.sets) sendUsed(m);
+  HC.head.geometry.setDrawRange(0, nh); HC.tail.geometry.setDrawRange(0, nt); hp.updateRange.count = nh * 3; tp.updateRange.count = nt * 3;
   hp.needsUpdate = nh > 0; tp.needsUpdate = nt > 0;
 }
 // ---- (ユーザー: 汐見中央の通りにも車を) 大通りA's traffic past 汐見中央 (SCR), the same way: four lanes, two each way,
@@ -19852,7 +19863,7 @@ const foPlM = new Map(), foPl = t => { if (window.__NOFOP || !t.isMeshPhongMater
 const foPlMat = (p, t) => { let q = foPlM.get(p); if (!q){ q = new THREE.MeshPhongMaterial({ color:'#ffffff', specular:t.specular.getHex(), shininess:t.shininess, flatShading:t.flatShading, side:t.side, dithering:t.dithering }); q.shadowSide = t.shadowSide; lampWashMat(q); foPlM.set(p, q); } return q; };
 const foId = m => { const p = foPl(m.material); return m.geometry.id + '/' + (p || m.material.id) + (m.receiveShadow ? 's' : '') + (p || m.instanceColor ? 'c' : ''); }, foV = m => { const t = m.material, v = m.instanceMatrix.version + (m.instanceColor ? m.instanceColor.version * 1e4 : 0); return t.__foS ? v + (t.color.r + t.color.g * 3 + t.color.b * 7) / 16 + (t.emissive.r + t.emissive.g + t.emissive.b) * 1e-3 : v; };
 
-function farOne(){ if (!FO_ON || !PV.ok || !M_TK) return; const C = camera.position; let bad = FO.wx !== W.x || FO.wz !== W.z;
+function farOne(){ if (!FO_ON || !PV.ok || !M_TK) return; const C = camera.position; let bad = FO.wx !== W.x || FO.wz !== W.z || !!FO.more;
   for (const f of FO.in){ const m = f[0]; if (m.count > f[2] || m.geometry !== f[3] || m.material !== f[4] || !m.visible || m.layers.mask !== 1 || !m.parent || f[1].userData.culled){ bad = true; if (window.__FOX) window.__FOX(f); } else if (foV(m) !== f[5]){ bad = true; m.__foN = (m.__foN || 0) + 1; } }
   if (!bad && Math.hypot(C.x - FO.x, C.z - FO.z) < 4 && FO.n === chunkSwapAt + chunks.size) return; FO.x = C.x; FO.z = C.z; FO.n = chunkSwapAt + chunks.size;
   camera.getWorldDirection(_g4d); let fx = _g4d.x, fz = _g4d.z; const fl = Math.hypot(fx, fz) || 1; fx /= fl; fz /= fl; const tan = Math.tan(camera.fov * Math.PI / 360) * camera.aspect, all = FO.all, on = new Set(), N = new Map(); all.length = 0; let out = 0;
@@ -19864,17 +19875,29 @@ function farOne(){ if (!FO_ON || !PV.ok || !M_TK) return; const C = camera.posit
   if (!bad && out < 8) return; if (window.__FOW) window.__FOW(bad, out);
   const shift = FO.wx !== W.x || FO.wz !== W.z; for (const f of FO.in) f[0].__fo = false; FO.in = []; FO.wx = W.x; FO.wz = W.z; FO.k++;
   all.sort((a, b) => a[4].id - b[4].id);   // (V606: of two things in one place the one drawn last is seen: in the set as they were drawn, by material)
-  // (V607) a set that already holds all it should, each thing unchanged, and little besides (what has just gone behind), stays as it is: nothing copied, nothing
-  // sent to the graphics card. All of them were made anew every few metres, in one picture, now and then a slow one
-  const want = new Map(), kept = new Set(); for (const f of all){ const k = foId(f[0]); if (N.get(k)[0] < 2) continue; const w = want.get(k); if (w) w.push(f); else want.set(k, [f]); }
-  for (const [k, S] of FO.sets){ const w = want.get(k), H = S.__foH; let ok = !window.__NOKEEP && !shift && w && H && S.count > 0 && S.count <= 1.4 * N.get(k)[1] + 6; if (ok){ const J = new Map(); for (const h of H) J.set(h[0], h);
-      for (const f of w){ const h = J.get(f[0]); if (!h || h[5] !== f[5] || h[2] < f[2] || h[3] !== f[3] || h[4] !== f[4]){ ok = false; break; } }
-      if (ok) for (const h of H){ const m = h[0]; if (!on.has(h[1]) || h[1].userData.culled || m.count > h[2] || !m.visible || m.__pvH || m.layers.mask !== 1 || !m.parent || m.geometry !== h[3] || m.material !== h[4] || foV(m) !== h[5]){ ok = false; break; } } }
-    if (ok){ kept.add(k); S.__foK = FO.k; for (const h of H){ h[0].__fo = true; FO.in.push(h); } } else { S.count = 0; S.__foH = []; } }
-  for (const f of all){ const [m, , n] = f, k = foId(m), q = N.get(k); if (q[0] < 2 || kept.has(k)) continue; let S = FO.sets.get(k); if (!S || S.instanceMatrix.count < q[1]){ if (S){ scene.remove(S); S.dispose(); } const cap = Math.ceil(q[1] * 1.4) + 8; const p = foPl(m.material); S = new THREE.InstancedMesh(m.geometry, p ? foPlMat(p, m.material) : m.material, cap); if (p || m.instanceColor) S.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); S.count = 0; S.visible = S.frustumCulled = S.castShadow = false; S.receiveShadow = m.receiveShadow; S.renderOrder = 0.5; S.userData.farOne = true; S.__foH = []; scene.add(S); FO.sets.set(k, S); } S.__foK = FO.k;
-    m.updateWorldMatrix(true, false); const w = m.matrixWorld.elements, A = S.instanceMatrix.array, o = S.count; A.set(m.instanceMatrix.array.subarray(0, n * 16), o * 16); for (let i = 0; i < n; i++){ const t = (o + i) * 16; A[t + 12] += w[12]; A[t + 13] += w[13]; A[t + 14] += w[14]; }
-    if (S.instanceColor){ const B = S.instanceColor.array, a = m.instanceColor && m.instanceColor.array, c = m.material.color; if (S.material === m.material) B.set(a.subarray(0, n * 3), o * 3); else for (let i = 0; i < n; i++){ const j = i * 3, t = (o + i) * 3; B[t] = a ? c.r * a[j] : c.r; B[t + 1] = a ? c.g * a[j + 1] : c.g; B[t + 2] = a ? c.b * a[j + 2] : c.b; } } S.count = o + n; m.__fo = true; FO.in.push(f); S.__foH.push(f); }
-  for (const [k, S] of FO.sets) if (S.count){ if (!kept.has(k)) for (const t of [S.instanceMatrix, S.instanceColor]) if (t){ t.updateRange.offset = 0; t.updateRange.count = S.count * t.itemSize; t.needsUpdate = true; } } else if (FO.k - (S.__foK || 0) > 60){ scene.remove(S); S.dispose(); FO.sets.delete(k); } }
+  // (V608) a set is mended, not made anew: what has gone from it (another shape nearer by, hidden, its chunk away) is shrunk to nothing where it stands, what is new to it,
+  // or more of a thing, written after its end, and only that stretch sent to the graphics card. Before, one thing's change sent all the set's thousands again (up to 1 MB in one
+  // picture, every few metres by the 国道 and in the woods). Both at once would send all between: the new wait for the next picture, drawn by themselves till then. What
+  // has only gone behind stays. Anew only when too much of it is empty or behind, or it is full (at most one such a picture, unless something is wrong in it)
+  const want = new Map(); for (const f of all){ const k = foId(f[0]); if (N.get(k)[0] < 2) continue; const w = want.get(k); if (w) w.push(f); else want.set(k, [f]); }
+  const send = (S, a, b) => { for (const t of [S.instanceMatrix, S.instanceColor]) if (t){ const z = t.itemSize, u = t.updateRange, p = u.count > 0; const lo = p ? Math.min(u.offset, a * z) : a * z, hi = p ? Math.max(u.offset + u.count, b * z) : b * z; u.offset = lo; u.count = hi - lo; t.needsUpdate = true; } };
+  const add = (S, f, i0, n) => { const m = f[0], q = n - i0, o = S.count; m.updateWorldMatrix(true, false); const w = m.matrixWorld.elements, A = S.instanceMatrix.array; A.set(m.instanceMatrix.array.subarray(i0 * 16, n * 16), o * 16); for (let i = 0; i < q; i++){ const t = (o + i) * 16; A[t + 12] += w[12]; A[t + 13] += w[13]; A[t + 14] += w[14]; }
+    if (S.instanceColor){ const B = S.instanceColor.array, a = m.instanceColor && m.instanceColor.array, c = m.material.color; if (S.material === m.material) B.set(a.subarray(i0 * 3, n * 3), o * 3); else for (let i = 0; i < q; i++){ const j = (i0 + i) * 3, t = (o + i) * 3; B[t] = a ? c.r * a[j] : c.r; B[t + 1] = a ? c.g * a[j + 1] : c.g; B[t + 2] = a ? c.b * a[j + 2] : c.b; } }
+    S.count = o + q; if (f[6]) f[6].push(o, q); else f[6] = [o, q]; f[2] = n; };
+  let made = 0; FO.more = false;
+  for (const [k, S] of FO.sets) if (!want.has(k)){ S.count = 0; S.__foH = []; S.__foE = 0; }
+  for (const [k, w] of want){ let S = FO.sets.get(k); const need = N.get(k)[1], p = foPl(w[0][4]);
+    if (S && S.count && !shift && !window.__NOKEEP){ const H = S.__foH, J = new Map(), kill = [], keep = []; for (const h of H){ const m = h[0]; if (on.has(h[1]) && !h[1].userData.culled && m.visible && !m.__pvH && m.layers.mask === 1 && m.parent && m.geometry === h[3] && m.material === h[4] && foV(m) === h[5]){ keep.push(h); J.set(m, h); } else kill.push(h); }
+      const more = []; let plus = 0; for (const f of w){ const h = J.get(f[0]); if (!h){ more.push(f); plus += f[2]; } else if (h[2] < f[2]){ more.push(f); plus += f[2] - h[2]; } }
+      let gone = S.__foE || 0; for (const h of kill) for (let i = 1; i < h[6].length; i += 2) gone += h[6][i];
+      const back = more.length && p && Math.min(...more.map(f => f[4].id)) < S.__foTop, full = S.count + plus > S.instanceMatrix.count, loose = S.count + plus > 1.7 * need + 40;
+      if (!back && !(full && more.length) && !(loose && !made)){
+        if (kill.length){ let lo = 1e9, hi = 0; const A = S.instanceMatrix.array; for (const h of kill) for (let i = 0; i < h[6].length; i += 2){ const a = h[6][i], b = a + h[6][i + 1]; A.fill(0, a * 16, b * 16); lo = Math.min(lo, a); hi = Math.max(hi, b); } S.__foE = gone; if (hi > lo) send(S, lo, hi); if (more.length) FO.more = true; }
+        else if (more.length){ const o = S.count; for (const f of more){ const h = J.get(f[0]); if (h) add(S, h, h[2], f[2]); else { const n = f[2]; add(S, f, 0, n); keep.push(f); if (f[4].id > S.__foTop) S.__foTop = f[4].id; } } send(S, o, S.count); }
+        S.__foH = keep; S.__foK = FO.k; for (const h of keep){ h[0].__fo = true; FO.in.push(h); } continue; } }
+    if (!S || S.instanceMatrix.count < need){ if (S){ scene.remove(S); S.dispose(); } const m = w[0][0], cap = Math.ceil(need * 1.7) + 40; S = new THREE.InstancedMesh(m.geometry, p ? foPlMat(p, m.material) : m.material, cap); if (p || m.instanceColor) S.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(cap * 3), 3); S.visible = S.frustumCulled = S.castShadow = false; S.receiveShadow = m.receiveShadow; S.renderOrder = 0.5; S.userData.farOne = true; scene.add(S); FO.sets.set(k, S); }
+    made++; S.count = 0; S.__foE = 0; S.__foK = FO.k; S.__foH = w; S.__foTop = w[w.length - 1][4].id; for (const f of w){ const n = f[2]; add(S, f, 0, n); f[0].__fo = true; FO.in.push(f); } send(S, 0, S.count); }
+  for (const [k, S] of FO.sets) if (!S.count && FO.k - (S.__foK || 0) > 60){ scene.remove(S); S.dispose(); FO.sets.delete(k); } }
 // (V603, ユーザー: 高架・ビル区間が重い) the buildings' walls take the most work a pixel, and a set's were drawn in the order they were
 // built, one behind first and one before it over that: each set of a chunk put in order once, the nearest to the end the train comes in by first.
 // Not the sets thinned from their end, nor any that shares its lists with another. Those cut behind the train (back) lay far ones first for that: the
@@ -22886,6 +22909,25 @@ const sound = (() => {
     [2, [[520, -60], [569, -35], [638, -22], [672, -14], [705, -15], [737, -27], [769, -60]]]];
   const startTone = (T, hz) => { if (hz <= T[0][0]) return T[0][1]; for (let i = 1; i < T.length; i++) if (hz <= T[i][0]) return T[i - 1][1] + (T[i][1] - T[i - 1][1]) * (hz - T[i - 1][0]) / (T[i][0] - T[i - 1][0]); return T[T.length - 1][1]; };
   const startOsc = [];   // [oscillator, gain, tone] for each of START_TONES
+  // (V608, ユーザー: 録音に確かに含まれる走行音を、雑音を除いて) The running sound below 54-68 km/h, from measuring and not by ear: over twelve starts and
+  // stops of the 71 minute recording, and its higher speeds on the same scale, each multiple of the motors' turning, how far it stands over the
+  // air right beside it (so what is steady while the train stands, and the hiss, never counts), its median over the scenes: under power (P), coasting (C)
+  // and on the brake (B), in dB, by km/h; straight between. What it shows: the gears' mesh (15, with 13, 14, 16 and 17 about it, which roughen it) leads,
+  // and stands highest where it passes some 130 Hz (15 km/h) and 300 Hz (35), the body's own tones; it is gone the moment the current is cut, and
+  // coasting only the 4th and the 90th are left. LOW_0: the recording's dB that is 0 dB in MOTOR_TABLES (alike from 66 to 90 km/h). To go back to
+  // the start sound of V362 and the high speeds' tables used all the way down: LOW_ON = false
+  const LOW_ON = !window.__NOLOW, LOW_0 = 49, LOW_UP = [54, 68], LOW_BASS = -4.5, LOW_TOP = -3, LOW_SWAY = [0.5, 0.707], LOW_R = 15, lowOsc = [];   // (LOW_SWAY: the swaying part of each wave, the steady one)
+  const LOW = { P:{ 4:[18,46,30,49,36,53,42,50,51,43,57,43,69,51], 8:[15,37,18,39,21,39,25,30,33,29,48,24,54,29,69,33], 13:[27,26,39,33,51,33,69,33], 15:[6,40,9,43,12,47,15,51,18,49,21,38,24,36,30,38,33,46,36,47,39,39,45,38,51,33,57,31,69,39], 17:[9,30,15,29,21,24,33,28,42,29,51,26,69,28],
+      23:[21,20,33,22,45,25,51,32,57,33,66,43,69,48], 24:[33,16,42,26,54,37,69,35], 27:[45,16,54,27,69,35], 30:[9,30,15,29,18,36,21,29,27,25,33,36,36,27,39,30,51,26,69,32], 45:[6,28,9,34,12,40,15,40,18,32,21,29,24,33,27,34,30,27,33,21,42,21,51,24,69,28], 46:[24,10,36,18,51,25,69,31],
+      60:[6,15,12,23,33,20,45,18,69,14], 90:[9,21,12,31,18,32,21,28,27,31,30,29,33,23,39,16,54,13,69,10], 120:[12,22,15,22,24,13,33,8,45,4], 180:[6,20,9,28,15,33,18,28,21,25,24,23,27,18,30,15,33,7,39,0], 270:[9,23,15,18,18,14,24,9,33,4,39,-6], 360:[9,17,12,21,15,18,21,8,27,6,36,-6] },
+    C:{ 4:[18,42,24,45,33,49,39,53,42,52,54,43,60,49,66,47], 8:[24,28,33,34,37,28,48,28,54,32,66,33], 13:[33,20,39,32,63,28], 15:[24,14,33,28,36,22,39,33,42,22,54,34,57,29,60,25,66,38], 16:[48,20,54,30,60,28], 19:[39,18,54,27,66,30], 23:[24,10,42,14,54,35,57,32,60,37,69,41], 27:[42,14,54,22,60,28], 30:[24,28,33,22,39,31,54,22], 45:[42,24,54,28], 46:[33,20,54,32,66,34], 90:[18,30,24,34,33,27,42,23,54,15,66,10], 180:[24,18,33,10,42,6,54,-6], 360:[24,8,33,9,42,-6] },
+    B:{ 4:[24,44,30,47,36,54,42,53,51,50,54,43,57,43,66,50], 8:[15,44,18,45,21,36,27,29,33,36,38,28,45,32,57,36,66,34], 12:[36,18,45,27,51,33,66,28], 13:[21,33,30,32,39,37,42,33,51,41,54,34,66,39], 15:[6,34,9,38,12,42,15,48,18,45,21,35,24,36,27,40,30,41,33,49,36,50,39,45,42,47,48,42,51,46,57,47,63,38,69,40], 17:[9,30,15,31,21,31,30,38,33,33,39,38,48,42,54,39,60,35,66,32], 19:[21,26,36,28,48,31,60,35,66,27],
+      23:[21,18,39,30,45,32,48,41,51,37,60,38,66,43], 27:[42,16,51,27,60,33,66,28], 30:[12,24,15,29,18,34,24,35,30,36,36,37,45,41,48,38,57,34,60,40,66,31], 45:[9,30,12,31,15,35,18,27,24,22,30,30,45,30,54,28,60,36,66,28], 46:[24,10,36,16,51,31,66,33], 60:[18,18,30,23,45,30,51,25,63,20], 90:[9,22,18,31,21,28,27,27,36,24,48,15,66,8], 120:[15,22,18,23,24,17,36,12,48,0],
+      180:[9,22,12,23,15,29,18,25,21,23,24,16,27,8,36,3,48,-6], 270:[9,19,15,16,18,12,24,5,33,-6], 360:[9,11,12,10,18,4,24,0,33,-10] } };
+  // (LOW_AIR: the rush of air that grows with the turning, 250 Hz to 1.1-1.9 kHz, held 6 dB under the measured; steady, made anew, nothing of the recording's hiss)
+  const LOW_AIR = [2, 0, 6, 4, 12, 8, 24, 11, 45, 13, 54, 16, 60, 17], LOW_AIR_DB = 26 - 6;
+  const lowAt = (T, v) => { if (!T) return -99; const n = T.length; if (v <= T[0]) return Math.max(-99, T[1] - 3 * (T[0] - v)); if (v >= T[n - 2]) return T[n - 1] - (v - T[n - 2]) * (T[n - 1] < 0 ? 3 : 0); let i = 2; while (T[i] < v) i += 2; return T[i - 1] + (T[i + 1] - T[i - 1]) * (v - T[i - 2]) / (T[i] - T[i - 2]); };
+  let lowK = 1, lowBus = null, lowAirG = null, lowAirF = null;
   const motor = { rps:0, load:0, coast:0 };
   // ATS: the alarm bell rings while it acts (ATS_RATE strokes a second); a "ting" when it lets go in the same run
   let atsBuf, tingBuf, atsWas = false, atsSt = null, lastAtsT = -1;
@@ -23019,7 +23061,7 @@ const sound = (() => {
   function init(){
     if (ctx) return;
     // (made afresh after a dead one: the lists of its voices start empty)
-    for (const m in motorOsc) motorOsc[m].length = 0; startOsc.length = 0; oth.length = 0;
+    for (const m in motorOsc) motorOsc[m].length = 0; startOsc.length = 0; lowOsc.length = 0; oth.length = 0;
     try {
       ctx = new (window.AudioContext || window.webkitAudioContext)();
       // (the running sound on its own way out, run: gently compressed and brought up (RUN_UP), so that it is near full
@@ -23083,8 +23125,22 @@ const sound = (() => {
         // the start sound: a plain oscillator for each of START_TONES, past the 120 Hz cut (the 1/3 tone lies under it
         // at low speed, and the chosen sound has it there)
         const bus = ctx.createGain(); bus.gain.value = 1; bus.connect(lp);
-        START_TONES.forEach((t, j) => { const o = ctx.createOscillator(); o.frequency.value = 500;
+        if (!LOW_ON) START_TONES.forEach((t, j) => { const o = ctx.createOscillator(); o.frequency.value = 500;
           const g = ctx.createGain(); g.gain.value = 0; o.connect(g); g.connect(bus); o.start(); startOsc.push([o, g, j]); });
+      }
+      if (LOW_ON){
+        // (V608) one tone a multiple, but never even: in the recording each swells and sinks by some 4-6 dB about seven times a second (many gears and motors, not quite
+        // alike, over one another; plain tones here did so by 2, and sounded made). So each is a steady part and a slowly swaying one (LOW_SWAY), worked out once into a loop
+        // of LOW_T s as at LOW_R turns a second, without a seam, and played at the pace of the turning: nothing to work out while running but its pace and loudness
+        lowK = k; const bus = ctx.createGain(); bus.gain.value = 1; lowBus = { bus, lp, hp, on:false, off:0, hi:true, hiOff:0 };
+        const rn = (s => () => (s = s * 16807 % 2147483647) / 2147483647)(71), LOW_T = 4;
+        for (const m of [...new Set([...Object.keys(LOW.P), ...Object.keys(LOW.C), ...Object.keys(LOW.B)])].map(Number)){
+          const sr = m < 40 ? 8000 : m < 100 ? 16000 : 32000, N = sr * LOW_T, b = ctx.createBuffer(1, N, sr), d = b.getChannelData(0), M = 200, V = [0, 1].map(() => { const W = [], q = new Float32Array(M + 1); let e = 0;
+            for (let h = 1; h <= 44; h++){ const a = Math.exp(-((h / LOW_T / 6.5) ** 2)) * Math.sqrt(-2 * Math.log(rn() + 1e-9)); e += a * a / 2; W.push([h, a, rn() * 6.2832]); }
+            for (let i = 0; i < M; i++){ let y = 0; for (const [h, a, p] of W) y += a * Math.sin(6.2831853 * h * i / M + p); q[i] = y / Math.sqrt(e) * LOW_SWAY[0] * (m < 13 ? 0.6 : 1); } q[M] = q[0]; return q; });
+          const w = 6.283185307179586 * m * LOW_R / sr, cw = Math.cos(w), sw = Math.sin(w), S = N / M; let c = 1, s = 0;
+          for (let j = 0; j < M; j++){ const a0 = V[0][j] + LOW_SWAY[1], b0 = V[1][j], da = (V[0][j + 1] - V[0][j]) / S, db = (V[1][j + 1] - V[1][j]) / S; for (let i = 0; i < S; i++){ d[j * S + i] = (a0 + da * i) * s + (b0 + db * i) * c; const t = c * cw - s * sw; s = s * cw + c * sw; c = t; } }
+          const o = ctx.createBufferSource(), g = ctx.createGain(); o.buffer = b; o.loop = true; g.gain.value = 0; o.connect(g); g.connect(bus); o.start(); for (const p of [g.gain, o.playbackRate]) try { p.automationRate = "k-rate"; } catch (e) {} lowOsc.push([o, g, m]); }
       }
       const len = ctx.sampleRate * 2, buf = ctx.createBuffer(1, len, ctx.sampleRate), ch = buf.getChannelData(0);
       for (let i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
@@ -23092,6 +23148,7 @@ const sound = (() => {
       // the running noise: only a low rumble (steeply cut above, no hiss let through)
       const llp = ctx.createBiquadFilter(); llp.type = 'lowpass'; llp.frequency.value = 250;
       const llp2 = ctx.createBiquadFilter(); llp2.type = 'lowpass'; llp2.frequency.value = 250;
+      if (LOW_ON){ const h = ctx.createBiquadFilter(); h.type = 'highpass'; h.frequency.value = 250; h.Q.value = 0.7; lowAirF = ctx.createBiquadFilter(); lowAirF.type = 'lowpass'; lowAirF.frequency.value = 1200; lowAirF.Q.value = 0.5; lowAirG = ctx.createGain(); lowAirG.gain.value = 0; noise.connect(h); h.connect(lowAirF); lowAirF.connect(lowAirG); lowAirG.connect(run); }
       rollLoG = ctx.createGain(); rollLoG.gain.value = 0; noise.connect(llp); llp.connect(llp2); llp2.connect(rollLoG); rollLoG.connect(run); noise.start();      // the other trains' sets (see oth): each a motor oscillator a mode (its table nearest 84 km/h), its knocks, and
       // the air it drives
       oth.length = 0;
@@ -23244,8 +23301,16 @@ const sound = (() => {
     // (slipping, the current cut back: the motors' tone as much quieter, SLIP)
     const slipK = st.slip && st.slip.kind === 'pow' ? 0.35 + 0.65 * (st.slip.k ?? 1) : 1;
     // (V362, ユーザー: 起動直後は低音が聞こえない) under power they come up only over 20-45 km/h, after the start sound
-    const lw = pw ? smooth(20, 45, v) * (0.85 + 0.03 * n) * slipK : br ? smooth(6, 14, v) : 0;
-    motor.load = live ? MOTOR_V * lw : 0; motor.coast = live ? MOTOR_V * (1 - Math.min(1, lw)) * smooth(15, 55, v) : 0;
+    // (V608: these from LOW_UP on; below, the measured tones)
+    const hiK = LOW_ON ? smooth(LOW_UP[0], LOW_UP[1], v) : 1, lw = pw ? smooth(20, 45, v) * (0.85 + 0.03 * n) * slipK : br ? smooth(6, 14, v) : 0;
+    motor.load = live ? MOTOR_V * lw * hiK : 0; motor.coast = live ? MOTOR_V * (1 - Math.min(1, lw)) * smooth(15, 55, v) * hiK : 0;
+    if (LOW_ON && lowAirG){ const loK = live ? Math.sqrt(1 - hiK * hiK) : 0, on = pw ? (0.85 + 0.03 * n) * slipK * smooth(0.8, 4, v) : br ? smooth(4, 9, v) : smooth(10, 22, v), T = LOW[pw ? 'P' : br ? 'B' : 'C'], vv = Math.max(0, v);
+      // (what gives nothing at this speed is taken off the way out, so that the phone need not work it out)
+      { const B = lowBus, L = loK > 0, H = hiK > 0; if (L){ B.off = 0; if (!B.on){ B.on = true; B.bus.connect(B.lp); } } else if (B.on && (B.off = B.off || now) < now - 1.5){ B.on = false; B.bus.disconnect(); }
+        if (H){ B.hiOff = 0; if (!B.hi){ B.hi = true; motorG.connect(B.hp); } } else if (B.hi && (B.hiOff = B.hiOff || now) < now - 1.5){ B.hi = false; motorG.disconnect(); } }
+      if (loK > 0 || lowBus.on) for (const [o, g, m] of lowOsc){ const f = m * motor.rps; o.playbackRate.setTargetAtTime(Math.max(0.02, motor.rps / LOW_R), now, 0.05);
+        const d = lowAt(T[m], vv) - LOW_0 + (f < 130 && m < 9 ? LOW_BASS : 0) + (m >= 90 ? LOW_TOP : 0); g.gain.setTargetAtTime(d < -70 || f > 9000 || loK <= 0 ? 0 : MOTOR_V * lowK * loK * on * Math.pow(10, d / 20), now, pw || br ? 0.08 : 0.12); }
+      { const f = 1050 + 70 * Math.round(Math.min(60, vv) / 5); if (lowAirF.frequency.value !== f) lowAirF.frequency.value = f; } lowAirG.gain.setTargetAtTime(live && v > 1 ? MOTOR_V * lowK * Math.pow(10, (lowAt(LOW_AIR, vv) - LOW_0 + LOW_AIR_DB) / 20) * 4.8 * smooth(1, 8, v) * (1 - smooth(58, 74, v)) : 0, now, 0.15); }
     for (const m in MOTOR_TABLES){
       const T = MOTOR_TABLES[m], i = T.findIndex(([s]) => s > v), w = T.map(() => 0);
       if (i < 0) w[T.length - 1] = 1;
@@ -23256,7 +23321,7 @@ const sound = (() => {
     }
     const fade = Math.exp(-Math.max(0, v - START_DECAY[0]) / START_DECAY[1]);
     const [[, , [sa, sb, sc, sd], sx]] = START_LINES, lineHz = START_HZ * v;
-    const lineG = live && pw ? START_V * sx * smooth(sa, sb, v) * fade * (1 - smooth(sc, sd, v)) : 0;
+    const lineG = live && pw && !LOW_ON ? START_V * sx * smooth(sa, sb, v) * fade * (1 - smooth(sc, sd, v)) : 0;
     for (const [o, g, j] of startOsc){ const [r, T] = START_TONES[j];
       o.frequency.setTargetAtTime(Math.max(1, lineHz * r), now, 0.05); g.gain.setTargetAtTime(lineG * Math.pow(10, startTone(T, lineHz) / 20), now, 0.15); }
     const rv = live && v > 0.3 ? Math.pow(Math.min(1, v / 50), 0.7) * (0.85 + 0.15 * Math.min(1, v / 100)) : 0;
