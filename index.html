@@ -254,10 +254,55 @@ details.jank table{margin-top:8px}
   .pad .stack{gap:5px}
   .pad .side button,.pad .stack button{font-size:14px;cursor:pointer}
   .pad .side button{font-size:13px}
+  /* (V633, ユーザー: 操作パネルは縦に今の1.5〜2倍) --u: the panel's own unit, by the window's height and width */
+  :root{--u:clamp(1px,min(.21vh,.14vw),1.75px)}
+  #console{right:calc(150 * var(--u) + 28px);padding:calc(6 * var(--u)) 16px calc(6 * var(--u)) 18px;grid-template-columns:auto minmax(0,1fr) minmax(calc(160 * var(--u)),calc(190 * var(--u)));gap:calc(5 * var(--u)) calc(9 * var(--u))}
+  #speedo{width:calc(106 * var(--u));height:calc(106 * var(--u))}
+  .notch{gap:calc(2 * var(--u))}
+  .notch div{padding:calc(3.5 * var(--u)) 0;font-size:calc(10 * var(--u))}
+  .right{gap:calc(6 * var(--u))}
+  .lamps{gap:calc(3 * var(--u))}
+  .lamp{font-size:calc(9 * var(--u));padding:calc(1.5 * var(--u)) calc(7 * var(--u))}
+  .led{padding:calc(4 * var(--u)) calc(11 * var(--u));gap:calc(3 * var(--u))}
+  .led .l1{font-size:calc(11.5 * var(--u))}
+  .led .l2{font-size:calc(21 * var(--u))}
+  .led .l2 small{font-size:calc(11 * var(--u))}
+  .led .l3{right:calc(10 * var(--u));bottom:calc(7 * var(--u));font-size:calc(10.5 * var(--u))}
+  .led-btns{right:calc(7 * var(--u));top:calc(6 * var(--u));gap:calc(5 * var(--u))}
+  .led-btns button{font-size:calc(10 * var(--u));padding:calc(5 * var(--u)) calc(10 * var(--u))}
+  .led:has(.led-btns button:not([hidden])) .l1{padding-right:calc(88 * var(--u))}
+  .led:has(.led-btns button:not([hidden]) ~ button:not([hidden])) .l1{padding-right:calc(170 * var(--u))}
+  .cue{right:calc(8 * var(--u));font-size:calc(14 * var(--u));padding:calc(5 * var(--u)) calc(10 * var(--u))}
+  .led:has(.cue:not([hidden])) .l1,.led:has(.cue:not([hidden])) .l2{padding-right:calc(112 * var(--u))}
+  #console #limitPlate{padding:calc(5 * var(--u)) calc(10 * var(--u));gap:calc(8 * var(--u))}
+  #console #limitPlate .lbl{font-size:calc(10 * var(--u))}
+  #console #limitPlate .limit-num{font-size:calc(27 * var(--u))}
+  #console #limitPlate .limit-unit{font-size:calc(9.5 * var(--u))}
+  #console #limitPlate .sub-line{font-size:calc(11.5 * var(--u))}
+  #console #limitPlate .lim-foot{font-size:calc(10 * var(--u))}
+  .pad{width:calc(150 * var(--u));padding:calc(6 * var(--u)) 0;gap:calc(5 * var(--u))}
+  .pad .side{flex:0 0 calc(48 * var(--u));gap:calc(4 * var(--u))}
+  .pad .stack{gap:calc(4 * var(--u))}
+  .pad .stack button{font-size:calc(12 * var(--u))}
+  .pad .side button{font-size:calc(10.5 * var(--u))}
   .card{padding:24px;gap:18px}
   .card h1{font-size:40px}
   .seg label{padding:8px 16px;font-size:14px}
   .card p.sub{font-size:inherit;line-height:1.6}
+}
+@media (orientation:landscape) and (min-width:900px) and (max-width:1199px) and (min-height:521px){
+  #console{grid-template-columns:auto minmax(0,1fr) calc(135 * var(--u))}
+  .led .l1{font-size:calc(9.5 * var(--u))}
+  .led .l3{display:none}
+  .led-btns button{font-size:calc(8.5 * var(--u));padding:calc(4 * var(--u)) calc(6 * var(--u))}
+  .led{justify-content:flex-end}
+  .led:has(.led-btns button:not([hidden])) .l1,.led:has(.led-btns button:not([hidden]) ~ button:not([hidden])) .l1{padding-right:0}
+  .cue{font-size:calc(12 * var(--u));max-width:5.6em;word-break:keep-all}
+  .led:has(.cue:not([hidden])) .l1,.led:has(.cue:not([hidden])) .l2{padding-right:calc(78 * var(--u))}
+  #console #limitPlate{padding:calc(5 * var(--u)) calc(8 * var(--u))}
+  #console #limitPlate .lbl{font-size:calc(9 * var(--u))}
+  #console #limitPlate .limit-num{font-size:calc(23 * var(--u))}
+  #console #limitPlate .sub-line{font-size:calc(10 * var(--u))}
 }
 /* a narrower phone held sideways: the speedometer and the limit plate a little smaller, the LED box's lines whole */
 @media (orientation:landscape) and (max-height:520px) and (max-width:760px){
