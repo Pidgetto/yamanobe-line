@@ -16710,7 +16710,7 @@ function* buildLandmarks(g, s0, s1, o){
       // finished ceiling (metal strips along the line) at LOWC, over the passage and its gates a board ceiling half way (SCB.pass), over the tracks the
       // structure left bare, the highest, for the wires: the slab, its ribs every 6 m (between the wires' hangers), a cable tray. The platforms' ceiling
       // shows the tracks a slim edge only, the dark wall over it set back; where the heights meet, a wall down — at the passage and at the opening
-      const PC = R0 + SCB.pass, SB = 0.6, EH = 0.46, WT = 0.15;
+      const PC = R0 + SCB.pass, SB = 0.6, EH = 0.46, WT = 0.15, BW = 0.8;
       const tile = (key, tw, th, len, W, H, paint) => { if (_basicPanels.has(key)) return _basicPanels.get(key); const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'); x.save(); x.scale(W / tw, H / th); paint(x, tw, th, mulberry32(key.length * 77 + W)); x.restore();
         const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.repeat.x = len / tw; t.anisotropy = 8; const m = new THREE.MeshBasicMaterial({ map:t, side:THREE.DoubleSide }); _basicPanels.set(key, m); return m; };
       for (let i = 0; i < 2; i++){ const e = new THREE.Mesh(G.plane, HALL_KEEP); e.visible = false; g.add(e); }   // (two places kept in the list the unseen-things table counts by; what is new is extra)
@@ -16729,10 +16729,12 @@ function* buildLandmarks(g, s0, s1, o){
         for (let k = 0; k < 1500; k++){ x.fillStyle = 'rgba(70,72,70,0.16)'; x.fillRect(R() * w, R() * h, 0.012, 0.012); }
         for (const d of [-3.0, LOOP_GAP + 3.0]){ const v = WR - d, gr = x.createLinearGradient(0, v - 1.6, 0, v + 1.6); gr.addColorStop(0, 'rgba(255,255,246,0)'); gr.addColorStop(0.5, 'rgba(255,255,246,0.22)'); gr.addColorStop(1, 'rgba(255,255,246,0)'); x.fillStyle = gr; x.fillRect(0, v - 1.6, w, 3.2); }
         x.fillStyle = '#7d817f'; for (let i = 0; i < 2; i++) x.fillRect(i * 1.2, 0, 0.016, h); for (let j = 0; j < nY; j++) x.fillRect(0, j * dy, w, 0.018); });
-      // over the tracks: the bare slab, its boards' joints
-      const slab = tile('scSlab', 3.6, PE_R - PE_L + 2 * SB, S1 - A, 512, 1024, (x, w, h, R) => { x.fillStyle = '#5d6265'; x.fillRect(0, 0, w, h);
-        for (let i = 0; i < 2; i++) for (let y = 0; y < h; y += 0.9){ const t = R(); x.fillStyle = t < 0.5 ? `rgba(30,33,36,${(t * 0.16).toFixed(3)})` : `rgba(220,222,216,${((t - 0.5) * 0.1).toFixed(3)})`; x.fillRect(i * 1.8, y, 1.8, 0.9); }
-        x.fillStyle = 'rgba(28,31,34,0.5)'; for (const u of [0, 1.8]) x.fillRect(u, 0, 0.014, h); for (let y = 0; y < h; y += 0.9) x.fillRect(0, y, w, 0.014); });
+      // over the tracks (V637, ユーザー: 線路部分の天井はそういうタイルではない — 小田急町田: one dark matt face with no joints; 丸ノ内線後楽園: plain, only the beams across):
+      // no joints nor patches, a fine even grain; a picture is 6 m, from beam to beam, a little darker in the corners by them and by the walls
+      const slab = tile('scSlab', 6, PE_R - PE_L + 2 * SB, S1 - A, 1024, 1024, (x, w, h, R) => { x.fillStyle = '#54585a'; x.fillRect(0, 0, w, h);
+        for (let k = 0; k < 9000; k++){ x.fillStyle = k % 2 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.05)'; x.fillRect(R() * w, R() * h, 0.02, 0.02); }
+        for (const [a, b] of [[3 - BW / 2, 3 - BW / 2 - 1.1], [3 + BW / 2, 3 + BW / 2 + 1.1]]){ const gr = x.createLinearGradient(a, 0, b, 0); gr.addColorStop(0, 'rgba(12,14,16,0.34)'); gr.addColorStop(0.35, 'rgba(12,14,16,0.14)'); gr.addColorStop(1, 'rgba(12,14,16,0)'); x.fillStyle = gr; x.fillRect(Math.min(a, b), 0, 1.1, h); }
+        for (const [a, b] of [[0, 1.3], [h, h - 1.3]]){ const gr = x.createLinearGradient(0, a, 0, b); gr.addColorStop(0, 'rgba(12,14,16,0.3)'); gr.addColorStop(1, 'rgba(12,14,16,0)'); x.fillStyle = gr; x.fillRect(0, Math.min(a, b), w, 1.3); } });
       ceilAt(pas, S0 + 3, A - WT, WL, WR, PC);
       ceilAt(slab, A, S1, PE_L - SB, PE_R + SB, HC - 0.1);
       ceilAt(low, A - WT, S1, WL, PE_L, LOWC); ceilAt(low, A - WT, S1, WR, PE_R, LOWC);   // (the other way round: the top of the picture at the track)
@@ -16750,7 +16752,7 @@ function* buildLandmarks(g, s0, s1, o){
       for (const [a, b] of [[WL, PE_L], [PE_R, WR]]){ slabBox(A - WT, A, a, b, LF, PC, '#8f9493', '#6f7476'); slabBox(S1 - WT, S1 - 0.01, a, b, LF, HC, '#8f9493', '#6f7476'); }
       slabBox(A - WT, A, PE_L, PE_R, PC - 0.05, HC, '#8f9493', '#6f7476'); for (const [a, b] of [[PE_L - SB, PE_L], [PE_R, PE_R + SB]]) slabBox(A - WT, A, a, b, PC, HC, '#8f9493', '#6f7476');
       for (const [e, k] of [[PE_L, -1], [PE_R, 1]]){ quad([[A, e + k * SB, LOWC + EH], [S1, e + k * SB, LOWC + EH], [S1, e + k * SB, HC], [A, e + k * SB, HC]], '#4b5154'); quad([[A, e, LOWC + EH], [S1, e, LOWC + EH], [S1, e + k * SB, LOWC + EH], [A, e + k * SB, LOWC + EH]], '#3c4144'); }
-      for (let s = A + 3; s < S1 - 1; s += 6) slabBox(s - 0.18, s + 0.18, PE_L - SB, PE_R + SB, HC - 0.36, HC - 0.1, '#54595c', '#666b6d');
+      for (let s = A + 3; s < S1 - 1; s += 6) slabBox(s - BW / 2, s + BW / 2, PE_L - SB, PE_R + SB, HC - 0.4, HC - 0.1, '#3f4345', '#5a5e60');
       slabBox(A, S1 - WT, DM - 0.18, DM + 0.18, HC - 0.48, HC - 0.38, '#6d7274', '#4a4f52');
       { const ge = new THREE.BufferGeometry(); ge.setAttribute('position', new THREE.Float32BufferAttribute(VP, 3)); ge.setAttribute('color', new THREE.Float32BufferAttribute(VC, 3)); ge.setIndex(VI); ge.computeVertexNormals(); g.add(new THREE.Mesh(ge, HALL_VC)); }
       for (const m of g.children.slice(n0)) m.userData.extra = m.userData.noCast = true; }
