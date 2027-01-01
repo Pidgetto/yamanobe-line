@@ -11540,7 +11540,9 @@ function buildPlots(g, s0, s1, o, HS, PADS, blockedAt){
       const t = 0.9 + 0.13 * H1(h, 7), w = 0.03 * (H1(h, 8) - 0.5); { const b = h.k === 1 || h.k === 2 ? 1.28 : 1.06; h.t = [(t + w) * b, t * b, (t - w) * b]; } h.w0 = h.fs === 1 || Array.from({ length:60 }, (_, i) => 5.5 + i * 0.5).some(d => d < h.n && road(h.s, d)) ? h.n - 0.95 : Math.min(Math.max(PW_LINE, h.n - 2.2), h.n - 0.4); h.w1 = h.fs === -1 ? h.f + 0.8 : h.f + 0.45; });
     // (the plot's ends drawn in where a street across lies on them)
     { const on = (h, x) => [h.w0, h.n, (h.n + h.f) / 2, h.f, h.w1].some(d => road(x, d)); for (const h of Q){ const at3 = d => [h.a, h.s, h.b].some(s => road(s, d)); while (h.w0 < h.n - 0.25 && at3(h.w0 - 0.1)) h.w0 += 0.1; while (h.w1 > h.f + 0.25 && at3(h.w1 + 0.1)) h.w1 -= 0.1; if (!h.L) while (h.pa < h.a - 0.35 && on(h, h.pa - 0.15)) h.pa += 0.15; if (!h.R) while (h.pb > h.b + 0.35 && on(h, h.pb + 0.15)) h.pb -= 0.15; } }
-    Q.forEach(h => { const F = h.fs === 1, lw = h.lw || h.e === 3 || (h.e === 2 && H1(h, 9) < 0.7), W = (sa, da, sb, db, hh, k, fk, fh, t = h.t) => { if (!blockedAt(Math.min(sa, sb), Math.max(sa, sb), Math.min(da, db), Math.max(da, db), sg) && ![0.02, 0.25, 0.5, 0.75, 0.98].some(t => road(sa + (sb - sa) * t, da + (db - da) * t))) { wall(sg, sa, da, sb, db, hh, k, t, fk, fh); return true; } return false; };
+    // (V640, ユーザー: 線路側だけ塀があって横がガラ空き) a house with a wall toward the line has its sides walled too, from that wall's ends back
+    const LWf = v => v.lw || v.e === 3 || (v.e === 2 && H1(v, 9) < 0.7), eE = v => v.fs !== 1 && LWf(v) ? Math.max(2, v.e) : v.e;
+    Q.forEach(h => { const F = h.fs === 1, lw = LWf(h), W = (sa, da, sb, db, hh, k, fk, fh, t = h.t) => { if (!blockedAt(Math.min(sa, sb), Math.max(sa, sb), Math.min(da, db), Math.max(da, db), sg) && ![0.02, 0.25, 0.5, 0.75, 0.98].some(t => road(sa + (sb - sa) * t, da + (db - da) * t))) { wall(sg, sa, da, sb, db, hh, k, t, fk, fh); return true; } return false; };
       // toward the line (the house's back or side): straight across the plot
       if (!F && lw && h.n - h.w0 > 0.3 && W(h.pa, h.w0, h.pb, h.w0, h.h, h.k, h.fk, h.fh)) (g.userData.lineWalls || (g.userData.lineWalls = [])).push([h.pa, h.pb, h.w0, sg]);
       // toward its street: open at the door (and one side of it for a car or a bicycle), gateposts either side of the way in
@@ -11549,8 +11551,9 @@ function buildPlots(g, s0, s1, o, HS, PADS, blockedAt){
         if (gOn) for (const s of [a1, b1]) if (s > h.pa && s < h.pb){ const q = at(s, sg * st, o); put(K, q.x, gy(s, sg * st) - 0.1, q.z, -q.h, 0.28, hh + 0.22, 0.28, col); }
         if (gOn && H1(h, 11) < 0.5){ const q = at(gate, sg * st, o), y = gy(gate, sg * st); for (const e of [-1, 1]) for (let j = 0; j < 5; j++) put(K, q.x + Math.cos(q.h) * e * (0.07 + j * 0.125), y + 0.08, q.z + Math.sin(q.h) * e * (0.07 + j * 0.125), -q.h, 0.03, 1.0, 0.03, '#3f3a36'); for (const y1 of [0.12, 1.02]) put(K, q.x, y + y1, q.z, -q.h, 1.2, 0.05, 0.04, '#3f3a36'); } }
       // the boundaries: each house its far side in s and, where none stands before it, its near side too
-      const T = PW_T / 2, side = (x, q) => { const m = q && q.e > h.e ? q : h; if (!m.e) return; const lA = !F && [h, q].some(v => v && (v.e === 3 || (v.e === 2 && H1(v, 9) < 0.7))), stA = [h, q].some(v => v && v.e === 3), d0 = lA ? Math.min(...[h, q].filter(v => v && (v.e === 3 || (v.e === 2 && H1(v, 9) < 0.7))).map(v => v.w0)) + T + 0.005 : F ? h.w0 + (stA ? T + 0.005 : 0.3) : h.n + 0.3, d1 = (F ? h.w1 : stA && h.fs ? h.w1 - T - 0.005 : h.w1 - 0.4), k = m.k === 2 && m.e !== 3 ? 0 : m.k, hh = m.e === 1 ? (m.low ? 0.8 : 1.2) : m.h; W(x, d0, x, d1, hh, k, m.e === 1 ? (m.low ? 1 : -1) : m.fk, m.e === 1 ? 0.6 : m.fh, m.t) && [h, q].forEach(v => { if (!v) return; const PC = { 0:'#a9a79e', 1:'#8f8d84', 2:'#8f8d85', 3:'#cfc8ba', 4:'#7f4a3c' }, sH = v.ks >= 3 ? 1.4 : Math.min(v.h, 1.6), end = (d, vh, vk) => { if (Math.abs(vh - hh) < 0.02 && vk === k) return; const y = gy(x, sg * d), w = at(x, sg * d, o), H = Math.max(vh, hh) + 0.05, c = PC[vh > hh ? vk : k]; put(K, w.x, y - 0.2, w.z, -w.h, 0.2, H + 0.2, 0.2, c); put(K, w.x, y + H - 0.01, w.z, -w.h, 0.25, 0.05, 0.25, c); };
-        if (!F && (v.e === 3 || (v.e === 2 && H1(v, 9) < 0.7))) end(v.w0, v.h, v.k); if (v.e === 3 && v.fs) end(F ? v.w0 : v.w1, sH, v.ks); }); };
+      const T = PW_T / 2, side = (x, q) => { const m = q && eE(q) > eE(h) ? q : h, mE = eE(m); if (!mE) return; const lA = !F && [h, q].some(v => v && LWf(v)), stA = [h, q].some(v => v && v.e === 3), d0 = lA ? Math.min(...[h, q].filter(v => v && LWf(v)).map(v => v.w0)) + T + 0.005 : F ? h.w0 + (stA ? T + 0.005 : 0.3) : h.n + 0.3, d1 = (F ? h.w1 : stA && h.fs ? h.w1 - T - 0.005 : h.w1 - 0.4), k = m.k === 2 && m.e !== 3 ? 0 : m.k, hh = mE === 1 ? (m.low ? 0.8 : 1.2) : m.h; let full = true; const WS = e => W(x, d0, x, e, hh, k, mE === 1 ? (m.low ? 1 : -1) : m.fk, mE === 1 ? 0.6 : m.fh, m.t), part = () => { full = false; for (let e = d1 - 0.3; lA && e > d0 + 0.5; e -= 0.3) if (WS(e)) return true; return false; };   // (V640: where a car's place lies between two houses, the wall as far as it)
+        (WS(d1) || part()) && [h, q].forEach(v => { if (!v) return; const PC = { 0:'#a9a79e', 1:'#8f8d84', 2:'#8f8d85', 3:'#cfc8ba', 4:'#7f4a3c' }, sH = v.ks >= 3 ? 1.4 : Math.min(v.h, 1.6), end = (d, vh, vk) => { if (Math.abs(vh - hh) < 0.02 && vk === k) return; const y = gy(x, sg * d), w = at(x, sg * d, o), H = Math.max(vh, hh) + 0.05, c = PC[vh > hh ? vk : k]; put(K, w.x, y - 0.2, w.z, -w.h, 0.2, H + 0.2, 0.2, c); put(K, w.x, y + H - 0.01, w.z, -w.h, 0.25, 0.05, 0.25, c); };
+        if (!F && LWf(v)) end(v.w0, v.h, v.k); if (v.e === 3 && v.fs && (full || F)) end(F ? v.w0 : v.w1, sH, v.ks); }); };
       side(h.pb, h.R); if (!h.L) side(h.pa, null);
       // the ground
       const g1 = H1(h, 12), tone = 0.93 + 0.1 * H1(h, 13), sk = H1(h, 14) < 0.5 ? 'conc' : 'pgravel', f0 = F ? h.w0 - 0.05 : h.f, f1 = F ? h.n : h.f + 0.95;
@@ -13676,7 +13679,8 @@ function buildStations(g, s0, s1, o){
       // road and the line turn their backs to the line; those capping the road's ends face along it, toward it
       const house = (hs, hd, w, dep, h, fy = sgn > 0 ? 0 : Math.PI) => {
         if (town){ const r = hr(), k = r < 0.6 ? 0 : r < 0.9 ? 1 : 2; w = 10 + hr() * 3; dep = 8.5; h = k === 0 ? 9.5 + hr() * 2.5 : k === 1 ? 7.5 : 4.5;
-          if (VERGE_N && Math.abs(hd) < Math.abs(dIn)){ const f = Math.abs(hd) + 4.25, b = 8.6 + 3.6 * hash2(Math.round(hs), 61); dep = f - b; hd = sgn * (f + b) / 2; } }
+          if (VERGE_N && Math.abs(hd) < Math.abs(dIn)){ const f = Math.abs(hd) + 4.25, b = 8.6 + 3.6 * hash2(Math.round(hs), 61); dep = f - b; hd = sgn * (f + b) / 2; }
+          house.box = { a:hs - w / 2, b:hs + w / 2, n:Math.abs(hd) - dep / 2, f:Math.abs(hd) + dep / 2 }; }   // (V640: as built, for its plot's walls)
         const q = at(hs, hd, o), y = Math.min(gH(hs - w / 2, hd), gH(hs + w / 2, hd), gH(hs, hd - dep / 2), gH(hs, hd + dep / 2)) - 0.3;
         // the town's shop fronts face the road: those between it and the line away from the line; those across its
         // ends along the line, toward the road (turned a quarter, so w and dep swap)
@@ -13757,7 +13761,7 @@ function buildStations(g, s0, s1, o){
         // (the road across the line from the forecourt, opp — 大学前, held as it is — and a station town's where its road
         // bends away from the line, 24 m in from either end, as before)
         const scr = hs => { const j = hr(), w = 8 + hr() * 2, dep = 7 + hr() * 1.5 - (road.inn || 0) * 0.9, keep = road.opp || (road.town && (hs < ra + 24 || hs > rb - 24));
-          const hd = keep ? 14 + j * 1.5 : Math.abs(dIn) - 1.2 - dep / 2; HSL.push({ s:hs, d:sgn * hd, a:hs - w / 2, b:hs + w / 2, n:hd - dep / 2, f:hd + dep / 2, sg:sgn, fs:-1, ds:1, hir:0, lw:1 }); house(hs, sgn * hd, w, dep, 5.4 + hr()); };
+          const hd = keep ? 14 + j * 1.5 : Math.abs(dIn) - 1.2 - dep / 2; HSL.push({ s:hs, d:sgn * hd, a:hs - w / 2, b:hs + w / 2, n:hd - dep / 2, f:hd + dep / 2, sg:sgn, fs:-1, ds:1, hir:0, lw:1 }); house(hs, sgn * hd, w, dep, 5.4 + hr()); if (town) Object.assign(HSL[HSL.length - 1], house.box); };
         if (road.screen !== 'b') for (let hs = ra + 5 - out; hs <= s - 54; hs += rowStep()) if (!inGap(hs)) scr(hs);
         // (V440: 'b' as the rows of the area beyond it — each front 1.2 m off the road, 1.2 m apart — from 1.5 m short of
         // the road's end in to 1.5 m clear of the crossing's road)
@@ -15324,6 +15328,36 @@ function entranceMat(key, n, label, plate, wall, W, H){ return litPanelMat('entr
 // しののめモール atrium: a curtain wall of glass on a mullion and transom grid with the floor edges and ceiling
 // lights showing through; after dark the inside glows. cols x floors.
 let _curtain = null;
+// (V640, ユーザー: モールの正面のガラスがディテールアップから漏れている) the atrium as seen through its glass, 29.6 × 20.8 m at 40 points a metre: four
+// floors of 5.2 m, each with its slab behind a grey panel, lamps in the ceiling, the rail along the floor's edge, columns, shop fronts
+// at the back, the escalators crossing in the middle; panes of 1.48 m, each a little different. By day dim behind the glass, after dark lit
+function mallGlassArt(){
+  const W = 1184, H = 832, U = 40, FH = 208, mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; }, out = [];
+  for (const nt of [0, 1]){ const c = mk(), x = c.getContext('2d'), r = mulberry32(640);
+    for (let f = 0; f < 4; f++){ const y0 = f * FH, yc = y0 + 34, yf = y0 + FH - 14, back = y0 + 84;
+      let g = x.createLinearGradient(0, yc, 0, yf); if (nt){ g.addColorStop(0, '#b9a98a'); g.addColorStop(0.35, '#8d8069'); g.addColorStop(1, '#5d5446'); } else { g.addColorStop(0, '#4d6472'); g.addColorStop(0.5, '#5d7888'); g.addColorStop(1, '#6c8896'); }
+      x.fillStyle = g; x.fillRect(0, y0, W, FH);
+      // the shops at the back of the floor: fronts of light under their signs
+      const SC = nt ? ['#e9c27a', '#d98f76', '#9dc4bd', '#c9a6c4', '#d9d2bd'] : ['#7d8f8c', '#85868a', '#6f8f94', '#7c8698', '#8a938f'];
+      for (let u = 10; u < W - 60;){ const w = 92 + 70 * r(), k = Math.floor(r() * 5); if (!(u + w > 430 && u < 754)){ x.fillStyle = nt ? 'rgba(255,240,208,0.55)' : 'rgba(190,206,210,0.28)'; x.fillRect(u, back + 18, w, yf - back - 18); x.fillStyle = SC[k]; x.fillRect(u, back, w, 17);
+          x.fillStyle = nt ? 'rgba(70,54,40,0.5)' : 'rgba(40,56,66,0.4)'; for (let v = u + 6; v < u + w - 12; v += 16 + 14 * r()) x.fillRect(v, yf - 18 - 26 * r(), 9 + 6 * r(), 46); x.fillRect(u - 5, back - 6, 5, yf - back + 6); } u += w + 8; }
+      // the ceiling's lamps, two rows, and the floor's edge with its glass rail
+      x.fillStyle = nt ? '#fff8e2' : 'rgba(226,236,236,0.62)'; for (const [dy, n, w] of [[5, 15, 20], [18, 19, 11]]) for (let k = 0; k < n; k++) x.fillRect((k + 0.5) * W / n - w / 2, yc + dy, w, 4);
+      x.fillStyle = nt ? 'rgba(210,225,228,0.22)' : 'rgba(160,190,200,0.25)'; x.fillRect(0, yf - 44, W, 44); x.fillStyle = nt ? 'rgba(244,236,214,0.8)' : 'rgba(205,216,218,0.75)'; x.fillRect(0, yf - 46, W, 3);
+      // people by the rail
+      for (let u = 20 + 60 * r(); u < W - 20; u += 70 + 150 * r()){ const h = 58 + 12 * r(); x.fillStyle = nt ? 'rgba(40,32,30,0.72)' : 'rgba(38,48,58,0.55)'; x.beginPath(); x.ellipse(u, yf - h + 6, 5, 6, 0, 0, 7); x.fill(); x.fillRect(u - 7, yf - h + 13, 14, h - 13); }
+      // round columns
+      for (const u of [296, 888]){ g = x.createLinearGradient(u - 15, 0, u + 15, 0); for (const [p, k] of [[0, 0.62], [0.35, 1], [1, 0.5]]) g.addColorStop(p, nt ? `rgb(${222 * k | 0},${206 * k | 0},${176 * k | 0})` : `rgb(${150 * k | 0},${168 * k | 0},${176 * k | 0})`); x.fillStyle = g; x.fillRect(u - 15, yc, 30, yf - yc); } }
+    // the escalators, one a floor, leaning by turns
+    for (let f = 0; f < 3; f++){ const yb = (f + 2) * FH - 14, ya = yb - FH, s = f % 2 ? -1 : 1, X = v => 592 + s * v; for (const [a, b, col] of [[-150, 150, nt ? '#6b6154' : '#3f525d'], [-150, 150, nt ? 'rgba(238,232,214,0.45)' : 'rgba(170,198,208,0.4)']]){ const up = col[0] === '#' ? 0 : 40, th = up ? 40 : 20; x.fillStyle = col; x.beginPath(); x.moveTo(X(a - 24), yb - up); x.lineTo(X(a), yb - up); x.lineTo(X(b), ya - up); x.lineTo(X(b + 24), ya - up); x.lineTo(X(b + 24), ya - up + th); x.lineTo(X(b), ya - up + th); x.lineTo(X(a), yb - up + th); x.lineTo(X(a - 24), yb - up + th); x.fill(); } }
+    // the glass: each pane a little lighter or darker, the sky's sheen from above by day; the slab's panel, the frames
+    for (let f = 0; f < 4; f++) for (let k = 0; k < 20; k++) for (const [a, b] of [[30, 84], [84, FH]]){ const q = r(); x.fillStyle = nt ? `rgba(20,20,26,${0.05 + 0.14 * q})` : q < 0.5 ? `rgba(24,40,52,${0.16 * q})` : `rgba(196,218,230,${0.16 * (q - 0.5)})`; x.fillRect(k * W / 20, f * FH + a, W / 20, b - a); }
+    if (!nt){ const g = x.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(186,212,228,0.42)'); g.addColorStop(0.55, 'rgba(150,182,200,0.16)'); g.addColorStop(1, 'rgba(120,150,166,0.05)'); x.fillStyle = g; x.fillRect(0, 0, W, H); }
+    for (let f = 0; f < 4; f++){ x.fillStyle = nt ? '#15181b' : '#8a9aa2'; x.fillRect(0, f * FH, W, 30); x.fillStyle = nt ? '#0c0e10' : '#74848c'; x.fillRect(0, f * FH + 27, W, 3); }
+    x.fillStyle = nt ? '#1c1f22' : '#dde2e3'; for (let k = 0; k <= 20; k++) x.fillRect(k * W / 20 - (k % 2 ? 1 : 2), 0, k % 2 ? 2 : 4, H); for (let f = 0; f <= 4; f++) for (const y of [0, 30, 84]) x.fillRect(0, f * FH + y - 1, W, 3);
+    out.push(c); }
+  return out;
+}
 function curtainWallMat(){
   if (_curtain) return _curtain;
   const W = 320, H = 448, cols = 10, floors = 4, mk = () => { const c = document.createElement('canvas'); c.width = W; c.height = H; return c; };
@@ -15348,7 +15382,7 @@ function curtainWallMat(){
     for (let k = 0; k <= cols; k++) c.fillRect(k * cw - 2, 0, 4, H);                                    // mullions
     for (let f = 0; f <= floors; f++) c.fillRect(0, f * fh - 3, W, 6);                                  // transoms
   }
-  const t = new THREE.CanvasTexture(day), e = new THREE.CanvasTexture(lit);
+  const [d2, l2] = mallGlassArt(), t = new THREE.CanvasTexture(d2), e = new THREE.CanvasTexture(l2); t.anisotropy = e.anisotropy = 4;
   const m = phong('#ffffff', 50); m.map = t; m.emissiveMap = e; m.emissive.set(GLOW.night ? '#ffffff' : '#000000');
   m.userData.mall = true; nightMats.push([m, '#ffffff']); return (_curtain = glassAll(m));
 }
@@ -18379,6 +18413,26 @@ function* buildLandmarks(g, s0, s1, o){
     // the atrium front above the entrance canopy: a gridded glass curtain wall
     const cwp = at(MS, MD + 25.55, o);
     g.add(faceMesh(curtainWallMat(), 29.6, 20.8, cwp.x, my + 17, cwp.z, tn[0], tn[1]));
+    // (V640) the frames in the round: fins every 2.96 m with a lighter one between, two rails at each floor's panel, the corner posts, a
+    // coping under the name board; the glass turned round the corners; by the entrance a show window either side; the canopy's dark edge,
+    // its lamps and the rods it hangs by
+    { const K = inst(G.boxB, M.inst, 130), LP = inst(G.boxB, uWallMat(), 12), y0 = my + 6.6, FR = '#d5dadb', DK = '#59636a', B = (ds, dd, y, sx, sy, sz, c, Q = K) => { const [x, z] = fpos(mp, ds, dd); put(Q, x, y, z, -mp.h, sx, sy, sz, c); };
+      for (let k = 0; k <= 20; k++) if (k !== 0 && k !== 20) B(-14.8 + 1.48 * k, k % 2 ? 25.59 : 25.66, y0, k % 2 ? 0.05 : 0.1, 20.8, k % 2 ? 0.08 : 0.24, FR);
+      for (let f = 0; f <= 4; f++) for (const h of f < 4 ? [5.2 * f, 5.2 * f + 4.45] : [20.72]) B(0, 25.62, y0 + h, 29.7, 0.08, 0.16, FR);
+      for (const e of [-1, 1]){ B(e * 14.95, 25.45, my, 0.42, 27.5, 0.42, '#c3c9cb'); for (const dd of [23.95, 24.7]) B(e * 15.04, dd, my, 0.1, 27.5, 0.06, FR); for (let f = 0; f <= 4; f++) for (const h of f < 4 ? [0, 4.45] : [-0.08]) B(e * 15.04, 24.25, y0 + 5.2 * f + h, 0.12, 0.08, 2.5, FR);
+        for (let dd = -18; dd < 23; dd += 2.96) B(e * 15.05, dd, my + 24.9, 0.14, 2.6, 0.1, FR); B(e * 15.05, 2, my + 25.0, 0.12, 0.1, 47, FR); }
+      B(0, 2.1, my + 27.4, 30.7, 0.62, 47.7, '#8d979c'); B(0, 2.1, my + 27.98, 30.9, 0.08, 47.9, DK);
+      B(0, 29.12, my + 6.12, 26.2, 0.6, 0.08, DK); for (const e of [-1, 1]) B(e * 13.04, 27.3, my + 6.12, 0.08, 0.6, 3.7, DK); for (let k = 0; k < 8; k++) B(-10.5 + 3 * k, 27.5, my + 6.16, 0.9, 0.05, 0.3, '#ffffff', LP);
+      for (const e of [-1, 1]){ B(e * 12.9, 25.6, my, 3.5, 0.45, 0.2, '#8f8a80'); B(e * 12.9, 25.6, my + 3.5, 3.5, 0.3, 0.16, DK); for (const u of [11.15, 12.9, 14.65]) B(e * u, 25.62, my + 0.45, 0.08, 5.7, 0.12, FR); }
+      // the rods: from the front down to the canopy's edge
+      const Y = new THREE.Vector3(0, 1, 0), c = new THREE.Color('#aab2b6'), mt = new THREE.Matrix4(), v = new THREE.Vector3(), qn = new THREE.Quaternion();
+      for (const ds of [-11.84, -5.92, 0, 5.92, 11.84]){ const a = fpos(mp, ds, 28.9), b = fpos(mp, ds, 25.75); v.set(b[0] - a[0], 3.3, b[1] - a[1]); const L = v.length(); qn.setFromUnitVectors(Y, v.normalize()); mt.compose(new THREE.Vector3(a[0], my + 6.66, a[1]), qn, new THREE.Vector3(0.07, L, 0.07)); K.setMatrixAt(K.count, mt); K.setColorAt(K.count, c); K.count++; }
+      // the glass round the corners and the show windows, out of the same picture
+      const P = [], N = [], T = [], I = [], F4 = (a, b, h0, h1, u0, u1, v0, v1) => { const q = P.length / 3, A = fpos(mp, ...a), C = fpos(mp, ...b), nx = -(C[1] - A[1]), nz = C[0] - A[0], l = Math.hypot(nx, nz); for (const [p, h, s, w] of [[A, h0, u0, v0], [C, h0, u1, v0], [C, h1, u1, v1], [A, h1, u0, v1]]){ P.push(p[0], my + h, p[1]); N.push(nx / l, 0, nz / l); T.push(s, w); } I.push(q, q + 1, q + 2, q, q + 2, q + 3); };
+      F4([-15.02, 23.0], [-15.02, 25.5], 6.6, 27.4, 0, 0.0845, 0, 1); F4([15.02, 25.5], [15.02, 23.0], 6.6, 27.4, 0.9155, 1, 0, 1);
+      for (const e of [-1, 1]) F4([e * 12.9 - 1.75, 25.56], [e * 12.9 + 1.75, 25.56], 0.45, 3.5, e < 0 ? 0.02 : 0.8, e < 0 ? 0.14 : 0.92, 0.07, 0.20);
+      const G9 = new THREE.BufferGeometry(); G9.setAttribute('position', new THREE.Float32BufferAttribute(P, 3)); G9.setAttribute('normal', new THREE.Float32BufferAttribute(N, 3)); G9.setAttribute('uv', new THREE.Float32BufferAttribute(T, 2)); G9.setIndex(I);
+      for (const q of [K, LP]){ q.instanceMatrix.needsUpdate = true; if (q.instanceColor) q.instanceColor.needsUpdate = true; } LP.userData.noCast = true; for (const q of [K, LP, new THREE.Mesh(G9, curtainWallMat())]){ q.userData.extra = q.userData.solo = true; g.add(q); } }
     // (V112) the steel behind the name board: five posts, two rails and raking struts down to the atrium's roof
     for (const e of [-12, -6, 0, 6, 12]){ SBm(e, 24.85, my + 28, 0.3, 7.3, 0.3, '#7a7f84');
       const st = SBm(e, 22.675, my + 31, 0.22, Math.hypot(4.35, 6), 0.22, '#7a7f84', G.box); st.rotation.order = 'YXZ'; st.rotation.x = Math.atan2(4.35, 6); }
@@ -25117,10 +25171,13 @@ let frameMin = FRAME_MIN_MS;   // (V141: the diagnosis that changed it (V126–V
 // 10 a second, the pause menu 4, the train standing (at a station, waiting to leave) 30; driving as before. (Not the
 // diagnosis.) frameCap: the gap aimed at this frame, for the late-frame counts.
 let frameCap = FRAME_MIN_MS, pace30 = false; try { pace30 = localStorage.getItem('yamanobe.pace') === '30'; } catch (e) {}
+// (V640, ユーザー: 交換駅での対向列車の動きがかなり重く見える) standing, the picture went at half the pace (V132) — just when the train
+// met comes in: at the full pace while another train moves within 450 m of the eye
+function trainMoving(){ if (!TR.on || !TR.trips) return false; const C = camera.position; for (const t of TR.trips) if (t !== TR.me && t.cars && t.v > 0.2) for (const c of [t.cars[0], t.cars[t.cars.length - 1]]) if (Math.hypot(c.position.x - C.x, c.position.z - C.z) < 450) return true; return false; }
 function frameGapNow(){
   if (!running || finished) return 100;
   if (paused) return 250;
-  if (st.v < 0.05 || pace30) return 30;
+  if (pace30 || (st.v < 0.05 && !trainMoving())) return 30;
   return frameMin;
 }
 function frame(now){
@@ -25194,7 +25251,7 @@ function tick(dt, t, draw = true){
   // (V132: the train standing — 30 frames a second then — every third: 10 a second; the other trains' shadows still move)
   // (V595: from the cab, no other train about: what casts is standing, so every fourth; at 30 a second every other as before)
   const still = view === 'cab' && !(TR.trips || []).some(t => t !== TR.me && t.cars && t.cars.some(c => c.visible && c.position.distanceToSquared(camera.position) < 90000));
-  const shEvery = running && !paused && st.v < 0.05 ? 3 : pace30 || !still ? shadowEvery : 2 * shadowEvery;
+  const shEvery = running && !paused && st.v < 0.05 && !trainMoving() ? 3 : pace30 || !still ? shadowEvery : 2 * shadowEvery;
   if (still && running && !paused && st.v >= 0.05 && shadowQuiet()){ renderer.shadowMap.autoUpdate = false; shadowStep(); }
   else if (SHS.on && !SHS.own){ SHS.j = -1; SHS.go = false; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = true; }
   else if (shEvery > 1){ renderer.shadowMap.autoUpdate = false; if ((++shadowTick) % shEvery === 0) renderer.shadowMap.needsUpdate = true; }
