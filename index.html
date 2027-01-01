@@ -2499,7 +2499,7 @@ function applyTOD(key){
     if (typeof stash !== 'undefined') for (const g of stash.values()) g.traverse(nu);   // (V124: and the chunks loaded but out of range)
   }
   renderer.toneMappingExposure = HALLX.base + (tm === THREE.CustomToneMapping && !HALLX.sh ? 100 : 0);   // (hallAdapt sets it again at each draw)
-  for (const m of GLOW.all) m.visible = lt; GLOW.night = lt;
+  for (const m of GLOW.all) m.visible = lt; GLOW.night = lt; if (GLOW.idle) for (const m of GLOW.idle) m.visible = lt;
   for (const m of DAYGLOW) m.visible = !lt;   // (V267: daylight in at 汐見中央's opening)
   M.canopy.emissive.set(lt ? '#262b30' : '#000000');                     // platform roofs catch the lamps' light
   // (V282, ユーザー: 昼の照り返しは曇り・雨ではもっと暗いはず) by day the sunlight thrown up off the platform: with the
@@ -7196,16 +7196,17 @@ const BUS_GL = `float busG(vec3 p){ if (p.x > 4.98) return 0.22; if (p.x < -5.1)
 	bool dr = p.z < -1.0 && (abs(p.x - 4.35) < 0.6 || abs(p.x - 0.25) < 0.6); float h = clamp((p.y - (dr ? 0.42 : 1.55)) / (dr ? 2.3 : 1.15), 0.0, 1.0);
 	float l = smoothstep(0.075, 0.03, abs(p.y - 2.50)) * smoothstep(0.20, 0.14, abs(fract(p.x / 1.25 + 0.3) - 0.5)); return (dr ? mix(0.80, 2.1, h) : mix(0.42, 1.7, h * h)) + l * 4.5; }
 `;
-const carNMat = (K, S) => { const m = new THREE.MeshPhongMaterial({ color:'#ffffff', map:carGen(K, S).pic(), specular:0, shininess:0, shadowSide:THREE.DoubleSide }), bus = K.L > 5;
+const carNMat = (K, S) => { const m = new THREE.MeshPhongMaterial({ color:'#ffffff', map:carGen(K, S).pic(), specular:0, shininess:0, shadowSide:THREE.DoubleSide }), bus = K.L > 5, taxi = K === CARKS[5];
   m.onBeforeCompile = sh => { sh.uniforms.uGl = CARN.uGl;
+    if (taxi){ sh.vertexShader = 'varying vec3 vBsP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvBsP = position;'); sh.fragmentShader = 'varying vec3 vBsP;\n' + sh.fragmentShader; }
     if (bus){ sh.uniforms.uDst = { value:busDestTex() }; const q = Math.min(119 / K.hz, 208 / K.hy), u = (o, z) => ((o + (z + K.hz) * q) / 512).toFixed(5), v = y => (1 - (212 + (K.hy - y) * q) / 576).toFixed(5);
       sh.vertexShader = 'varying float vDst;\nvarying vec3 vBsP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n#ifdef USE_INSTANCING_COLOR\n\tvDst = mod(floor(instanceColor.b * 255.0 + 0.5), 16.0);\n#else\n\tvDst = 5.0;\n#endif\n\tvBsP = position;');
       sh.fragmentShader = 'uniform sampler2D uDst;\nvarying float vDst;\nvarying vec3 vBsP;\n' + BUS_GL + sh.fragmentShader.replace('#include <map_fragment>', `vec4 cq = texture2D(map, vUv);
 	{ bool rr = vUv.x > 0.47; vec2 a = rr ? vec2(${u(242, -.6)}, ${v(2.56)}) : vec2(${u(0, 1.0)}, ${v(2.54)}), b = rr ? vec2(${u(242, .6)}, ${v(2.79)}) : vec2(${u(0, -1.0)}, ${v(2.88)}), t = (vUv - a) / (b - a);
 	vec3 dq = texture2D(uDst, vec2(t.x, 1.0 - (floor(vDst + 0.5) + 1.0 - t.y) / 16.0)).rgb; if (t.x > 0.0 && t.x < 1.0 && t.y > 0.0 && t.y < 1.0) cq = vec4(dq, 0.0); }`); }
     sh.fragmentShader = 'uniform vec3 uGl;\n' + sh.fragmentShader.replace('#include <map_fragment>', 'vec4 cq = texture2D(map, vUv);').replace('#include <color_fragment>', '#include <color_fragment>\n\tdiffuseColor.rgb = cq.rgb * mix(vec3(1.0), diffuseColor.rgb, cq.a);')
-    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (bus ? '\tif (cq.a < 0.1) totalEmissiveRadiance += uGl * (busG(vBsP) * smoothstep(0.07, 0.02, distance(cq.rgb, vec3(0.149, 0.192, 0.227))) + 3.6 * smoothstep(0.25, 0.03, distance(cq.rgb, vec3(0.949, 0.945, 0.918))));' : '')); };
-  m.customProgramCacheKey = () => bus ? 'carNb' : 'carN'; return m; };
+    .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n' + (bus ? '\tif (cq.a < 0.1) totalEmissiveRadiance += uGl * (busG(vBsP) * smoothstep(0.07, 0.02, distance(cq.rgb, vec3(0.149, 0.192, 0.227))) + 3.6 * smoothstep(0.25, 0.03, distance(cq.rgb, vec3(0.949, 0.945, 0.918))));' : taxi ? '\tif (cq.a < 0.1 && vBsP.y > 0.93 && uGl.r > 0.0){ totalEmissiveRadiance += uGl * 1.5 * smoothstep(0.08, 0.30, cq.g) * step(cq.r, cq.b + 0.02); if (vBsP.x > 0.3 && distance(cq.rgb, vec3(0.776, 0.184, 0.133)) < 0.2) totalEmissiveRadiance += vec3(1.3, 0.10, 0.04); }' : '')); };
+  m.customProgramCacheKey = () => bus ? 'carNb' : taxi ? 'carNt' : 'carN'; return m; };
 // the far shape of a car that stands among the near ones: gone (its points on one place), at the very distance the
 // near ones are picked by (carNear)
 const CARN_HEAD = 'uniform vec3 uNC;\nuniform float uNR;\nuniform vec4 uNX[3];\nuniform vec2 uNE[3];\n', CARN_BODY = '\n#ifdef USE_INSTANCING\n\t{ vec2 cw = (modelMatrix * instanceMatrix[3]).xz; for (int i = 0; i < 3; i++){ vec2 q = cw - uNX[i].xy; if (abs(dot(q, uNX[i].zw)) < uNE[i].x && abs(dot(q, vec2(-uNX[i].w, uNX[i].z))) < uNE[i].y) transformed = vec3(0.0); }\n	  if (distance((modelMatrix * instanceMatrix[3]).xyz, uNC) < uNR) transformed = vec3(0.0); }\n#endif\n';
@@ -7458,7 +7459,7 @@ G.taxiSign = (() => { const P = [], U = [], ix = [], q = (a, u) => { const b = P
 let _taxiSign = null;
 const taxiSignMat = () => _taxiSign || (_taxiSign = (() => { const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d'); x.fillStyle = '#f7f3e4'; x.fillRect(0, 0, 256, 128); x.fillStyle = '#17191b'; x.fillRect(0, 100, 256, 28);
   x.fillStyle = '#1d3f7a'; x.font = '700 62px ' + UIFONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('TAXI', 128, 48, 190); x.fillRect(12, 82, 232, 5);
-  const m = phong('#ffffff'); m.map = new THREE.CanvasTexture(c); m.emissiveMap = m.map; m.emissive.set(GLOW.night ? '#ffeec4' : '#000000'); nightMats.push([m, '#ffeec4']); return m; })());
+  const m = phong('#ffffff'); m.map = new THREE.CanvasTexture(c); m.emissiveMap = m.map; m.emissiveIntensity = 1.5; m.emissive.set(GLOW.night ? '#ffeec4' : '#000000'); nightMats.push([m, '#ffeec4']); return m; })());
 function vehParts(cap){ return { body:inst(G.boxB, M.veh, cap * 5), dark:inst(G.boxB, M.veh, cap * 24), lamp:inst(G.boxB, M.inst, cap * 5),
   win:inst(G.boxB, BUS_WIN, cap * 6), led:inst(G.boxB, BUS_SIGN, cap * 3), shell:carShells(cap), truck:vehTInst(G.truckShell, cap), bus:vehTInst(G.busShell, cap), sign:inst(G.taxiSign, taxiSignMat(), Math.min(cap, 60)) }; }
 // (vs, optional: a moving car's own number 0..1 for its kind, kept from frame to frame; a parked one's from its place)
@@ -7490,7 +7491,7 @@ function vehicle(V, x, y, z, yaw, type, color, vs){
     // (V203, ユーザー: 側面の行先表示器はそういう形はあまりない) the side one inside the window behind the front door, as
     // on the buses themselves, not along the roof's edge
     part(V.led, 5.18, 0, 2.55, 0.02, 0.32, 1.9); part(V.led, 2.95, -HW - 0.017, 2.28, 1.0, 0.26, 0.01); part(V.led, -5.29, 0, 2.62, 0.02, 0.18, 1.2);
-    if (lit) lamps(L + 0.04, 0.9, 0.68, 1.16);
+    if (lit) lamps(L + 0.04, 0.9, 0.68, 0.80); else idleLamps(V, x, y, z, yaw, L, 0.9, 0.69, 0.80, L / 2 + 0.02, -L / 2 - 0.03, 1.02);
   } else {
     // (V198) the cars: the body, glass, wheels and mirrors one instance of the five kinds' shape (CAR_SHELL); the lamps
     // wide and low at the kind's front and back, the number plates (a 軽's yellow), a taxi's sign on its roof
@@ -7501,9 +7502,22 @@ function vehicle(V, x, y, z, yaw, type, color, vs){
     const [lf, lr, lw, hf, hr] = K.lamp;
     if (V.lamp.material !== M.inst) for (const fz of [-lw, lw]){ part(V.lamp, lf, fz, hf, 0.06, 0.14, 0.36, '#f6f3e4'); part(V.tail || V.lamp, lr, fz, hr, 0.06, 0.14, 0.32, '#c4302b');
       if (V.onLamp){ V.onLamp(x + (lf + 0.1) * c + fz * sn, y + hf + 0.07, z - (lf + 0.1) * sn + fz * c, true); V.onLamp(x + (lr - 0.1) * c + fz * sn, y + hr + 0.07, z - (lr - 0.1) * sn + fz * c, false); } }
+    if (type === 'taxi') idleLamps(V, x, y, z, yaw, 4.5, lw, hf, hr, lf, lr);
     if (type === 'taxi' && V.sign.count < V.sign.instanceMatrix.count) part(V.sign, -0.18, 0, TAXI_TOP, 1, 1, 1, '#ffffff');
   }
 }
+// (V632, ユーザー: 止まっているバスもヘッドライト・テールライト、駅のタクシーも) a bus at its stop and a taxi in its rank have a driver aboard: their lamps lit
+// after dark, in sets of their own (drawn only then), with their glow and the headlamps' light on the road before them. vehDone adds them
+function idleLamps(V, x, y, z, yaw, L, hw, hf, hr, lf, lr, hw2 = hw){
+  if (window.__NOIDLE || V.lamp.material !== M.inst) return; roadLamps();
+  const I = V.idle || (V.idle = { head:inst(G.boxB, IDLE_HEAD, 64), tail:inst(G.boxB, IDLE_TAIL, 64), pool:inst(G.poolL, GLOW.poolSh, 32), glow:[[], []] });
+  if (I.pool.count >= 32) return; const c = Math.cos(yaw), sn = Math.sin(yaw), at2 = (fx, fz) => [x + fx * c + fz * sn, z - fx * sn + fz * c];
+  for (const fz of [-hw, hw]){ let q = at2(lf, fz); const f2 = Math.sign(fz) * hw2; put(I.head, q[0], y + hf, q[1], yaw, 0.06, 0.14, L > 8 ? 0.32 : 0.34, '#f6f3e4'); q = at2(lf + 0.1, fz); I.glow[0].push(q[0], y + hf + 0.08, q[1]);
+    q = at2(lr, f2); put(I.tail, q[0], y + hr, q[1], yaw, 0.06, 0.16, 0.30, '#c4302b'); q = at2(lr - 0.1, f2); I.glow[1].push(q[0], y + hr + 0.08, q[1]); }
+  const q = at2(lf + 2.7, 0); put(I.pool, q[0], y + 0.05, q[1], yaw, 4.4, 1, 3.0, '#8f8266');
+}
+function idleDone(g, V){ const I = V.idle; if (!I) return; for (const m of [I.head, I.tail, I.pool]){ m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; m.userData.extra = m.userData.noCast = true; m.castShadow = false; g.add(m); }
+  I.glow.forEach((a, k) => { const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(a, 3)); g.add(new THREE.Points(geo, k ? GLOW.carTail : GLOW.carHead)); }); }
 // bus stop furniture at (s, d) on ground y: a shelter (roof on two posts, a glass back on the side `back`, ±1 in d,
 // away from the kerb) and, s-wise `signAt` metres along, a pole with a バスのりば board facing the road
 // (V122: GK, optional: an instanced set the glass goes into, one draw for many shelters)
@@ -7582,7 +7596,7 @@ function busShelter(g, o, s, d, y, back, signAt, GK){
 // drawing on the lane's random numbers (the cars' places and colours as they were)
 function carNums(cars, a){ cars.forEach((c, i) => { c.vs = (a + i * 0.6180339887) % 1; }); }
 function vehType(rng, trucks){ const r = rng(); return r < (trucks || 0) ? 'truck' : r < (trucks || 0) + 0.35 ? 'tall' : 'car'; }
-function vehDone(g, V){ for (const m of [V.body, V.dark, V.lamp, V.win, V.led, V.shell, V.truck, V.bus, V.sign]){ if (m.count){ m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; if (m === V.shell) m.geometry.attributes.vKind.needsUpdate = true; g.add(m); } else m.dispose(); } }
+function vehDone(g, V){ idleDone(g, V); for (const m of [V.body, V.dark, V.lamp, V.win, V.led, V.shell, V.truck, V.bus, V.sign]){ if (m.count){ m.instanceMatrix.needsUpdate = true; if (m.instanceColor) m.instanceColor.needsUpdate = true; if (m === V.shell) m.geometry.attributes.vKind.needsUpdate = true; g.add(m); } else m.dispose(); } }
 
 // ---- trees by the line (within 230 m; the woods beyond keep their single cone or ball): a six-sided trunk, and a
 // crown of several parts — broadleaved: a big ball and one or two smaller ones, lumpy; conifers: two or three tiers
@@ -8458,11 +8472,12 @@ const treeShape = (s, d) => Math.floor(hash2(Math.round(s * 10), Math.round(d * 
 // halo on each (points; no real lights).
 const ROADCAR_SEE = 700, ROADCAR_LEN = ROAD_B - ROAD_A;
 const ROADCAR_HEAD = phong('#ffffff'), ROADCAR_TAIL = phong('#ffffff');
-for (const m of [ROADCAR_HEAD, ROADCAR_TAIL]){ m.emissive.set('#000000'); m.toneMapped = false; m.onBeforeCompile = sh => { carnV(sh); sh.uniforms.uND = CARN.uND; sh.vertexShader = 'uniform float uND;\n' + CARN_HEAD + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + CARN_BODY.replace('transformed = vec3(0.0)', 'if (uND > 0.5) transformed = vec3(0.0)')); }; m.customProgramCacheKey = () => 'roadcarLamp'; m.userData.ownShader = true; }
+const IDLE_HEAD = phong('#ffffff'), IDLE_TAIL = phong('#ffffff'); GLOW.idle = [IDLE_HEAD, IDLE_TAIL];
+for (const m of [ROADCAR_HEAD, ROADCAR_TAIL, IDLE_HEAD, IDLE_TAIL]){ m.emissive.set('#000000'); m.toneMapped = false; m.onBeforeCompile = sh => { carnV(sh); sh.uniforms.uND = CARN.uND; sh.vertexShader = 'uniform float uND;\n' + CARN_HEAD + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>' + CARN_BODY.replace('transformed = vec3(0.0)', 'if (uND > 0.5) transformed = vec3(0.0)')); }; m.customProgramCacheKey = () => 'roadcarLamp'; m.userData.ownShader = true; }
 // (lit with nightMats, entered on first use: nightMats is set up later in the file)
 let roadLampsIn = false;
 function roadLamps(){ if (roadLampsIn) return; roadLampsIn = true;
-  nightMats.push([ROADCAR_HEAD, '#fff1d0'], [ROADCAR_TAIL, '#ff2a1a']);
+  nightMats.push([ROADCAR_HEAD, '#fff1d0'], [ROADCAR_TAIL, '#ff2a1a'], [IDLE_HEAD, '#fff1d0'], [IDLE_TAIL, '#e02616']); IDLE_HEAD.emissive.set(GLOW.night ? '#fff1d0' : '#000000'); IDLE_TAIL.emissive.set(GLOW.night ? '#e02616' : '#000000'); for (const m of GLOW.idle) m.visible = !!GLOW.night;
   ROADCAR_HEAD.emissive.set(GLOW.night ? '#fff1d0' : '#000000'); ROADCAR_TAIL.emissive.set(GLOW.night ? '#ff2a1a' : '#000000'); }
 // a parked car's lamps lit after dark (the car waiting at a crossing): call before vehicle(V, …), then
 // litCarDone(g, V) adds the lamps' glow to g
