@@ -978,6 +978,8 @@ const SIGNALS = [];
     if (!L.right) add('s' + L.i + 'ds', 'start', 1, L.i, 'side', st.stop + 25, L.d - 2.4);
     add('s' + L.i + 'um', 'start', -1, L.i, 'main', st.stop - 120, L.right ? 2.3 : 2.6);
     if (L.right) add('s' + L.i + 'us', 'start', -1, L.i, 'side', st.stop - 120, L.d + 2.4);
+    // (V644, ユーザー: 副本線の信号がもう一方も) the side track's other way too, midway between the two tracks (on its trains' left): no train takes it, so at stop in the timetable
+    if (L.right) add('s' + L.i + 'ds', 'start', 1, L.i, 'side', st.stop + 25, L.d - 2.3); else add('s' + L.i + 'us', 'start', -1, L.i, 'side', st.stop - 120, L.d + 2.3);
   }
   add('s0d', 'start', 1, 0, 'main', STATIONS[0].stop + 25, -2.6);
   add('s0ds', 'start', 1, 0, 'side', STATIONS[0].stop + 25, 2.3);   // (2番線: between the two tracks)
@@ -4277,7 +4279,10 @@ function bldAtlasMat(m, curved){
 	  if (bSd && vBI.w < 0.5 && abs(u - (fract(seed * 5.77) < 0.5 ? 0.4 : W - 0.4)) < 0.05) bK *= 0.6;   // (a side's downpipe)
 	  // (V629) the back's and the sides' plain walls: a joint at every floor and about every 3 m, a paler or deeper shade panel by panel; gone where finer than the screen
 	  if (vBI.w < 0.5 && vBI.z < 0.5){ float p1 = u * vBJ, p2 = (v - gf) / FH, jq = v < gf ? 0.0 : floor(p2) + 1.0, jy = v < gf ? min(v, gf - v) : (0.5 - abs(fract(p2) - 0.5)) * FH, jx = (0.5 - abs(fract(p1) - 0.5)) / vBJ, px = 0.8 * (abs(dx.x) + abs(dy.x) + abs(dx.y) + abs(dy.y));
-	    bJ = (1.0 - 0.34 * min(1.0, 0.03 / (px + 0.004)) * (1.0 - smoothstep(0.018, 0.022 + px, min(jx, jy)))) * (0.955 + 0.09 * fract(floor(p1) * 0.61803 + jq * 0.35491 + seed * 0.7311)); }
+	    // (V644, ユーザー: 線が窓にぶつかっている、大事なのは質感) no joints up and down any more, which ran into the windows; only the floors' (the windows stand clear of them), and in
+	    // place of the squares the wall's own unevenness: broad soft clouds, and the rain's wash under each floor's joint
+	    float n1 = sin(u * 0.83 + 2.1 * sin(v * 0.47 + seed * 5.0)) * sin(v * 0.71 + 1.7 * sin(u * 0.39 + seed * 9.0)), n2 = sin(u * 2.9 + 1.9 * sin(v * 1.3 + seed * 3.0)) * sin(v * 2.3 + 2.2 * sin(u * 1.1 + seed * 7.0)), fv = v < gf ? 1.0 - v / gf : 1.0 - fract(p2);
+	    float ws = sin(u * 5.3 + seed * 11.0) * sin(u * 2.17 + seed * 4.0); bJ = (1.0 - 0.30 * min(1.0, 0.03 / (px + 0.004)) * (1.0 - smoothstep(0.018, 0.022 + px, jy))) * (0.985 + 0.045 * n1 + 0.022 * n2 * (1.0 - smoothstep(0.3, 1.0, px)) - 0.05 * max(0.0, ws) * (1.0 - smoothstep(0.0, 0.45, fv)) * (1.0 - smoothstep(0.1, 0.4, px))); }
 	  vec2 lf = clamp(fract(loc), 0.002, 0.998), sc = vec2(${BLD_CP}.0 / ${BLD_AW}.0, -${BLD_CP}.0 / ${BLD_AH}.0) / csz;
 	  bA = vec2((cell.x * ${BLD_ST}.0 + 8.0 + lf.x * ${BLD_CP}.0) / ${BLD_AW}.0, 1.0 - (cell.y * ${BLD_ST}.0 + 8.0 + (1.0 - lf.y) * ${BLD_CP}.0) / ${BLD_AH}.0);
 	  bGx = dx * sc; bGy = dy * sc;
@@ -5537,6 +5542,27 @@ function scDepDraw(b){
 }
 // quads gathered into one mesh (all a platform's board faces, or its clocks' dials): each { x, y, z, nx, nz, w, h },
 // its face toward (nx, nz), read the right way round from there
+// (V644, ユーザー: 本町のホームの壁・地上駅舎の壁の質感) a wall's surface laid over it as a clear sheet: only its marks are on it, so the wall keeps its own colour and its light by
+// day and after dark. 'cast' concrete (5 × 2.5 m: the forms' upright joints every 2.5 m, clear of the windows, tie holes, clouds, pinholes), 'wash' the rain's marks down from an open
+// top (5 × 1.25 m), 'render' sprayed plaster (4 × 2 m), 'tile' the plinth's tiles (2.4 × 1 m, 24 × 6.7 cm in running bond)
+const SKINS = {}, SKIN_ON = !window.__NOSKIN;
+function wallSkinMat(k){ if (SKINS[k]) return SKINS[k]; const [mw, mh] = { cast:[5, 3.2], wash:[5, 1.25], render:[4, 2], tile:[2.4, 1] }[k], W = 1024, H = 512, sx = W / mw, sy = H / mh, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d'), r = mulberry32(4410 + k.length * 7 + k.charCodeAt(0));
+  const wrap = (px, R, f) => { for (const o of [-W, 0, W]) if (px + o + R > 0 && px + o - R < W) f(px + o); }, D = a => `rgba(44,38,30,${a})`, L = a => `rgba(255,250,238,${a})`;
+  const cloud = (n, R0, R1, a0, a1, wy) => { for (let i = 0; i < n; i++){ const R = R0 + r() * (R1 - R0), py = r() * H, a = a0 + r() * (a1 - a0), C = r() < 0.72 ? D : L; wrap(r() * W, R, q => { for (const oy of wy ? [-H, 0, H] : [0]){ const g = x.createRadialGradient(q, py + oy, 0, q, py + oy, R); g.addColorStop(0, C(a)); g.addColorStop(1, C(0)); x.fillStyle = g; x.fillRect(q - R, py + oy - R, 2 * R, 2 * R); } }); } };
+  const speck = (n, a, s) => { for (let i = 0; i < n; i++){ x.fillStyle = r() < 0.6 ? D(a * (0.4 + r())) : L(a * (0.4 + r())); x.fillRect(r() * W, r() * H, 1 + r() * s, 1 + r() * s * 0.8); } };
+  if (k === 'cast'){ cloud(60, 60, 220, 0.015, 0.06, false); speck(15000, 0.10, 2.4); for (let i = 0; i < 260; i++){ x.fillStyle = D(0.2 + r() * 0.25); x.beginPath(); x.arc(r() * W, r() * H, 0.8 + r() * 1.5, 0, 7); x.fill(); }
+    for (const u of [0, 2.5]){ x.fillStyle = D(0.05); x.fillRect(u * sx, 0, u ? W / 2 : 0, H); x.fillStyle = D(0.5); x.fillRect(u * sx, 0, 3, H); x.fillStyle = L(0.34); x.fillRect(u * sx + 3, 0, 2, H); const g = x.createLinearGradient(u * sx - 16, 0, u * sx + 20, 0); g.addColorStop(0, D(0)); g.addColorStop(0.5, D(0.1)); g.addColorStop(1, D(0)); x.fillStyle = g; x.fillRect(u * sx - 16, 0, 36, H); }
+    for (const u of [0.45, 1.15, 1.75, 2.05]) for (const o of [0, 2.5]) for (const y of [0.5, 1.5, 2.1]) if (u !== 1.75 || y > 2){ const X = (u + o) * sx, Y = H - y * sy; x.fillStyle = D(0.55); x.beginPath(); x.arc(X, Y, 4.2, 0, 7); x.fill(); x.fillStyle = L(0.3); x.beginPath(); x.arc(X, Y + 1.4, 4.2, 0.3, 2.8); x.fill(); x.fillStyle = D(0.07 + r() * 0.07); x.fillRect(X - 2, Y + 4, 4, 20 + r() * 60); }
+    const g = x.createLinearGradient(0, H - 0.5 * sy, 0, H); g.addColorStop(0, D(0)); g.addColorStop(0.7, D(0.16)); g.addColorStop(1, D(0.34)); x.fillStyle = g; x.fillRect(0, H - 0.5 * sy, W, 0.5 * sy); }
+  else if (k === 'wash'){ const g = x.createLinearGradient(0, 0, 0, 0.35 * sy); g.addColorStop(0, D(0.30)); g.addColorStop(1, D(0)); x.fillStyle = g; x.fillRect(0, 0, W, 0.35 * sy);
+    for (let i = 0; i < 95; i++){ const l = (0.15 + Math.pow(r(), 1.8) * 1.05) * sy, w = 3 + r() * 20, a = 0.05 + r() * 0.15, px = r() * W; wrap(px, w, q => { const g2 = x.createLinearGradient(0, 0, 0, l); g2.addColorStop(0, D(a)); g2.addColorStop(0.5, D(a * 0.6)); g2.addColorStop(1, D(0)); x.fillStyle = g2; x.fillRect(q - w / 2, 0, w, l); x.fillRect(q - w / 5, 0, w / 2.5, l * 0.85); }); } }
+  else if (k === 'render'){ cloud(46, 50, 210, 0.02, 0.07, true); speck(26000, 0.13, 2.6); for (let i = 0; i < 7000; i++){ const X = r() * W, Y = r() * H, q = 1.5 + r() * 2.5; x.fillStyle = D(0.10 + r() * 0.10); x.fillRect(X, Y, q, 1.4); x.fillStyle = L(0.16); x.fillRect(X, Y - 1.6, q, 1.4); } }
+  else { const nx = 10, ny = 15, tw = W / nx, th = H / ny; for (let j = 0; j < ny; j++) for (let i = -1; i <= nx; i++){ const X = (i + (j % 2 ? 0.5 : 0)) * tw, Y = j * th, q = mulberry32(j * 97 + ((i + nx) % nx) * 13 + 5)(); x.fillStyle = q < 0.55 ? D(0.03 + 0.22 * q) : L(0.16 * (q - 0.5)); x.fillRect(X, Y, tw, th); x.fillStyle = L(0.13); x.fillRect(X + 3, Y + 3, tw - 5, 2); x.fillStyle = 'rgba(196,188,174,0.55)'; x.fillRect(X, Y, 3, th); } x.fillStyle = 'rgba(196,188,174,0.55)'; for (let j = 0; j < ny; j++) x.fillRect(0, j * th, W, 3); speck(9000, 0.12, 2);
+    const g = x.createLinearGradient(0, H - 0.3 * sy, 0, H); g.addColorStop(0, D(0)); g.addColorStop(1, D(0.28)); x.fillStyle = g; x.fillRect(0, H - 0.3 * sy, W, 0.3 * sy); }
+  const t = new THREE.CanvasTexture(c); t.wrapS = THREE.RepeatWrapping; t.wrapT = k === 'render' ? THREE.RepeatWrapping : THREE.ClampToEdgeWrapping; t.anisotropy = 8;
+  const m = new THREE.MeshLambertMaterial({ map:t, transparent:true, depthWrite:false, emissive:'#000000' }); m.userData.skin = [mw, mh]; lampWashOnce(m); return (SKINS[k] = m); }
+// (q: x, y, z the middle, nx, nz, w, h, and u0, v0 where its left lower corner lies on the wall in metres; wash: v0 left out, its top the picture's)
+function wallSkin(g, k, qs){ if (!SKIN_ON || !qs.length) return; const m = wallSkinMat(k), [mw, mh] = m.userData.skin; const me = quadsMesh(m, qs.map(q => ({ ...q, uv:[q.u0 / mw, k === 'wash' ? 1 - q.h / mh : (q.v0 || 0) / mh, (q.u0 + q.w) / mw, k === 'wash' ? 1 : ((q.v0 || 0) + q.h) / mh] }))); m.polygonOffsetFactor = -2; m.polygonOffsetUnits = -4; me.userData.noCast = true; me.userData.extra = me.userData.solo = true; me.receiveShadow = true; me.renderOrder = 1; g.add(me); return me; }
 function quadsMesh(mat, qs){
   // (V432, ユーザー: 汐見中央の入口に点滅 — the boards hung over the platforms (先発・次発, clocks, the track numbers) seen
   // through the opening from 150–330 m: their pictures 3 mm out from the cases flickered with them. Every caller's faces
@@ -6460,7 +6486,7 @@ function buildLots(g, s0, s1, o){
   if (VERGE_ON && 2456 >= s0 && 2456 < s1) sakuraJoint(g, o);
   if (!VERGE_ON) return;
   treePits(g, o, PITS.filter(p => p[0] >= s0 && p[0] < s1 && !BEDS.some(b => p[0] > b[0] && p[0] < b[1] && p[1] * b[2] > b[3] && p[1] * b[2] < b[4])));
-  { const L = []; for (const [a, b, sg, d0, d1] of BEDS){ const n = Math.round((b - a) / 8), w = (b - a) / n; for (let i = 0; i < n; i++) for (const d of [d1]) L.push([a + (i + 0.5) * w, sg * d, w + 0.02, 0.16]); for (const s of [a, b]) L.push([s, sg * (d0 + d1) / 2, 0.16, d1 - d0 - 0.16]); }
+  { const L = []; for (const [a, b, sg, d0, d1] of BEDS){ const n = Math.round((b - a) / 8), w = (b - a) / n; for (let i = 0; i < n; i++) for (const d of [d0, d1]) /* (V644, ユーザー: 線路側だけ縁が無い) */ L.push([a + (i + 0.5) * w, sg * d, w + 0.02, 0.16]); for (const s of [a, b]) L.push([s, sg * (d0 + d1) / 2, 0.16, d1 - d0 - 0.16]); }
     const M1 = L.filter(q => q[0] >= s0 && q[0] < s1); if (M1.length){ const K = inst(G.boxB, M.inst, M1.length); for (const [s, d, w, l] of M1){ const q = at(s, d, o); put(K, q.x, surfH(s, d) - 0.1, q.z, -q.h, w, 0.28, l, '#a9a69e'); } K.instanceMatrix.needsUpdate = true; K.instanceColor.needsUpdate = true; g.add(K); } }
   for (const L of GLOTS){ const wd = L[5] === 'weed'; if ((wd && L[4] <= VG_R) || window.__NOVERGE || L[1] <= s0 || L[0] >= s1) continue; const a = Math.max(s0, L[0]), b = Math.min(s1, L[1]), nS = Math.max(1, Math.round((b - a) / 2)), nD = Math.max(1, Math.round((L[4] - L[3]) / 1.5)), pos = [], uv = [], col = [], nor = [], ix = [];
     for (let i = 0; i <= nS; i++) for (let j = 0; j <= nD; j++){ const s = a + (b - a) * i / nS, d = L[2] * (L[3] + (L[4] - L[3]) * j / nD + (L[5] === 'path' ? 0.3 * (wn1(s / 7, 720) - 0.5) + 0.16 * (wn1(s / 2.3, 721 + j) - 0.5) : 0)), q = at(s, d, o), k = 0.95 + 0.1 * wn2(s / 9, Math.abs(d) / 7, 690);
@@ -7495,7 +7521,7 @@ const vehTInst = (g, cap) => { const m = inst(g, M.vehT, cap); m.customDepthMate
 // 2 kei wagon, 3 minivan, 4 kei truck, 5 taxi, 6 lorry, 7 bus)
 // (V603, ユーザー: 踏切待ちの車はもっと遠くから細かく、ほかの車は近くで細かく) the CARN_K cars nearest the eye within CARN_C, and besides them the cars waiting at a level
 // crossing (CARN_X either side along the line, CARN_D out) of the crossings up to CARN_R off
-const CARN_ON = !window.__NOCARN, CARN_N = 48, CARN_K = 14, CARN_C = 110, CARN_R = 260, CARN_X = 6.5, CARN_D = 34, CARNS = { sets:null, src:[], at:0, L:[] };
+const CARN_ON = !window.__NOCARN, CARN_N = 48, CARN_K = 14, CARN_P = 40, CARN_C = 110, CARN_R = 260, CARN_X = 6.5, CARN_D = 34, CARNS = { sets:null, src:[], at:0, L:[] };
 function carNear(cam){
   if (!CARN_ON) return;
   if (!CARNS.sets){ CARNS.sets = [0, 1, 2, 3, 4, 5, 6, 7].map(k => { const K = CARKS[k], sc = k === 7 ? 2 : 1, g = carGen(K, sc).make(), mt = carNMat(K, sc); lampWashMat(mt); const m = new THREE.InstancedMesh(shared(g), mt, CARN_N);
@@ -7509,7 +7535,9 @@ function carNear(cam){
     const w = o.matrixWorld.elements, a = o.instanceMatrix.array, g = o.geometry, vk = g.userData.carSet ? g.attributes.vKind.array : null;
     for (let i = 0; i < o.count; i++){ const k = i * 16, x = a[k + 12], y = a[k + 13], z = a[k + 14], X = w[0] * x + w[4] * y + w[8] * z + w[12], Y = w[1] * x + w[5] * y + w[9] * z + w[13], Z = w[2] * x + w[6] * y + w[10] * z + w[14], d = (X - cx) ** 2 + (Y - cy) ** 2 + (Z - cz) ** 2;
       const wq = onX(X, Z); if ((wq || d < CARN_C * CARN_C) && (d < 100 || -e[8] * (X - cx) - e[9] * (Y - cy) - e[10] * (Z - cz) > 0.35 * Math.sqrt(d) - 6)) L.push([Math.sqrt(d), o, i, vk ? (Math.abs(vk[i] - 0.2) < 0.05 ? 5 : Math.round(vk[i])) : g === G.truckShell ? 6 : 7, wq]); } }
-  L.sort((a, b) => a[0] - b[0]); let n = 0; { let k = 0, r = CARN_C; for (const c of L){ if (!c[4]){ if (k >= CARN_K){ if (k++ === CARN_K) r = (S.d9 + c[0]) / 2; continue; } S.d9 = c[0]; k++; } if (n < CARN_N) L[n++] = c; } CARN.uNR.value = r; CARN.uNC.value.set(cx, cy, cz); } CARN.uGl.value.copy(BUSG.uBusGlow.value); CARN.uND.value = GLOW.night ? 0 : 1;
+  // (V644, ユーザー: 運動公園の駐車場の車も停車中目に入る) beside its car park the CARN_P nearest, not the CARN_K
+  const KN = st && Math.abs(st.s - st.dir * 40 - 4990) < 150 ? CARN_P : CARN_K;
+  L.sort((a, b) => a[0] - b[0]); let n = 0; { let k = 0, r = CARN_C; for (const c of L){ if (!c[4]){ if (k >= KN){ if (k++ === KN) r = (S.d9 + c[0]) / 2; continue; } S.d9 = c[0]; k++; } if (n < CARN_N) L[n++] = c; } CARN.uNR.value = r; CARN.uNC.value.set(cx, cy, cz); } CARN.uGl.value.copy(BUSG.uBusGlow.value); CARN.uND.value = GLOW.night ? 0 : 1;
   for (const m of S.sets) m.count = 0;
   for (let j = 0; j < n; j++){ const [, o, i, k] = L[j], m = S.sets[k], q = m.count++; CARN_M.fromArray(o.instanceMatrix.array, i * 16).premultiply(o.matrixWorld); m.setMatrixAt(q, CARN_M);
     if (o.instanceColor) m.instanceColor.array.set(o.instanceColor.array.subarray(i * 3, i * 3 + 3), q * 3); }
@@ -12892,7 +12920,7 @@ function* buildScenery(g, s0, s1, o, rng){
           if (blocked(s, d, side)) continue;
           const grove = tnoise(s * 1.7, d * 1.3) > 0.62;
           // (none between the pool and the line)
-          treeMute = side < 0 && s > 4760 && s < 4842;
+          treeMute = side < 0 && (s > 4760 && s < 4842 || s > 5060 && s < PARK_END + 5 && d < 36);   // (V644, ユーザー: サッカー場等と線路の間の木は脈絡なくポツポツ — none there either)
           if (rng() < (grove ? 0.7 : 0.06)) tree(s, side * (d + rng() * 4), rng() < 0.3, 0.25);
           treeMute = false;
         }
@@ -13433,6 +13461,11 @@ function buildStations(g, s0, s1, o){
         for (let i = 0; i + 1 < cut.length; i++){ const p = cut[i], q = cut[i + 1], m = (p + q) / 2, w = q - p; if (w < 0.005) continue; const h = holes.find(h => m > h[0] && m < h[1]); const piece = (ya, yb2) => { if (yb2 - ya < 0.005) return; along ? xp(K, m, a, y0 + ya, w, yb2 - ya, t, c) : xp(K, a, m, y0 + ya, t, yb2 - ya, w, c); };
           if (!h) piece(yb, yt); else { piece(yb, Math.min(yt, h[2])); piece(Math.max(yb, h[3]), yt); } } };
       const f = R + 0.12, HW0 = Math.min(f + 0.95, 2.45), HW1 = Math.min(HW0 + 0.8, 3.3), DR = up ? [-8.8, 8.8, 0, CE] : [-1.35, 1.35, 0, 2.3], ST = up ? [] : [[-9.2, -7.1], [-6.15, -4.0], [4.0, 6.15], [7.1, 9.2]].map(([a, b]) => [a, b, SILL, WTOP]), BK = up ? [[2.9, 6.8, 0, 2.5], [7.5, 9.1, HW0, HW1], [-1.95, 1.95, up, up + 2.5]] : [[2.9, 6.8, 0, 2.5], [-5.6, -3.6, HW0, HW1], [-2.4, -0.4, HW0, HW1], [7.5, 9.1, HW0, HW1]], CRM = up ? '#f1f0ea' : '#ede9df';
+      // (V644, ユーザー: 地上駅舎の壁の質感も) the outer walls' surface: sprayed plaster, the plinth's tiles, a little of the rain's wash under the band
+      const SKR = [], SKT = [], skin = (to, u0, u1, a, ya, yb, dir, hs = []) => { const cut = [u0, u1, ...hs.flatMap(h => [h[0], h[1]])].filter(v => v >= u0 && v <= u1).sort((p, q) => p - q), side = dir === 'fwd' || dir === 'back';
+        for (let i = 0; i + 1 < cut.length; i++){ const p = cut[i], q1 = cut[i + 1], m = (p + q1) / 2, w = q1 - p; if (w < 0.02) continue; const h = hs.find(h => m > h[0] && m < h[1]), q = side ? q3(a, m) : q3(m, a), n = { out:[-Math.sin(q.h) * sgn, Math.cos(q.h) * sgn], in:[Math.sin(q.h) * sgn, -Math.cos(q.h) * sgn], fwd:[q.dx, q.dz], back:[-q.dx, -q.dz] }[dir];
+          for (const [y1, y2] of h ? [[ya, Math.min(yb, h[2])], [Math.max(ya, h[3]), yb]] : [[ya, yb]]) if (y2 - y1 > 0.02) to.push({ x:q.x + n[0] * 0.006, y:y0 + (y1 + y2) / 2, z:q.z + n[1] * 0.006, nx:n[0], nz:n[1], w, h:y2 - y1, u0:p + 20, v0:y1 }); } };
+      if (!up){ skin(SKR, -W, W, A2, 1.0, 3.55, 'out', [DR, ...ST]); skin(SKR, -W, W, A1, f - 0.1, 3.55, 'in', BK); skin(SKT, -W, W, A2 + 0.04, 0, 1.0, 'out', [DR]); for (const e of [-1, 1]){ skin(SKR, A1, A2, e * W, 1.0, 3.55, e > 0 ? 'fwd' : 'back'); skin(SKT, A1, A2, e * (W + 0.04), 0, 1.0, e > 0 ? 'fwd' : 'back'); } wallSkin(g, 'render', SKR); wallSkin(g, 'tile', SKT); }
       wall(XK, A2 - 0.05, 0.1, -W, W, -0.3, H, [DR, ...ST], CRM); wall(WK, A2 - 0.125, 0.05, -W + 0.1, W - 0.1, 0, CE, [DR, ...ST], CRM);
       wall(AK, A1 + 0.06, 0.12, -W, W, -0.3, H, BK, CRM); wall(WK, A1 + 0.135, 0.03, -W + 0.1, W - 0.1, 0, CE, BK, CRM);
       for (const e of [-1, 1]){ xp(XK, e * (W - 0.05), (A1 + A2) / 2, y0 - 0.3, 0.1, H + 0.3, A2 - A1, CRM); xp(WK, e * (W - 0.125), (A1 + A2) / 2, y0, 0.05, CE, A2 - A1 - 0.2, CRM); }
@@ -14351,7 +14384,7 @@ function buildStations(g, s0, s1, o){
       // not the bays with the drinks machines. In pieces of up to 5 m (it follows the curve), split round the windows
       if (UW && off === 0){
         const WC = '#d6d3cc', XW = -6.65, under = PFR(6.52) - 1.1 + 0.02;
-        const wins = [];
+        const wins = [], SK1 = [], SK2 = [];
         const LA = st.stop + HM_STAIR.lift[0], LB = st.stop + HM_STAIR.lift[1];   // (V257: the lift's shaft against the wall)
         for (let c = Math.ceil(CA / 10) * 10; c + 10 <= CB; c += 10) if (![-76, -4].some(e => st.stop + e >= c && st.stop + e <= c + 10) && !(c + 5.6 > LA && c + 4.4 < LB)) wins.push(c + 5);
         const cuts = new Set([A, B, CA, CB, hs, he]); for (const w of wins){ cuts.add(w - 0.6); cuts.add(w + 0.6); }
@@ -14363,12 +14396,17 @@ function buildStations(g, s0, s1, o){
             const win = wins.some(w => Math.abs(m - w) < 0.6), sk = at(m, D(-6.518), o);   // (the skin 3 cm, just proud of the body's face at −6.52)
             // (V254) the wall's body unlit (M.inst); its inner face a thin skin lit after dark (uWallMat), so only the
             // platform side shows the platform's lights, not the outside
-            const wp = (y0, y1) => { put(UW, q.x, (y0 + y1) / 2, q.z, -q.h, L, y1 - y0, 0.26, WC); put(UL, sk.x, (y0 + y1) / 2, sk.z, -sk.h, L, y1 - y0, 0.03, WC); };
+            const wp = (y0, y1) => { put(UW, q.x, (y0 + y1) / 2, q.z, -q.h, L, y1 - y0, 0.26, WC); put(UL, sk.x, (y0 + y1) / 2, sk.z, -sk.h, L, y1 - y0, 0.03, WC);
+              // (V644) its surface: the concrete's, and in the open the rain's marks from its top
+              const f = at(m, D(XW + 1), o), nl = Math.hypot(f.x - q.x, f.z - q.z), n = [(f.x - q.x) / nl, (f.z - q.z) / nl], yy0 = Math.max(y0, y), sd = n[1] * q.dx - n[0] * q.dz >= 0 ? 1 : -1, u0 = sd > 0 ? a0 + 1.25 : -a1 - 1.25 + 5000, c0 = { x:sk.x + n[0] * 0.02, z:sk.z + n[1] * 0.02, nx:n[0], nz:n[1], w:a1 - a0, u0 };
+              if (y1 - yy0 > 0.05){ SK1.push({ ...c0, y:(yy0 + y1) / 2, h:y1 - yy0, v0:yy0 - y }); if (top === 2.0) SK2.push({ ...c0, y:y + 2.0 - 0.6, h:1.2 }); } };
+            if (top === 2.0 && SKIN_ON) put(UL, q.x, y + 2.03, q.z, -q.h, L, 0.07, 0.36, '#c4c1b8');   // (the coping on the open wall)
             const yb = m > hs && m < he ? y - 0.5 : y;   // (V257: over the stair down to the parapet's top, the shaft's side)
             if (!win){ wp(yb, y + top); continue; }
             wp(yb, y + 0.95); wp(y + 1.95, y + top);
             const f = at(m, D(XW + 1), o), nl = Math.hypot(f.x - q.x, f.z - q.z), nx = (f.x - q.x) / nl, nz = (f.z - q.z) / nl;
             for (const k2 of [1, -1]) UQ[k2 > 0 ? 0 : 1].push({ x:q.x, y:y + 1.45, z:q.z, nx:nx * k2, nz:nz * k2, w:1.2, h:1.0 }); } }
+        wallSkin(g, 'cast', SK1); wallSkin(g, 'wash', SK2);
         // (V257, ユーザー: 本町のホームから改札へ下りる階段、折り返さずまっすぐ；エレベーターも) the stair: from the way in at
         // he straight down toward 汐見中央 to the concourse floor (in the concourse box's channel, stationU): risers about
         // 0.164, treads 0.30, in three flights with a 1.5 m landing between, each tread a slab; handrails both sides.
@@ -14396,6 +14434,7 @@ function buildStations(g, s0, s1, o){
           for (let k = 0; k < nw; k++){ const m = hs + (he - hs) * (k + 0.5) / nw; if (m < s0 || m >= s1) continue;
             // (V261: the walls, and the shaft's linings, in the lit kit: the whole shaft lit after dark as the wall)
             const q = at(m, D(-(H.d0 - 0.06)), o), L = (he - hs) / nw + 0.01; put(UL, q.x, q.y + 1.1 + 0.55, q.z, -q.h, L, 1.1, 0.12, WC);
+            { const f = at(m, 0, o), nl = Math.hypot(f.x - q.x, f.z - q.z), n = [(f.x - q.x) / nl, (f.z - q.z) / nl]; wallSkin(g, 'cast', [{ x:q.x + n[0] * 0.066, y:q.y + 1.65, z:q.z + n[1] * 0.066, nx:n[0], nz:n[1], w:L, h:1.1, u0:m - L / 2 + 1.25, v0:0 }]); }
             // the shaft's track side lined from the concourse's ceiling up the wall's face to its top (over the cut
             // faces of the platform's floor and the viaduct's slab); its back side under the wall's skin, down from
             // the wall's foot over the viaduct's parapet and slab, in the skin's plane
@@ -16108,7 +16147,14 @@ const wRoom = (x, X, y, ww, hh, cw, rh) => { const r = mulberry32(Math.round(ww 
       if (r() < 0.17){ const bl = H * (0.22 + 0.4 * r()); x.fillStyle = 'rgba(214,212,200,0.62)'; x.fillRect(X + u, yt, w1, bl); x.fillStyle = 'rgba(70,70,64,0.22)'; for (let k = 0.18; k < bl; k += 0.18) x.fillRect(X + u, yt + k, w1, 0.05); } } }
   for (let u = -hh * r(); u < ww; u += 7 + 9 * r()){ const b = 1.6 + 3.4 * r(); x.fillStyle = `rgba(222,238,246,${0.10 + 0.08 * r()})`; x.beginPath(); x.moveTo(X + u + hh * 0.6, y); x.lineTo(X + u + hh * 0.6 + b, y); x.lineTo(X + u + b, y + hh); x.lineTo(X + u, y + hh); x.fill(); }
   const g = x.createLinearGradient(0, y, 0, y + 0.7); g.addColorStop(0, 'rgba(8,14,18,0.6)'); g.addColorStop(1, 'rgba(8,14,18,0)'); x.fillStyle = g; x.fillRect(X, y, ww, 0.7); x.restore(); };
-const wJoints = (x, w, h, step, col, horiz) => { if (WF) wFine(x, w, h, step, horiz); x.fillStyle = col; for (let k = step; k < w; k += step) x.fillRect(k - 0.03, 0, 0.06, h); if (horiz) for (let k = horiz; k < h; k += horiz) x.fillRect(0, k - 0.03, w, 0.06); };
+// (V644, ユーザー: 線が窓にぶつかっている、線は無くて良い、大事なのは質感) a wall without joints: broad clouds of a deeper or paler shade, the grain, the rain's wash down from the top, the foot a
+// little darker (wFine's panels, their lines and tie holes ran into the windows)
+const wSoft = (x, w, h) => { const r = mulberry32(Math.round(w * 91 + h * 13)), st = WF === 2;
+  for (let i = 0; i < w * h * 0.05 + 8; i++){ const R = 1.2 + 3.4 * r(), X = r() * w, Y = r() * h, d = r() < 0.5, a = 0.05 + 0.07 * r(), c = d ? (st ? '92,74,48' : '58,50,40') : '255,253,245', g = x.createRadialGradient(X, Y, 0, X, Y, R); g.addColorStop(0, `rgba(${c},${a})`); g.addColorStop(1, `rgba(${c},0)`); x.fillStyle = g; x.fillRect(X - R, Y - R, 2 * R, 2 * R); }
+  for (let i = 0; i < w * h * 3; i++){ x.fillStyle = r() < 0.55 ? 'rgba(50,44,36,0.065)' : 'rgba(255,255,250,0.085)'; const q = 0.06 + 0.16 * r(); x.fillRect(r() * w, r() * h, q * (0.8 + r()), q * 0.7); }
+  for (let i = 0; i < w * 0.5; i++){ const X = r() * w, l = h * (0.1 + 0.35 * r()), g = x.createLinearGradient(0, 0, 0, l); g.addColorStop(0, `rgba(60,52,42,${0.05 + 0.07 * r()})`); g.addColorStop(1, 'rgba(60,52,42,0)'); x.fillStyle = g; x.fillRect(X, 0, 0.08 + 0.3 * r(), l); }
+  const g = x.createLinearGradient(0, h - Math.min(0.9, h * 0.25), 0, h); g.addColorStop(0, 'rgba(70,60,46,0)'); g.addColorStop(1, 'rgba(70,60,46,0.13)'); x.fillStyle = g; x.fillRect(0, h - Math.min(0.9, h * 0.25), w, Math.min(0.9, h * 0.25)); };
+const wJoints = (x, w, h, step, col, horiz) => { if (WF){ wSoft(x, w, h); return; } x.fillStyle = col; for (let k = step; k < w; k += step) x.fillRect(k - 0.03, 0, 0.06, h); if (horiz) for (let k = horiz; k < h; k += horiz) x.fillRect(0, k - 0.03, w, 0.06); };
 const wMark = (x, X, y, ww, hh, a = 0.5) => { if (!FACADE_ON) return; x.save(); x.globalCompositeOperation = 'destination-out'; x.fillStyle = `rgba(0,0,0,${a})`; x.fillRect(X, y, ww, hh); x.restore(); };
 let _wwn = 0;
 const wWin = (x, X, y0, ww, hh, Y, frame) => { if (FACADE_ON){ const y = Y(y0 + hh), fr = frame || '#c9c4b8', n = ++_wwn, q = (n * 0.618) % 1, b = 0.08;
@@ -19809,6 +19855,7 @@ function buildSignal(g, sig, o){
     rec.heads[route] = hd;
   }
   sigFlush(g, grp);
+  if (sig.track === 'side' && loopOf(sig.i) && (sig.dir > 0) === !!loopOf(sig.i).right) for (const m of grp.children) if (m.isMesh) m.userData.extra = true;   // (V644: added since the table of unseen things was made)
   g.userData.signals.push(rec);
 }
 
@@ -21639,7 +21686,7 @@ function signMat(dir){
   const key = dir > 0 ? 'down' : 'up';
   if (!SIGN_MATS[key]){
     const cv = document.createElement('canvas'); cv.width = 440; cv.height = 108; const x = cv.getContext('2d'), wh = window.__SIGNWHITE;   // (__SIGNWHITE: black on white, for comparing)
-    x.fillStyle = wh ? '#f1efe6' : '#0c0d0e'; x.fillRect(0, 0, 440, 108); x.strokeStyle = wh ? '#141414' : '#f4f4ee'; signGlyphs(x, dir > 0 ? '山ノ辺' : '汐見中央', 440, 108, 88, 11.5);
+    x.fillStyle = wh ? '#f1efe6' : '#0c0d0e'; x.fillRect(0, 0, 440, 108); x.strokeStyle = wh ? '#141414' : '#f4f4ee'; signGlyphs(x, dir > 0 ? '山ノ辺' : '汐見中央', 440, 108, 88, 13.2);   /* (V644, ユーザー: 方向幕のフォントを少しだけ太く) 11.5 before */
     const tx = new THREE.CanvasTexture(cv); tx.anisotropy = 4; const m = new THREE.MeshLambertMaterial({ map:tx, emissiveMap:tx, emissive:GLOW.night ? '#d8d8cf' : '#000000' });
     nightMats.push([m, '#d8d8cf']); SIGN_MATS[key] = m;
   }
@@ -21748,7 +21795,8 @@ function buildCarKind(k){
     let z0 = -ZF; for (const [a, b] of doorCuts.concat([[ZF - RC, ZF - RC]])){ if (a > z0) box(0.012, B1 - B0, a - z0, sd * (HW + 0.006), (B0 + B1) / 2, (z0 + a) / 2, bandM); z0 = b; }
     box(0.06, 0.06, L, sd * (HW + 0.03), sideTop + 0.01, zc, bodyM); }   // the band; the rain gutters
   // the gangway ends: bellows, and the dark opening
-  for (const e of k.cab ? [-1] : [-1, 1]){ box(1.25, 2.0, 0.25, 0, 2.15, e * (ZF + 0.12), carMat('#3a3d3f')); box(0.9, 1.85, 0.05, 0, 2.15, e * (ZF + 0.26), carMat('#151718')); }
+  for (const e of k.cab ? [-1] : [-1, 1]){ // (V644, ユーザー: 貫通扉は普通にガラスで) hollow now, a way through: its sides, its top, the foot plate
+    const BL = carMat('#3a3d3f'); for (const q of [-1, 1]) box(0.205, 2.0, 0.26, q * 0.5225, 2.15, e * (ZF + 0.125), BL); box(0.84, 0.11, 0.26, 0, 3.095, e * (ZF + 0.125), BL); box(0.84, 0.05, 0.26, 0, FLOOR - 0.015, e * (ZF + 0.125), carMat('#6c7072')); }
   // ---- the sides: two-pane windows, double doors (room left beside each for a pocket window) ----
   const dw = 1.3, dm = 0.45, cabDoor = 8.95, cabW = 0.62, d1f = DOORS[0] + dw / 2 + dm, cabB = cabDoor - cabW / 2;
   const crewW = Math.min(0.72, cabB - d1f - 0.3), crewZ = (d1f + cabB) / 2;
@@ -21908,6 +21956,7 @@ function buildCarKind(k){
       const EW = [0.67, 1.15], EY = [SILL, WTOP], exm = (EW[0] + EW[1]) / 2, eym = (EY[0] + EY[1]) / 2, ew = EW[1] - EW[0], eh = EY[1] - EY[0];
       { const s = new THREE.Shape(), X = HW - 0.001; s.moveTo(-X, BODY0); s.lineTo(X, BODY0); s.lineTo(X, sideTop); s.lineTo(-X, sideTop); s.closePath();
         for (const o of [-1, 1]) s.holes.push(new THREE.Path(carRR(ew, eh, 0.05, new THREE.Path()).getPoints(3).map(p => new THREE.Vector2(p.x + o * exm, p.y + eym))));
+        { const h = new THREE.Path(); h.moveTo(-0.4, FLOOR + 0.01); h.lineTo(0.4, FLOOR + 0.01); h.lineTo(0.4, FLOOR + 1.86); h.lineTo(-0.4, FLOOR + 1.86); h.closePath(); s.holes.push(h); }   // (V644) the gangway's opening
         const g = new THREE.ExtrudeGeometry(s, { depth:0.02, bevelEnabled:false, curveSegments:3 }); g.translate(0, 0, e > 0 ? ze - 0.02 : ze); root.add(new THREE.Mesh(g, bodyM));
         for (const o of [-1, 1]){ const zg = ze - e * 0.03; box(ew + 0.02, eh + 0.02, 0.008, o * exm, eym, zg, TM.glass);
           for (const y of [EY[0] + 0.018, EY[0] + eh * 0.47, EY[1] - 0.016]) box(ew, 0.034, 0.016, o * exm, y, zg, silver); for (const q of [-1, 1]) box(0.028, eh, 0.016, o * exm + q * (ew / 2 - 0.014), eym, zg, silver); } }
@@ -21920,9 +21969,11 @@ function buildCarKind(k){
           box(sw - 0.04, 0.1, 0.008, o * (hw + 0.04 + (sw - 0.04) / 2), FLOOR + 0.05, zw - e * 0.004, insideM('#83878a')); }
         box(2 * hw, H - hh, 0.004, 0, FLOOR + (H + hh) / 2, zw, wall); box(2 * hw, 0.004, 0.05, 0, FLOOR + hh, ze - e * 0.055, ST); box(2 * hw, 0.035, 0.012, 0, FLOOR + hh + 0.0175, zw - e * 0.004, RIM); box(2 * hw, 0.008, 0.05, 0, FLOOR + 0.004, ze - e * 0.055, RIM);
         const F = (g, x, y, z, m) => { const t = new THREE.Mesh(g, m); t.position.set(x, y, z); if (e > 0) t.rotation.y = Math.PI; root.add(t); return t; }, zd = ze - e * 0.036;
-        { const r = carRR(0.47, 0.83, 0.09, new THREE.Shape()); r.holes.push(carRR(0.42, 0.78, 0.07, new THREE.Path())); F(new THREE.ShapeGeometry(r, 5), 0, FLOOR + 1.3, zd - e * 0.004, DK); F(carRRGeo(0.43, 0.79, 0.075), 0, FLOOR + 1.3, zd - e * 0.002, insideM('#efefef', 0, 'next')); }
+        { const r = carRR(0.47, 0.83, 0.09, new THREE.Shape()); r.holes.push(carRR(0.42, 0.78, 0.07, new THREE.Path())); F(new THREE.ShapeGeometry(r, 5), 0, FLOOR + 1.3, zd - e * 0.004, DK); box(0.43, 0.79, 0.006, 0, FLOOR + 1.3, ze - e * 0.028, TM.glass); { const b = carRR(0.47, 0.83, 0.09, new THREE.Shape()); b.holes.push(carRR(0.42, 0.78, 0.07, new THREE.Path())); const m = new THREE.Mesh(new THREE.ShapeGeometry(b, 5), DK); m.position.set(0, FLOOR + 1.3, ze - e * 0.018); if (e < 0) m.rotation.y = Math.PI; root.add(m); } }
         box(0.03, 0.17, 0.012, e * 0.33, FLOOR + 0.92, zd - e * 0.004, RIM); box(0.022, 0.13, 0.03, e * 0.33, FLOOR + 0.92, zd - e * 0.02, insideM('#8f9598')); }
-      box(0.84, 1.9, 0.01, 0, FLOOR + 0.95, ze - e * 0.028, insideM('#b4b9bc', 0, 'steel')); }
+      // (V644) the door's steel with its window cut through: the next car itself seen through the glass
+      for (const q of [-1, 1]){ const s = new THREE.Shape(); s.moveTo(-0.42, 0); s.lineTo(0.42, 0); s.lineTo(0.42, 1.9); s.lineTo(-0.42, 1.9); s.closePath(); s.holes.push(new THREE.Path(carRR(0.42, 0.78, 0.07, new THREE.Path()).getPoints(4).map(p => new THREE.Vector2(p.x, p.y + 1.3))));
+        const m = new THREE.Mesh(new THREE.ShapeGeometry(s), insideM('#b4b9bc', 0, 'steel')); m.position.set(0, FLOOR, ze - e * 0.028 + q * 0.005); if (q < 0) m.rotation.y = Math.PI; root.add(m); } }
     if (k.cab){ box(IW, CEIL - FLOOR, 0.004, 0, (FLOOR + CEIL) / 2, PZ - 0.003, wall);
       // the cab's back wall: a steel door in the middle with its window, a wide window either side in a screwed metal frame, a rail before each; through them the dim cab and the light of its front windows (uWinE: dark after dark)
       const RIM = insideM('#c6cacc'), DK = insideM('#20272b'), OUT = insideM('#000000'), CON = insideM('#3b464b'), y0 = FLOOR + 1.42, zz = PZ - 0.003, B = (w, h, t, x, y, d, m) => box(w, h, t, x, y, zz - d, m);
@@ -23796,6 +23847,10 @@ const sound = (() => {
   // bell, master, FX_V: 6 dB under, against the motors brought up with the running sound.) Each pitched by how its
   // axle closes, and as late as the sound takes to come.
   const OTH_N = 2, OTH_R = 250, OTH_V = 0.8, WIND_KMH = 200, oth = [], pass = { near:0, booms:0, wind:0, motor:0, hits:0, opens:0, closes:0, bells:0, rels:0 };
+  const OTH_TONE = 46;
+  // (one low tone's strength at v in mode md, dB, as our own train's is worked out in frame)
+  function othLow(m, md, v){ const br = md === 'B', pw = md === 'P'; let d = lowAt(LOW[md][m], v); if (br && m !== 14.65 && LOW.P[m]) d = Math.min(d, 6 + lowAt(LOW.P[m], v) + lowAt(LOW.B[14.65], v) - lowAt(LOW.P[14.65], v) + 40 * smooth(40, 54, v));
+    if (br && m !== 4 && LOW.P[m]){ const w = smooth(20, 32, v); d = Math.max(-99, lowAt(LOW.P[m], v)) * (1 - w) + d * w; } if (m > 40 && br) d -= 8 * (1 - smooth(50, 60, v)); if (m === 4) d -= 5 * (1 - smooth(50, 60, v)); return d - LOW_0; }
   const KNOCK_REF = 2.5, OTH_HIT = 0, OTH_NEAR = 20, OTH_FADE = 150;
   const othFall = (d, ref) => Math.min(1, ref / d) * Math.min(1, OTH_NEAR / d);
   // (V541, ユーザー: 対向列車にもブレーキ緩解音・ドア開閉音・発車ベルを、自分の列車より小さく) At the stations too: its doors
@@ -23965,8 +24020,14 @@ const sound = (() => {
         const o = { tr:null, osc:{}, s:0, v:0, acc:0, inside:null };
         const bq = (type, f, to) => { const x = ctx.createBiquadFilter(); x.type = type; x.frequency.value = f; x.Q.value = 0.7; x.connect(to); return x; };
         const gn = to => { const g = ctx.createGain(); g.gain.value = 0; g.connect(to); return g; };
-        o.lp = bq('lowpass', 3000, run); const ohp = bq('highpass', 120, o.lp);
-        for (const m in MOTOR_TABLES){ const os = ctx.createOscillator(); os.setPeriodicWave(waves[m][MOTOR_TABLES[m].findIndex(e => e[0] === (m === 'C' ? 91 : 84))]); os.frequency.value = 1; const g = gn(ohp); os.connect(g); os.start(); o.osc[m] = [os, g]; }
+        o.lp = bq('lowpass', 3000, run); const ohp = bq('highpass', 120, o.lp), rnSrc = noise;
+        // (V644, ユーザー: 交換駅ですれ違う相手電車の音を今の走行音に基づいて) the motors as our own train's are now: every mode's tables by the speed, and under them the low speeds' own tones
+        // (LOW: those OTH_TONE dB or more at some speed; the rest lie under its neighbours at that distance), and the body under the floor. A train far off or standing is taken off the way out
+        o.ohp = ohp; o.mo = gn(ohp); o.mo.gain.value = 1; o.lo = gn(o.lp); o.lo.gain.value = 1; o.on = true; o.off = 0;
+        for (const m in MOTOR_TABLES){ const os = MOTOR_TABLES[m].map((e, i) => { const s = ctx.createOscillator(); s.setPeriodicWave(waves[m][i]); s.frequency.value = 1; const g = gn(o.mo); s.connect(g); s.start(); return [s, g]; }); o.osc[m] = os; }
+        o.low = []; if (LOW_ON) for (const m of [...new Set([...Object.keys(LOW.P), ...Object.keys(LOW.C), ...Object.keys(LOW.B)])].map(Number).filter(m => m < 87 && ['P', 'C', 'B'].some(k => LOW[k][m] && LOW[k][m].some((x, i) => i % 2 && x >= OTH_TONE)))){
+          const s = ctx.createOscillator(), g = gn(o.lo); s.type = 'sine'; s.frequency.value = 1; s.connect(g); s.start(); o.low.push([s, g, m]); }
+        if (LOW_ON){ const a = bq('lowpass', 115, bq('lowpass', 115, o.deep = gn(o.lo))); rnSrc.connect(a); }
         const rn = ctx.createBufferSource(); rn.buffer = buf; rn.loop = true; rn.start(0, 0.4 + 0.7 * j);
         o.hitLp = bq('lowpass', 3000, runOut); o.hit = ctx.createGain(); o.hit.connect(o.hitLp);   // (its knocks out the way ours go)
         o.stn = gn(master); o.stnLp = bq('lowpass', 5000, o.stn); o.doorLp = bq('lowpass', 12000, o.stnLp); o.src = [];   // (V541: its doors and its brake)
@@ -24023,7 +24084,7 @@ const sound = (() => {
         hornN = ctx.createGain(); hornN.gain.value = 0;
         const hns = ctx.createBufferSource(); hns.buffer = buf; hns.loop = true; chain(hns, bq('bandpass', 1500, 0.6), hornN, trumpet); hns.start(0, 0.7);
       }
-      relBuf = pcmBuf(REL_PCM); doorOpenBuf = pcmBuf(DOOR_OPEN_PCM); doorCloseBuf = pcmBuf(DOOR_CLOSE_PCM);
+      relBuf = pcmBuf(REL_PCM); doorOpenBuf = rollUp(pcmBuf(DOOR_OPEN_PCM), 0.3, 1.95); doorCloseBuf = rollUp(pcmBuf(DOOR_CLOSE_PCM), 0.85, 3.05);
       {
         // departure bell: a soft triangle tone flicking between two pitches 12 times a second ("piro-piro-piro"),
         // from the platform's speakers (a little echo off the platform roof)
@@ -24352,13 +24413,15 @@ const sound = (() => {
     const mine = st.dir * st.v / 3.6, open = st.doorsOpen ? 1.4 : 1;
     for (const o of oth){
       const tr = o.tr;
-      if (!tr){ for (const m in o.osc) o.osc[m][1].gain.setTargetAtTime(0, now, 0.2); o.gust.gain.setTargetAtTime(0, now, 0.03); o.stn.gain.setTargetAtTime(0, now, 0.02); o.bell.gain.setTargetAtTime(0, now, 0.02); continue; }
+      if (!tr){ if (o.on){ for (const m in o.osc) for (const [, g] of o.osc[m]) g.gain.setTargetAtTime(0, now, 0.2); for (const [, g] of o.low) g.gain.setTargetAtTime(0, now, 0.2); if (o.deep) o.deep.gain.setTargetAtTime(0, now, 0.2);
+        o.off = o.off || now; if (now > o.off + 1.5){ o.on = false; o.mo.disconnect(); o.lo.disconnect(); } } o.gust.gain.setTargetAtTime(0, now, 0.03); o.stn.gain.setTargetAtTime(0, now, 0.02); o.bell.gain.setTargetAtTime(0, now, 0.02); continue; }
       const r = nearOf(tr), v = tr.v, v0 = o.v, its = tr.dir * v / 3.6;
       // speeding up, holding or slowing, from how its speed goes (km/h a second, smoothed)
       if (dt > 0){ o.acc += ((v - o.v) / dt - o.acc) * Math.min(1, dt / 0.6); }
       o.v = v;
       const pw = o.acc > 0.4 && v > 1, br = o.acc < -0.6 && v > 3;
-      const lw = pw ? smooth(6, 20, v) * 0.9 : br ? smooth(6, 14, v) : 0, cw = (1 - lw) * smooth(15, 55, v);
+      const lw = pw ? smooth(0.8, 4, v) * 0.95 : br ? smooth(1.5, 6, v) : 0, cw = (1 - lw) * (!pw && !br ? smooth(5, 14, v) : smooth(15, 55, v)), md = pw ? 'P' : br ? 'B' : 'C';   // (V644: as our own)
+      if (v > 0.5){ o.off = 0; if (!o.on){ o.on = true; o.mo.connect(o.ohp); o.lo.connect(o.lp); } } else if (o.on && (o.off = o.off || now) < now - 1.5){ o.on = false; o.mo.disconnect(); o.lo.disconnect(); }
       // the motors from the motor cars' bogies, each as loud as it is near (othFall); higher as the nearest closes,
       // lower as it goes; farther duller. fade: the whole train's, as it comes within OTH_R
       const myLat = crossD(st.s, st.cross), fade = 1 - smooth(OTH_FADE, OTH_R, r.d); let iM = 0, nM = null;
@@ -24367,8 +24430,14 @@ const sound = (() => {
       const dopOf = ([x, d]) => 343 / (343 - clamp(-(x / d) * (its - mine), -60, 60));
       const attM = Math.sqrt(iM) * open * fade, dopM = dopOf(nM), att = Math.min(1, 5 / r.d) * open;
       o.lp.frequency.setTargetAtTime((st.doorsOpen ? 6000 : 3500) / (1 + r.d / 60), now, 0.1); o.hitLp.frequency.setTargetAtTime((st.doorsOpen ? 7000 : 4000) / (1 + r.d / 60), now, 0.1);
-      for (const m in o.osc){ const [os, g] = o.osc[m], l = m === 'C' ? cw : (m === 'P') === pw && (pw || br) ? lw : 0;
-        os.frequency.setTargetAtTime(Math.max(0.5, v / MOTOR_KMH * dopM), now, 0.05); g.gain.setTargetAtTime(OTH_V * MOTOR_V * l * attM, now, 0.1); }
+      if (o.on){ const f1 = Math.max(0.5, v / MOTOR_KMH * dopM), A = OTH_V * MOTOR_V * attM;
+        for (const m in o.osc){ const T = MOTOR_TABLES[m], i = T.findIndex(([s]) => s > v), l = m === 'C' ? cw : (m === 'P') === pw && (pw || br) ? lw : 0;
+          o.osc[m].forEach(([os, g], j) => { let w = 0; if (i < 0) w = j === T.length - 1 ? 1 : 0; else if (i === 0) w = j ? 0 : 0.5 + 0.5 * v / T[0][0]; else { const f = (v - T[i - 1][0]) / (T[i][0] - T[i - 1][0]); w = j === i - 1 ? 1 - f : j === i ? f : 0; }
+            os.frequency.setTargetAtTime(f1, now, 0.05); g.gain.setTargetAtTime(A * l * w, now, 0.15); }); }
+        const loK = 1 - smooth(44, 60, v), on = pw ? 0.97 * smooth(0.8, 4, v) : br ? smooth(1.5, 6, v) : smooth(5, 14, v);
+        for (const [os, g, m] of o.low){ const d = loK > 0 && v > 0.5 && LOW[md][m] ? othLow(m, md, v) : -99;
+          os.frequency.setTargetAtTime(Math.max(0.3, m * f1), now, 0.05); g.gain.setTargetAtTime(d < -46 ? 0 : A * lowK * loK * on * (1 + 0.25 * smooth(18, 25, v) * (1 - smooth(44, 54, v))) * (m > 25 ? smooth(4.5, 10, v) : 1) * Math.pow(10, d / 20), now, pw ? 0.12 : 0.3); }
+        if (o.deep) o.deep.gain.setTargetAtTime(LOW_DEEP * OTH_V * attM * smooth(5, 26, v) * loK, now, 0.2); }
       // its axles' knocks, each as loud as that axle is near
       const ds = tr.s - o.s;
       if (ds !== 0 && Math.abs(ds) < 20 && v > 0.5) for (const off of AXLES){
@@ -24434,6 +24503,11 @@ const sound = (() => {
     if (fr < 0.98){ const tau = 0.2 / (1 - fr); g.gain.setValueAtTime(a, Math.max(hold, now + f)); g.gain.setTargetAtTime(0, Math.max(hold, now + f), tau); end = Math.min(end, hold + 6 * tau); }
     s.start(now, from); s.stop(end); return { s, g, a, end };
   }
+  // (V644, ユーザー: ドアの転がる音を少しだけ強く) the leaves' rolling (130–1200 Hz, between a and b s) ROLL_DB louder, the air and the last knock as they were
+  const ROLL_DB = window.__ROLLDB ?? 3;
+  function rollUp(b, a, e){ if (!b || !ROLL_DB) return b; const d = b.getChannelData(0), n = d.length, sr = b.sampleRate, y = Float32Array.from(d), q = 1 - Math.exp(-2 * Math.PI * 1300 / sr), k = Math.pow(10, ROLL_DB / 20) - 1;
+    for (const dir of [1, -1, 1, -1]){ let z = 0; for (let i = dir > 0 ? 0 : n - 1; i >= 0 && i < n; i += dir){ z += (y[i] - z) * q; y[i] = z; } }   // (there and back: no delay against the rest)
+    for (let i = 0; i < n; i++){ const t = i / sr, w = smooth(a, a + 0.15, t) * (1 - smooth(e - 0.15, e, t)); d[i] = clamp(d[i] + k * w * y[i], -1, 1); } return b; }
   function pcmBuf(b64){
     try { const s = atob(b64), n = s.length >> 1, b = ctx.createBuffer(1, n, 44100), d = b.getChannelData(0);
       for (let i = 0; i < n; i++){ const v = s.charCodeAt(2 * i) | (s.charCodeAt(2 * i + 1) << 8); d[i] = (v > 32767 ? v - 65536 : v) / 32768; }
