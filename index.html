@@ -7640,7 +7640,7 @@ function daigakuFront(g, o, K){
     const G2 = new THREE.BufferGeometry(); for (const [k, v, n] of [['position', P, 3], ['normal', N, 3], ['uv', U, 2]]) G2.setAttribute(k, new THREE.Float32BufferAttribute(v, n)); const me = new THREE.Mesh(G2, mat); me.userData.noCast = true; me.receiveShadow = true; g.add(me); }
   // the stop's pole and bench, the bus standing at it, facing 汐見 (its kerb on the left)
   { const q = at(3624, -13.4, o), y = Y(3624, -13.4); busPole(g, q.x, y, q.z, -q.h, Math.cos(q.h), Math.sin(q.h));
-    g.add(faceMesh(textMat('busTT', 128, 192, (x, w, H) => { x.fillStyle = '#f6f6f2'; x.fillRect(0, 0, w, H); x.fillStyle = '#2f6fb3'; x.fillRect(0, 0, w, 26); x.fillStyle = '#30363b'; for (let r = 0; r < 13; r++) for (let c = 0; c < 2; c++) x.fillRect(10 + c * 58, 38 + r * 11, 14 + 30 * hash2(r, c), 4); }), 0.42, 0.62, q.x + Math.sin(q.h) * 0.05, y + 1.35, q.z - Math.cos(q.h) * 0.05, Math.sin(q.h), -Math.cos(q.h)));
+    g.add(faceMesh(plainBack(textMat('busTT', 128, 192, (x, w, H) => { x.fillStyle = '#f6f6f2'; x.fillRect(0, 0, w, H); x.fillStyle = '#2f6fb3'; x.fillRect(0, 0, w, 26); x.fillStyle = '#30363b'; for (let r = 0; r < 13; r++) for (let c = 0; c < 2; c++) x.fillRect(10 + c * 58, 38 + r * 11, 14 + 30 * hash2(r, c), 4); })), 0.42, 0.62, q.x + Math.sin(q.h) * 0.05, y + 1.35, q.z - Math.cos(q.h) * 0.05, Math.sin(q.h), -Math.cos(q.h)));
     const BB = benchKit(1); const b = at(3630, -12.2, o); benchPut(BB, b.x, Y(3630, -12.2), b.z, -b.h + Math.PI); benchDone(g, BB); }
   { const q = at(3594, -13.4, o), y = Y(3594, -13.4); busPole(g, q.x, y, q.z, -q.h, Math.cos(q.h), Math.sin(q.h)); }
   { const V = vehParts(1), q = at(3627.5, -15.7, o); vehicle(V, q.x, Y(3627.5, -15.7), q.z, -q.h + Math.PI, 'bus', busCol(5)); vehDone(g, V); }
@@ -7655,6 +7655,7 @@ function taxiPole(g, x, y, z, yaw, nx, nz){ put0(g, G.boxB, M.pole, x, y, z, yaw
     for (const e of [66, 158]){ x.fillStyle = K; x.beginPath(); x.arc(e, 142, 21, 0, Math.PI * 2); x.fill(); x.fillStyle = C; x.beginPath(); x.arc(e, 142, 14, 0, Math.PI * 2); x.fill(); }
     x.fillStyle = K; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 46px ' + UIFONT; x.fillText('タクシー', w / 2, 232, w - 20); x.fillText('のりば', w / 2, 284, w - 20); x.font = '700 26px ' + UIFONT; x.fillText('TAXI', w / 2, 327);
     x.strokeStyle = '#8b9194'; x.lineWidth = 5; x.strokeRect(2, 2, w - 4, h - 4); });
+  { const b = put0(g, G.boxB, M.pole, x, y + 1.5, z, Math.atan2(nx, nz), 0.69, 1.1, 0.06); b.userData.extra = b.userData.solo = true; }
   for (const k of [1, -1]){ const f = faceMesh(m, 0.7, 1.1, x + nx * 0.035 * k, y + 2.05, z + nz * 0.035 * k, nx * k, nz * k); f.userData.extra = f.userData.solo = true; g.add(f); }
   const e = new THREE.Mesh(G.plane, HALL_KEEP); e.visible = false; g.add(e); }   // (the old board's place in the unseen-things table's list)
 function busPole(g, x, y, z, yaw, nx, nz){ put0(g, G.boxB, M.pole, x, y, z, yaw, 0.05, 2.62, 0.05); put0(g, G.boxB, M.pier, x, y, z, yaw, 0.40, 0.10, 0.40);
@@ -7663,6 +7664,7 @@ function busPole(g, x, y, z, yaw, nx, nz){ put0(g, G.boxB, M.pole, x, y, z, yaw,
     x.fillStyle = '#ffffff'; x.font = '700 28px ' + UIFONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText('バスのりば', w / 2, 160, w - 12);
     x.fillStyle = '#33383b'; x.font = '700 20px ' + UIFONT; x.fillText('時刻表', w / 2, 222); x.fillStyle = '#2f6fb3'; x.fillRect(10, 238, w - 20, 16); for (let i = 0; i < 14; i++){ x.fillStyle = i % 2 ? '#ffffff' : '#e4e8ea'; x.fillRect(10, 256 + i * 14, w - 20, 14); x.fillStyle = '#3b4043'; x.fillRect(14, 260 + i * 14, 12, 6); for (let k = 0; k < (i > 1 && i < 5 || i > 9 && i < 13 ? 5 : 3); k++) x.fillRect(38 + k * 21, 260 + i * 14, 13, 6); }
     x.strokeStyle = '#8b9194'; x.lineWidth = 5; x.strokeRect(2, 2, w - 4, h - 4); });
+  { const b = put0(g, G.boxB, M.pole, x, y + 1.05, z, Math.atan2(nx, nz), 0.49, 1.5, 0.05); b.userData.extra = b.userData.solo = true; }   // (the board between its two faces)
   for (const k of [1, -1]) g.add(faceMesh(m, 0.5, 1.5, x + nx * 0.03 * k, y + 1.8, z + nz * 0.03 * k, nx * k, nz * k)); }
 const decalMat = t => { const m = new THREE.MeshPhongMaterial({ map:t.map, alphaTest:0.5, shininess:0, specular:0, polygonOffset:true, polygonOffsetFactor:-2, polygonOffsetUnits:-2 }); lampWashMat(m); return m; };
 function busShelter(g, o, s, d, y, back, signAt, GK){
@@ -10634,7 +10636,7 @@ function* netGrid(){
 // grass grows over it. Every dead end of the ways outside the towns. netDeadK: 0 on the way, 1 at its very end
 const DEAD_L = 5, DEAD_Y = 0.27, NET_GRASS = new THREE.Color(0.384, 0.405, 0.202);
 // and along its sides: no upright face (black on the shaded side) but a shoulder of grass leaning out to the ground (the paving's own on the verge: the verge's colour)
-const netSkirt = (A, layer) => window.__NODEAD || A.kind === 'town' ? null : layer === 1 || A.kind === 'grav' || !A.vg ? { o:0.55, c:NET_GRASS } : { o:0.3, c:new THREE.Color(NET_COL.verge) };
+const netSkirt = (A, layer) => window.__NODEAD || A.kind === 'town' ? null : layer === 1 && A.kind !== 'grav' ? null : A.kind === 'grav' || !A.vg ? { o:0.55, c:NET_GRASS } : { o:0.3, c:new THREE.Color(NET_COL.verge) };
 const netOut = (p, q, x, z, w) => { const dx = q.x - p.x, dz = q.z - p.z, L = Math.hypot(dx, dz) || 1, nx = dz / L, nz = -dx / L, k = (p.x - x) * nx + (p.z - z) * nz < 0 ? -w : w; return [nx * k, nz * k]; };
 function netDeadK(A){ if (A.deadK !== undefined) return A.deadK; if (A.kind === 'town' || window.__NODEAD) return A.deadK = null; const E = [];
   for (const k of [0, 1]){ const e = A.ends[k]; if (!e || !e.dead) continue; const n = A.pts.length, p = k ? A.pts[n - 1] : A.pts[0], f = k ? A.pts[n - 2] : A.pts[1], L = Math.hypot(f[0] - p[0], f[1] - p[1]) || 1; E.push([p[0], p[1], (f[0] - p[0]) / L, (f[1] - p[1]) / L]); }
@@ -14574,8 +14576,20 @@ function yardCrossing(g, A, s0, s1, o, L, ms, si){
   const mIn = -ms * 1.75, mOut = -ms * 6.6, sIn = L.d + ms * 1.75, sOut = L.d + ms * 6.6;   // the platforms' edges
   for (const [d0, d1] of [[mIn, mOut], [sIn, sOut]]){
     const q = at(A - RL / 2, (d0 + d1) / 2, o), m = new THREE.Mesh(G.box, M.rampC);
-    m.scale.set(RL / Math.cos(slope), 1.2, Math.abs(d1 - d0)); m.rotation.set(0, -q.h, slope);
-    m.position.set(q.x, q.y + 0.55 - 0.6 / Math.cos(slope), q.z); g.add(m);
+    // (V638, ユーザー: スロープ部分の側面がそのまま) the slab alone, as thick as the platform's; under it the side as the platform's (pfdBase): a wall set 12 cm in, its picture
+    // running on from the platform's wall, the slab's edge, the gravel at the foot
+    const RS = PFD_ON; m.scale.set(RL / Math.cos(slope), RS ? 0.2 * Math.cos(slope) : 1.2, Math.abs(d1 - d0)); m.rotation.set(0, -q.h, slope);
+    m.position.set(q.x, q.y + 0.55 - (RS ? 0.1 : 0.6 / Math.cos(slope)), q.z); g.add(m);
+    if (RS){ const M3 = PFD.get(), W = pfdKit(at, x => -x, o), k = Math.sign(d1 - d0), a = A - RL, rs = rowsOf(a, A, 2), E2 = [0.03, 0.21], E4 = [E2, E2, E2, E2], YB = -1.3, yt = s => 1.1 * (s - a) / RL, dw = d0 + k * 0.12, de = d0 - k * 0.003, df = d1 + k * 0.003, v = y => (0.9 - y) / 5.2, y9 = (s, d) => surfH(s, d) - P(s).y + 0.05;
+      for (let i = 0; i < rs.length - 1; i++){ const p = rs[i], r = rs[i + 1], yp = yt(p), yr = yt(r);
+        W.quad([[p, de, yp], [r, de, yr], [r, de, yr - 0.2], [p, de, yp - 0.2]], '#ffffff', 0, [[p / 4, 0.426], [r / 4, 0.426], [r / 4, 0.4625], [p / 4, 0.4625]]);
+        W.quad([[p, de, yp - 0.2], [r, de, yr - 0.2], [r, dw, yr - 0.2], [p, dw, yp - 0.2]], '#6a665e', 0, E4);
+        W.quad([[p, dw, yp - 0.2], [r, dw, yr - 0.2], [r, dw, YB], [p, dw, YB]], '#ffffff', 0, [[p / 4, v(yp - 0.2)], [r / 4, v(yr - 0.2)], [r / 4, v(YB)], [p / 4, v(YB)]]);
+        W.quad([[p, df, yp], [r, df, yr], [r, df, YB], [p, df, YB]], '#ffffff', 0, E4);
+        const g0 = d0 - k * 0.4, g1 = d0 + k * 0.2; W.quad([[p, g0, y9(p, g0)], [r, g0, y9(r, g0)], [r, g1, y9(r, g1)], [p, g1, y9(p, g1)]], '#b5ad9e', 0, [[p / 4, 0.781], [r / 4, 0.781], [r / 4, 0.817], [p / 4, 0.817]]); }
+      W.quad([[a + 0.02, dw, -0.1], [a + 0.02, d1, -0.1], [a + 0.02, d1, YB], [a + 0.02, dw, YB]], '#ffffff', 0, E4);
+      const wm = W.mesh(M3.W); wm.userData.extra = true; g.add(wm); }
+
   }
   // the boards across both tracks, just below the rail tops, and the walk's edges painted white
   const dc = (mOut + sOut) / 2, wd = Math.abs(sOut - mOut), w = at(wS, dc, o);
@@ -18857,18 +18871,18 @@ function* buildLandmarks(g, s0, s1, o){
       for (const i of [-2, 0, 2]) for (const e of [-4, 4]){ const q = at(PS + e, J + i * 4.2, o); lightAt(K, q.x, g0 + 6.0, q.z, g0 + 0.15, 6, true); }
       // signs: a gantry over each carriageway where its exit leaves (the name, 出口, an arrow up to the left), and on the
       // carriageway running away from the line a 500 m notice before it (none for the other way: the deck ends first)
-      const signMat = (key, dist) => litSign(textMat(key, 640, 220, (x, w, h) => { x.fillStyle = '#1f7a4a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#ffffff'; x.lineWidth = 6; x.strokeRect(10, 10, w - 20, h - 20);
+      const signMat = (key, dist) => plainBack(litSign(textMat(key, 640, 220, (x, w, h) => { x.fillStyle = '#1f7a4a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#ffffff'; x.lineWidth = 6; x.strokeRect(10, 10, w - 20, h - 20);
         x.fillStyle = '#ffffff'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.font = '700 76px ' + UIFONT; x.fillText('東雲', 40, 82); x.font = '700 40px ' + UIFONT; x.fillText('Shinonome', 44, 150);
         x.font = '700 60px ' + UIFONT; x.fillText('出口', 250, 82); if (dist) x.fillText(dist, 400, 82);
         x.save(); x.translate(dist ? 470 : 470, 165); if (!dist) x.rotate(-PI / 4);
-        x.beginPath(); x.moveTo(-14, 34); x.lineTo(-14, -6); x.lineTo(-32, -6); x.lineTo(0, -38); x.lineTo(32, -6); x.lineTo(14, -6); x.lineTo(14, 34); x.closePath(); x.fill(); x.restore(); }));
+        x.beginPath(); x.moveTo(-14, 34); x.lineTo(-14, -6); x.lineTo(-32, -6); x.lineTo(0, -38); x.lineTo(32, -6); x.lineTo(14, -6); x.lineTo(14, 34); x.closePath(); x.fill(); x.restore(); })));
       for (const [e, dd, dist] of [[5.3, IC_LP.E - 500, '500m'], [5.3, IC_LP.E - 15, null], [-5.3, IC_EX.E + 15, null]]){ const fd = e > 0 ? -1 : 1, q = at(HIGHWAY + e, dd, o);
         for (const ps of [e > 0 ? 10.8 : -10.8, e > 0 ? 0.4 : -0.4]) HB(ps, dd, dy + 0.8, 0.35, 7.2, 0.35, null, M.pole, G.boxB);
         HB(e + (e > 0 ? 0.2 : -0.2), dd, dy + 7.6, 11.2, 0.4, 0.3, null, M.pole);
         g.add(faceMesh(signMat('icSign' + (dist || 'x'), dist), 8.4, 2.9, q.x - Math.sin(q.h) * fd * 0.2, dy + 6.0, q.z + Math.cos(q.h) * fd * 0.2, -Math.sin(q.h) * fd, Math.cos(q.h) * fd)); }
       // where the link meets the 国道: a green board on a post either side (高速 入口)
-      { const bm = litSign(textMat('icEntr', 360, 200, (x, w, h) => { x.fillStyle = '#1f7a4a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#ffffff'; x.lineWidth = 5; x.strokeRect(8, 8, w - 16, h - 16);
-          x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 56px ' + UIFONT; x.fillText('東雲 IC', w / 2, 70); x.font = '700 44px ' + UIFONT; x.fillText('入口', w / 2, 140); }));
+      { const bm = plainBack(litSign(textMat('icEntr', 360, 200, (x, w, h) => { x.fillStyle = '#1f7a4a'; x.fillRect(0, 0, w, h); x.strokeStyle = '#ffffff'; x.lineWidth = 5; x.strokeRect(8, 8, w - 16, h - 16);
+          x.fillStyle = '#ffffff'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.font = '700 56px ' + UIFONT; x.fillText('東雲 IC', w / 2, 70); x.font = '700 44px ' + UIFONT; x.fillText('入口', w / 2, 140); })));
         for (const sd of [-1, 1]){ const s = IC_LINK + sd * 9, d = roadD(s) + ROAD_W / 2 + 1.5, q = at(s, d, o), qy = gy(s, d);
           put0(g, G.boxB, M.pole, q.x, qy, q.z, -q.h, 0.25, 5.6, 0.25);
           g.add(faceMesh(bm, 2.7, 1.5, q.x + Math.cos(q.h) * sd * 0.15, qy + 5.2, q.z + Math.sin(q.h) * sd * 0.15, Math.cos(q.h) * sd, Math.sin(q.h) * sd)); } }
@@ -19635,10 +19649,12 @@ function sigStand(grp, yF, top, mastZ, pY, xw, zf){
   for (const hy of [0.45, 0.9]) sigPart(grp, G.box, M.pole, 0, pY + hy, z0, 2 * xw, 0.03, 0.03);
 }
 // the name plates' picture: SIG_NAMES one under another, each 128×96
+// (V638, ユーザー: 裏から逆向きに見える標識) a board whose back can be seen from the line: its back a plain grey sheet, not its letters reversed
+function plainBack(m){ if (m.userData.plainBack) return m; shaderPatch(m, 'pback', sh => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', '#include <map_fragment>\n\tif (!gl_FrontFacing) diffuseColor.rgb = diffuse * vec3(0.42, 0.44, 0.45);').replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n\tif (!gl_FrontFacing) totalEmissiveRadiance = vec3(0.0);'); }); m.userData.plainBack = true; return m; }
 function sigNoMat(){
-  return textMat('sigNo', 128, 96 * SIG_NAMES.length, (x, w) => SIG_NAMES.forEach((label, i) => { const y = i * 96;
+  return plainBack(textMat('sigNo', 128, 96 * SIG_NAMES.length, (x, w) => SIG_NAMES.forEach((label, i) => { const y = i * 96;
     x.fillStyle = '#f4f4f0'; x.fillRect(0, y, w, 96); x.strokeStyle = '#1b1b1b'; x.lineWidth = 6; x.strokeRect(5, y + 5, w - 10, 86);
-    x.fillStyle = '#1b1b1b'; x.font = 'bold 60px ' + UIFONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(label, w / 2, y + 51); }));
+    x.fillStyle = '#1b1b1b'; x.font = 'bold 60px ' + UIFONT; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(label, w / 2, y + 51); })));
 }
 function buildSignal(g, sig, o){
   const q = at(sig.s, sig.d, o), y = q.y;
@@ -20533,7 +20549,7 @@ function mergeSingles(g){
     // (V578: nor a base's own change its copies carry, keepHooks — since V480 M.inst's, and every coloured piece of it stood
     // alone again, 250–300 draws a frame)
     const kept = own && base.userData.keepHooks && mat.onBeforeCompile === base.onBeforeCompile;
-    if (!kept && ((base.onBeforeCompile !== noHook && !_townLit.has(base)) || (mat.onBeforeCompile !== noHook && !_townLit.has(mat)))) return;
+    if (!kept && !mat.userData.plainBack && ((base.onBeforeCompile !== noHook && !_townLit.has(base)) || (mat.onBeforeCompile !== noHook && !_townLit.has(mat)))) return;
     if (own && (MERGE_KEEP.has(base) || base.emissiveMap || nightMats.some(e => e[0] === base))) return;
     const geo = m.geometry; if (!geo.boundingBox) geo.computeBoundingBox();
     const e = m.matrixWorld.elements, tall = (geo.boundingBox.max.y - geo.boundingBox.min.y) * Math.hypot(e[4], e[5], e[6]) >= 1;
