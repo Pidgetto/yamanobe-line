@@ -948,7 +948,13 @@ for (const L of LOOPS){
   if (L.tb == null) L.tb = L.b + TURN_LEN; else L.b = L.tb - TURN_LEN;
   if (!L.enter) L.enter = turnOff;
 }
-const loopOf = i => LOOPS.find(L => L.i === i) || null;
+const loopOf = i => { for (let k = 0; k < LOOPS.length; k++) if (LOOPS[k].i === i) return LOOPS[k]; return null; };
+// (V634, ユーザー: 一時停止の後しばらくは滑らか) the sound asked its hundred or so settings anew each picture, 5000 a second, many of them for parts that are
+// silent and stay so. Silence asked for again at the same pace, with nothing else set in between, is not sent; what sounds is asked as before
+if (window.AudioParam && !window.__NOAPD){ const A = AudioParam.prototype, f = A.setTargetAtTime;
+  for (const k of ['setValueAtTime', 'linearRampToValueAtTime', 'exponentialRampToValueAtTime', 'setValueCurveAtTime', 'cancelScheduledValues', 'cancelAndHoldAtTime']){ const g = A[k]; if (g) A[k] = function(...a){ this.__tv = NaN; return g.apply(this, a); }; }
+  const D = Object.getOwnPropertyDescriptor(A, 'value'); if (D && D.set) Object.defineProperty(A, 'value', { ...D, set(v){ this.__tv = NaN; D.set.call(this, v); } });
+  if (D && D.set) A.setTargetAtTime = function(v, t, k){ if (v === 0 && this.__tv === 0 && this.__tk === k && t >= this.__tt) return this; this.__tv = v; this.__tk = k; this.__tt = t; return f.call(this, v, t, k); }; }
 // the side track's lateral offset at s (0 beyond its turnouts)
 function sideD(L, s){
   if (s <= L.ta || s >= L.tb) return 0;
@@ -1008,13 +1014,13 @@ function trackY(s){
   return 22.5;
 }
 function gradeAt(s){ return (trackY(s + 1) - trackY(s - 1)) / 2; }
-function limitAt(x){ let l = LIMITS[0][1]; for (const [b, k] of LIMITS){ if (x >= b) l = k; else break; } return l; }
+function limitAt(x){ let l = LIMITS[0][1]; for (let i = 0; i < LIMITS.length; i++){ const e = LIMITS[i]; if (x >= e[0]) l = e[1]; else break; } return l; }
 // dir: +1 = 下り (汐見中央→山ノ辺), -1 = 上り. The train's front is at s; the tail at s - dir*TRAIN_LEN.
 // cross: the stations (indices) where this train takes the passing loop's side track, LOOP_KMH through its turnouts
 function limitAtDir(x, dir, cross){
   let l = limitAt(x);
   if ((dir > 0 ? x >= TERM_SLOW.down : x < TERM_SLOW.up)) l = Math.min(l, TERM_SLOW.kmh);
-  if (cross) for (const i of cross){ const L = loopOf(i); if (L && x > L.ta && x < L.tb) l = Math.min(l, LOOP_KMH); }
+  if (cross) for (let q = 0; q < cross.length; q++){ const L = loopOf(cross[q]); if (L && x > L.ta && x < L.tb) l = Math.min(l, LOOP_KMH); }
   return l;
 }
 function effLimit(s, dir, cross){ let l = limitAtDir(s, dir, cross); for (let k = 4; k <= TRAIN_LEN; k += 4) l = Math.min(l, limitAtDir(s - dir * k, dir, cross)); return l; }
@@ -24020,9 +24026,9 @@ const sound = (() => {
   }
   // each hit point an axle passes going from a0 to a1 (either way), as fn(h, hard): HITS, and the rail joints
   function hitsIn(a0, a1, fn){
-    for (const [h, hard] of HITS) if (!((a0 - h) * (a1 - h) > 0 || a0 === h)) fn(h, hard);
+    for (let i = 0; i < HITS.length; i++){ const h = HITS[i][0]; if (!((a0 - h) * (a1 - h) > 0 || a0 === h)) fn(h, HITS[i][1]); }
     for (let j = Math.ceil(Math.min(a0, a1) / JOINT) * JOINT; j <= Math.max(a0, a1); j += JOINT)
-      if (j !== a0 && !HITS.some(([h]) => Math.abs(h - j) < JOINT_GAP)) fn(j, 1);
+      if (j !== a0){ let n = false; for (let i = 0; i < HITS.length && !n; i++) n = Math.abs(HITS[i][0] - j) < JOINT_GAP; if (!n) fn(j, 1); }
   }
   // one knock (thudBuf) as hard as hard (1: heavy; below: a lighter tick, played higher), at g, into to, at time at.
   // Into the running sound's way out (to: runOut) it comes THUD_V louder, and rings in the structures with it (revIn).
