@@ -21429,7 +21429,7 @@ function carVcMat(opts){ if (!CAR_VC_MATS.has(opts)){ const m = new THREE.MeshPh
 // wavy, dust on the skirt, the upward faces dull. Only the coloured paint, no picture and no extra draw
 function carGloss(m){ m.userData.gloss = true; shaderPatch(m, 'gloss', sh => {
   sh.vertexShader = 'varying vec3 vCp;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n\tvCp = position;');
-  sh.fragmentShader = 'varying vec3 vCp;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  sh.fragmentShader = 'varying vec3 vCp;\nvec3 gRw = vec3(0.0); float gMx = 0.0;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
 	float gM = max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)), gK = step(0.55 * gM, gM - min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))) * step(0.02, gM);
 	diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.42, 0.39, 0.33), gK * (0.20 * smoothstep(1.35, 0.80, vCp.y)));`)
   .replace('#include <envmap_fragment>', `#include <envmap_fragment>
@@ -21439,7 +21439,7 @@ function carGloss(m){ m.userData.gloss = true; shaderPatch(m, 'gloss', sh => {
 	  float gC = clamp(dot(gN, gV), 0.0, 1.0), gF = 0.12 + 0.58 * pow(1.0 - gC, 2.8); vec3 gR = reflect(-gV, gN); float gY = dot(gR, gU);
 	  vec3 gE = mix(hemisphereLights[0].groundColor * 0.42, hemisphereLights[0].skyColor * (0.80 + 0.60 * exp(-abs(gY) * 5.0)), smoothstep(-0.05, 0.05, gY));
 	  float gT = 1.0 - smoothstep(0.35, 0.8, dot(normal, gU));
-	  outgoingLight = mix(outgoingLight, gE, gF * gT * 0.85); }
+	  gMx = gF * gT * 0.85; gRw = inverseTransformDirection(gR, viewMatrix); outgoingLight = mix(outgoingLight, gE, gMx); }
 #endif`); }); }
 
 // (V305) the inside of the cars (the vestibules behind the doors): one material, each part's colour in its vertices
@@ -22368,7 +22368,7 @@ const CAR_AMB = { value:0 };
 function liftMats(c){
   const U = { uAmb:CAR_AMB, uSide:{ value:new THREE.Vector3(1, 0, 0) }, uFwd:{ value:new THREE.Vector3(0, 0, 1) }, uCenter:{ value:new THREE.Vector3() },
     uLp:{ value:0 }, uLn:{ value:0 }, uLt:{ value:0 }, uLf:{ value:0 }, uLb:{ value:0 },
-    uPlatP:{ value:new THREE.Vector3() }, uPlatN:{ value:new THREE.Vector3() }, uPlatT:{ value:new THREE.Vector3() }, uHallOn:{ value:0 },
+    uPlatP:{ value:new THREE.Vector3() }, uPlatN:{ value:new THREE.Vector3() }, uPlatT:{ value:new THREE.Vector3() }, uHallOn:{ value:0 }, uMirP:{ value:new THREE.Vector4(3, 0, 0, 4) }, uMirN:{ value:new THREE.Vector4(3, 0, 0, 4) }, uMirS:{ value:0 },
     uDoor:{ value:new THREE.Vector2() } }, done = new Map();
   // (V305, ユーザー: 停車中にドアが開く) the door leaves (aDoor: [slide, side], mergeCar) slid along the car by half a
   // door's width × how far open that side is (uDoor: x the car's −x side, y its +x; setDoors), into the pocket behind
@@ -22391,6 +22391,15 @@ function liftMats(c){
           .replace('#include <project_vertex>', 'vLiftW = (modelMatrix * vec4(transformed, 1.0)).xyz;\n\t#include <project_vertex>');
         sh.fragmentShader = 'uniform float uAmb, uLp, uLn, uLt, uLf, uLb, uHallOn, uKIn;\nuniform vec3 uSide, uFwd, uCenter, uPlatP, uPlatN, uPlatT;\nuniform vec4 uHallE;\nvarying vec3 vLiftN, vLiftW;\nvec3 liftE;\n'
           + 'float liftSpan(vec3 p, float x){ return p.x * smoothstep(p.y - 1.5, p.y + 1.5, x) * (1.0 - smoothstep(p.z - 1.5, p.z + 1.5, x)); }\n'
+          // (V639, ユーザー: 汐見中央や夜間の光が車体に反映されていない) what the paint mirrors of the lamps: the looking ray carried on to
+          // the row of fittings beside the track (uMirP / uMirN, by side: how far from the track's middle, from x0 to x1 along
+          // the car, how high), each 1.25 m long and 2.5 m apart (uMirS, where the car stands in that step), softened with the way there
+          + (gls ? `uniform vec4 uMirP, uMirN;\nuniform float uMirS;
+vec2 mirRow(vec3 p, vec3 r, out float hy){ float rs = dot(r, uSide), sg = rs < 0.0 ? -1.0 : 1.0; vec4 M = rs < 0.0 ? uMirN : uMirP; vec3 q = p - uCenter;
+	float t = max(M.x - sg * dot(q, uSide), 0.0) / max(abs(rs), 0.03), hx = dot(q, uFwd) + t * dot(r, uFwd); hy = q.y + t * r.y;
+	float w = 0.07 + 0.030 * t, e = (hy - M.w) / w, b = 0.06 + 0.05 * t, tu = abs(fract((hx + uMirS - 1.25) / 2.5 + 0.5) - 0.5) * 2.5;
+	float on = mix(1.0 - smoothstep(0.62 - b, 0.62 + b, tu), 0.5, clamp(b / 0.9, 0.0, 1.0));
+	return vec2(exp(-e * e) * on * (0.10 / w) + 0.20 * exp(-abs(hy - M.w) * 0.9), smoothstep(M.y - 1.0, M.y + 1.0, hx) * (1.0 - smoothstep(M.z - 1.0, M.z + 1.0, hx))); }\n` : '')
           + sh.fragmentShader.replace('#include <emissivemap_fragment>',
           '#include <emissivemap_fragment>\n\t{ vec3 ln = normalize(vLiftN); float ls = dot(ln, uSide), lf = dot(ln, uFwd), lx = dot(vLiftW - uCenter, uFwd);\n'
           + '\t  liftE = diffuseColor.rgb * (uAmb + (uLp + liftSpan(uPlatP, lx)) * max(ls, 0.0) + (uLn + liftSpan(uPlatN, lx)) * max(-ls, 0.0)\n'
@@ -22401,8 +22410,17 @@ function liftMats(c){
 	float hDay = smoothstep(-10.0, 7.0, dot(vLiftW.xz - uHallE.xy, uHallE.zw)), hFl = 1.0 - hDay;
 	gl_FragColor.rgb = gl_FragColor.rgb * hDay + (diffuseColor.rgb * (0.88 + 0.12 * hn.y + 0.04 * hn.x + 0.03 * hn.z) + totalEmissiveRadiance - liftE) * hFl * uKIn; }
 	#include <tonemapping_fragment>`);
+        if (gls) sh.fragmentShader = sh.fragmentShader.replace('totalEmissiveRadiance - liftE) * hFl * uKIn; }', `totalEmissiveRadiance - liftE) * hFl * uKIn;
+	  if (gMx > 0.0){ float hy; vec2 mr = mirRow(vLiftW, gRw, hy);   // (the hall: white walls, the ceiling's shade, the track's dark under the platform)
+	    vec3 he = mix(vec3(0.10), mix(vec3(0.50, 0.51, 0.50), vec3(0.34, 0.35, 0.36), smoothstep(4.0, 5.0, hy)), smoothstep(0.7, 1.3, hy));
+	    gl_FragColor.rgb += ((he - diffuseColor.rgb) * gMx * 0.8 + vec3(1.0, 0.98, 0.93) * mr.x * mr.y * (0.25 + gMx) * 1.3) * hFl * uKIn; } }
+	else if (gMx > 0.0){ float hy, sP = gRw.x * uSide.x + gRw.z * uSide.z > 0.0 ? uPlatP.x : uPlatN.x, sT = gRw.x * uSide.x + gRw.z * uSide.z > 0.0 ? uLp : uLn;
+	  vec3 ad = liftE * gMx + diffuseColor.rgb * vLampW * gMx + uLampColG * vLampW * gMx * 0.35;   // (what the dark sky's mirror took of the light they stand in, given back; the street lamps' shine)
+	  ad += vec3(1.0, 0.82, 0.58) * sT * gMx * 1.6 * exp(-abs(gRw.y) * 9.0);   // (the town's lights, low along the houses)
+	  if (sP > 0.0){ vec2 mr = mirRow(vLiftW, gRw, hy); ad += (mix(vec3(0.05), vec3(0.30, 0.29, 0.26), smoothstep(0.7, 1.3, hy)) * gMx * 0.8 + vec3(1.0, 0.98, 0.93) * mr.x * (0.25 + gMx) * 2.0) * mr.y * min(sP * 2.5, 1.0); }
+	  gl_FragColor.rgb += ad; }`).replaceAll('uLampColG', 'vec3(1.0)');
       };
-      m.customProgramCacheKey = () => gls ? 'carLiftG' : 'carLift';
+      m.customProgramCacheKey = () => gls ? 'carLiftG2' : 'carLift';
       // (V430, ユーザー: 電車が照り返しを受けていない) the street lamps' light as the houses' walls have it (not the town's
       // faint light: uAmb is that) and 汐見's city glow as the viaduct beside it
       lampWashMat(m, 'lamps'); cityGlowMat(m);
@@ -22419,7 +22437,7 @@ const CAR_LIT = { amb:0.12, ambEve:0.06, plat:0.4, platTop:0.12, platFar:0.1, wi
 const PLATS = STATIONS.flatMap((st, i) => {
   const loop = loopOf(i), mainSd = st.side === 'L' ? 1 : -1;
   const sides = loop ? [[mainSd, 0], [-mainSd, loop.d]] : st.both ? [[-1, 0], [1, 0]] : [[mainSd, 0]];
-  return sides.map(([sd, off]) => ({ A:st.stop - platLen(st), B:st.stop + 12, dc:off - 4.2 * sd }));
+  return sides.map(([sd, off]) => ({ A:st.stop - platLen(st), B:st.stop + 12, dc:off - 4.2 * sd, RA:st.stop - (off && !loop.term ? 42 : 82), RB:st.stop + 4 }));   // (RA..RB: its roof and the fittings under it)
 });
 // the houses, shops and blocks along the line, side by side (0: −d, 1: +d), 10 m a cell, weighted by how near the
 // line they stand (filled as the scenery is built: buildScenery)
@@ -22494,6 +22512,12 @@ function lightCar(c, centre, on, lp, ln, cp, cn){
     const tp = townGlow(s, 1), tn = townGlow(s, -1);
     lp += L.town * tp; ln += L.town * tn; lt += L.town * 0.5 * Math.max(tp, tn);
   } else lp = ln = 0;
+  // (V639) the rows of fittings either side, for the paint's mirror (day too in 汐見中央's hall): the row 1.2 m nearer the track than the platform's middle
+  const hall = U.uHallOn.value > 0.5;
+  if (s != null && (on || hall)){ U.uCenter.value.copy(centre); U.uMirS.value = ((s % 2.5) + 2.5) % 2.5;
+    let bp = 99, bn = 99; U.uMirP.value.set(3, 0, -9, 4); U.uMirN.value.set(3, 0, -9, 4);
+    for (const P of PLATS){ if (P.B < s - 40 || P.A > s + 40) continue; const dd = P.dc - d, a = Math.abs(dd); if (a >= 14 || a >= (dd > 0 ? bp : bn)) continue;
+      if (dd > 0) bp = a; else bn = a; (dd > 0 ? U.uMirP : U.uMirN).value.set(a - 1.2, hall ? -999 : P.RA - s, hall ? 999 : P.RB - s, hall ? 4.43 : PFR(3) - PF_PUR - 0.3); } }
   U.uLp.value = lp; U.uLn.value = ln; U.uLt.value = lt; U.uLf.value = lf; U.uLb.value = lb;
 }
 const cars = [];
