@@ -16378,9 +16378,9 @@ function stadiumMats(){
   M2.col = phong('#e6e4dd'); M2.col.emissive.set(GLOW.night ? '#7a766c' : '#000000'); nightMats.push([M2.col, '#7a766c']);   // the leaning columns, floodlit
   M2.roofUnder = phong('#6b7276'); M2.roofUnder.side = THREE.BackSide; M2.roofUnder.emissive.set(GLOW.night ? '#5c5a54' : '#000000'); nightMats.push([M2.roofUnder, '#5c5a54']);
   // the glass hall: its sides, and its front with four pairs of glass doors under a transom with an 入口 plate
-  const glass = (x, w, h, Y) => { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#9fbccb'); gr.addColorStop(1, '#4d6573'); x.fillStyle = gr; x.fillRect(0, 0, w, h); if (FINE2) wRoom(x, 0, 0, w, h, 2, F2);
+  const glass = (x, w, h, Y) => { const gr = x.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#9fbccb'); gr.addColorStop(1, '#4d6573'); x.fillStyle = gr; x.fillRect(0, 0, w, h); if (ROOMS_ON) mRoom(x, 0, 0, w, h, F2, 'foyer', 0); else if (FINE2) wRoom(x, 0, 0, w, h, 2, F2);
     x.fillStyle = '#e8eae8'; for (let k = 0; k <= w; k += 2) x.fillRect(k - 0.06, 0, 0.12, h); x.fillRect(0, Y(F2) - 0.3, w, 0.6); };
-  const glassLit = (x, w, h, Y) => { if (FINE2){ fLit(x, 0, 0, w, h - F2, '#d8cfb8'); fLit(x, 0, Y(F2), w, F2, '#e2d8c0'); } else { x.fillStyle = '#f8f2e4'; x.fillRect(0, 0, w, h); } x.fillStyle = '#000'; for (let k = 0; k <= w; k += 2) x.fillRect(k - 0.06, 0, 0.12, h); x.fillRect(0, Y(F2) - 0.3, w, 0.6); };
+  const glassLit = (x, w, h, Y) => { if (FINE2){ fLit(x, 0, 0, w, h - F2, '#d8cfb8'); fLit(x, 0, Y(F2), w, F2, '#e2d8c0'); mRoom(x, 0, 0, w, h, F2, 'foyer', 1); } else { x.fillStyle = '#f8f2e4'; x.fillRect(0, 0, w, h); } x.fillStyle = '#000'; for (let k = 0; k <= w; k += 2) x.fillRect(k - 0.06, 0, 0.12, h); x.fillRect(0, Y(F2) - 0.3, w, 0.6); };
   const doors = (x, w, h, Y, lit) => { const n = 4, dw = 2.0, x0 = w / 2 - n * dw / 2, DH = 2.5;
     x.fillStyle = lit ? '#000' : '#cfd2d2'; x.fillRect(x0 - 0.12, Y(DH + 0.75), n * dw + 0.24, DH + 0.75);
     for (let i = 0; i < n; i++){ const X = x0 + i * dw; x.fillStyle = lit ? (FINE2 ? '#b9af98' : '#fbf6ea') : '#2f3c46'; x.fillRect(X + 0.06, Y(DH), dw - 0.12, DH);
@@ -17300,7 +17300,7 @@ function* buildLandmarks(g, s0, s1, o){
           for (let f = 0; f < FN; f++){ const a = f * FH + 0.7;
             for (let b = 0; b < nb; b++){ const X = bx0 + b * 4; if (core.includes(b)){ if (b === core[1]) win(x, Y, X - 0.4, a, 0.8); continue; }
               win(x, Y, X + 0.5, a, 1.35); win(x, Y, X + 2.15, a, 1.35); } }
-          x.fillStyle = TILE_D; x.fillRect(0, Y(RT + 0.6), ww, 0.6); wCurtain(x, 0.8, RT + 0.6, ww - 1.6, 5.8, Y, 1.5, 2.9);
+          x.fillStyle = TILE_D; x.fillRect(0, Y(RT + 0.6), ww, 0.6); wCurtain(x, 0.8, RT + 0.6, ww - 1.6, 5.8, Y, 1.5, 2.9, null, ['dine']);
           x.fillStyle = '#f1ebde'; x.fillRect(0, Y(TH), ww, 0.6);
         }, (x, ww, hh, Y) => {
           const LC = ['#ffd79c', '#f3e3c3', '#ffe6b8'];
@@ -17309,7 +17309,7 @@ function* buildLandmarks(g, s0, s1, o){
               if (core.includes(b)){ if (b === core[1]){ x.fillStyle = '#e8d8b0'; x.fillRect(X - 0.4, Y(a + 1.85), 0.8, 1.85); } continue; }
               const r = hash2(f * 37 + b * 11 + seed, b * 7 + f * 3 + seed); if (r >= 0.42) continue;
               x.fillStyle = LC[Math.floor(r * 70) % 3]; if (FINE2){ const c = LC[Math.floor(r * 70) % 3], q = (r * 97) % 1; for (const e of [0.5, 2.15]){ x.fillStyle = c; x.fillRect(X + e, Y(a + 1.85), 1.35, 1.85); const g = x.createLinearGradient(0, Y(a + 1.85), 0, Y(a)); g.addColorStop(0, 'rgba(0,0,0,0.38)'); g.addColorStop(0.5, 'rgba(0,0,0,0.12)'); g.addColorStop(1, 'rgba(0,0,0,0.30)'); x.fillStyle = g; x.fillRect(X + e, Y(a + 1.85), 1.35, 1.85); x.fillStyle = 'rgba(0,0,0,0.45)'; const cw = 0.2 + 0.5 * q; if (e < 1) x.fillRect(X + e, Y(a + 1.85), cw, 1.85); else x.fillRect(X + e + 1.35 - cw, Y(a + 1.85), cw, 1.85); } continue; } x.fillRect(X + 0.5, Y(a + 1.85), 1.35, 1.85); x.fillRect(X + 2.15, Y(a + 1.85), 1.35, 1.85); } }
-          if (FINE2){ fLit(x, 0.8, Y(RT + 6.4), ww - 1.6, 2.9, '#ffdca0'); fLit(x, 0.8, Y(RT + 3.5), ww - 1.6, 2.9, '#f2cf96'); } else { x.fillStyle = '#ffdca0'; x.fillRect(0.8, Y(RT + 6.4), ww - 1.6, 5.8); } x.fillStyle = '#000000';
+          if (FINE2){ fLit(x, 0.8, Y(RT + 6.4), ww - 1.6, 2.9, '#ffdca0'); fLit(x, 0.8, Y(RT + 3.5), ww - 1.6, 2.9, '#f2cf96'); mRoom(x, 0.8, Y(RT + 6.4), ww - 1.6, 5.8, 2.9, 'dine', 1); } else { x.fillStyle = '#ffdca0'; x.fillRect(0.8, Y(RT + 6.4), ww - 1.6, 5.8); } x.fillStyle = '#000000';
           for (let k = 0.8; k <= ww - 0.79; k += 1.5) x.fillRect(k - 0.06, Y(RT + 6.4), 0.12, 5.8); x.fillRect(0.8, Y(RT + 3.5) - 0.08, ww - 1.6, 0.16);
         }, 8)); };
       // the crown: louvres, a plain band (b0–b1 up) round it for the letters
