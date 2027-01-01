@@ -21064,7 +21064,7 @@ function updateChunks(s, force){
   if (pendingChunk && (force || pendingChunk.k < lo || pendingChunk.k > hi)) dropPending();
   // (V123: once the run's stretch is built before it starts (preloadRun), a chunk coming into range is only taken
   // out of the stash and put back in the scene; one leaving it goes back to the stash, nothing disposed)
-  if (stash.size) for (let k = lo; k <= hi; k++) if (!chunks.has(k) && stash.has(k)){ if (!extReady(k)){ if (k >= Math.floor(s / CHUNK) - 1 && k <= Math.floor((s + 900) / CHUNK)) EXT.late++; if (!force || loading) continue; } const g = stash.get(k); stash.delete(k); chunks.set(k, addChunk(g)); chunkSwapAt = performance.now(); }
+  if (stash.size) for (let k = lo; k <= hi; k++) if (!chunks.has(k) && stash.has(k)){ if (!extReady(k)){ if (k >= Math.floor(s / CHUNK) - 1 && k <= Math.floor((s + 900) / CHUNK)) if (!loading && !force && !EXT.late++) toast('景色の読み込みが間に合っていません', '', 4000); if (!force || loading) continue; } const g = stash.get(k); stash.delete(k); chunks.set(k, addChunk(g)); chunkSwapAt = performance.now(); }
   const missing = [];
   for (let k = lo; k <= hi; k++) if (!chunks.has(k) && !stash.has(k) && !(pendingChunk && pendingChunk.k === k)) missing.push(k);
   const kc = Math.floor(s / CHUNK); missing.sort((a, b) => Math.abs(a - kc) - Math.abs(b - kc));
@@ -21152,10 +21152,10 @@ const xSum = a => { let s = 0; const n = a.length, d = Math.max(1, n / 37 | 0); 
 const xHash = a => { const v = new Uint8Array(a.buffer, a.byteOffset, a.byteLength), q = a.byteOffset % 4 ? null : new Uint32Array(a.buffer, a.byteOffset, a.byteLength >> 2); let h = 7; if (q) for (let i = 0; i < q.length; i++) h = Math.imul(h ^ q[i], 16777619) + (h >>> 15) | 0; for (let i = q ? q.length * 4 : 0; i < v.length; i++) h = Math.imul(h ^ v[i], 16777619); return h | 0; };
 const xTex = (o, i, n) => { const m = Array.isArray(o.material) ? o.material[i] : i ? null : o.material; return m && m[n]; };
 async function extBegin(){
-  if (EXT.mode === 'run' && !EXT.idx){ try { EXT.idx = await (await fetch(EXT.base + 'index.json?' + Date.now())).json(); } catch (e) { EXT.mode = 'off'; EXT.err = String(e); return; }
+  if (EXT.mode === 'run' && !EXT.idx){ try { EXT.idx = await (await fetch(EXT.base + 'index.json?' + Date.now())).json(); if (typeof DecompressionStream === 'undefined') throw 'DecompressionStream'; } catch (e) { EXT.mode = 'off'; EXT.err = String(e); const n = document.querySelector('.eyebrow'); if (n) n.textContent = '延長の試験ページ：この端末では区間ファイルを読めず、いつもの方式で動いています'; toast('区間ファイルを読めません。いつもの方式で動いています', '', 6000); return; }
     EXT.by = new Map(); for (const u of EXT.idx.units){ u.st = 3; u.S = new Set(u.c); u.res = []; for (const k of u.c){ if (!EXT.by.has(k)) EXT.by.set(k, []); EXT.by.get(k).push(u); } }
     EXT.w = new Worker(URL.createObjectURL(new Blob([`onmessage=async e=>{const {id,url,geo,tex}=e.data;try{const r=await fetch(url);if(!r.ok)throw r.status;const b=await new Response(r.body.pipeThrough(new DecompressionStream('gzip'))).arrayBuffer();const g=b.slice(0,geo),t=tex.map(([o,n])=>b.slice(o,o+n));postMessage({id,g,t},[g,...t])}catch(x){postMessage({id,err:String(x)})}}`], { type:'text/javascript' })));
-    EXT.w.onmessage = e => { const u = EXT.idx.units[e.data.id]; if (e.data.err){ EXT.err = e.data.err; u.st = 0; u.wait = performance.now() + 2000; return; } u.g = e.data.g; u.t = e.data.t; u.q = 0; u.sub = 0; u.st = 2; }; }
+    const got = e => { const u = EXT.idx.units[e.data.id]; if (e.data.err){ EXT.err = e.data.err; u.st = 0; u.wait = performance.now() + 2000; return; } u.g = e.data.g; u.t = e.data.t; u.q = 0; u.sub = 0; u.st = 2; }; let free = 0; EXT.w.onmessage = e => { if (!window.__EXTS || e.data.err || loading) return got(e); const n = [e.data.g, ...e.data.t].reduce((a, b) => a + b.byteLength, 0) / 12, t = performance.now(); free = Math.max(free, t) + n / window.__EXTS * 1000; setTimeout(got, free - t, e); }; }
   const anew = EXT.first !== st.dir || !stash.size && !chunks.size || !stash.size && !preloaded;
   if (EXT.first !== undefined && anew && EXT.on && EXT.mode === 'run') await extAll();   // (made anew: materials kept in stores are used again, with their pictures)
   EXT.on = EXT.mode === 'export' || st.dir > 0;
