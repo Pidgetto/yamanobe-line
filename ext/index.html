@@ -10564,7 +10564,7 @@ function* netWork(){
   NET = { roads:[], hash:new Map(), stage:0 }; yield* netPlain(); let n = 0;
   for (const r of NET.roads.slice()) for (const k of [0, 1]){ const p = k ? r.pts[r.pts.length - 1] : r.pts[0]; if (p[2] < GRID_S0 - 60){ netEnd(r, k); if (++n % 12 === 0) yield; } }
   netCorners(); yield* netRound(); NET.stage = 1; }
-function* netWork2(){ yield* netGrid(); let n = 0; for (const r of NET.roads.slice()) for (const k of [0, 1]){ netEnd(r, k); if (++n % 12 === 0) yield; } netCorners(); yield* netRound(); NET.stage = 2; }
+function* netWork2(){ _w2tS = GRID_REF; yield* netGrid(); let n = 0; for (const r of NET.roads.slice()) for (const k of [0, 1]){ netEnd(r, k); if (++n % 12 === 0) yield; } netCorners(); yield* netRound(); NET.stage = 2; }
 function* netEnsure(sb){
   for (const want of [1, 2]){ if (want === 2 && sb <= GRID_S0 - 100) break;
     if (NET && NET.stage >= want) continue;
@@ -21352,6 +21352,8 @@ async function preloadRun(){
       show(i + 1); await nextFrame();
     }
   }
+  // the road net is only for building: over a million small pieces, some 43 MB, let go when every chunk stands (one built again works it out again: netEnsure)
+  if (!window.__KEEPNET && preloadKs().every(k => stash.has(k))){ NET = null; NET_IT = null; }
   // (V124: last, everything drawn once together — every chunk loaded, the trains, the cars, what is hidden for now —
   // so that every shader the run can need is ready for the settings as they are now (影 on or off, the time of day):
   // with 影 なし the title's warm-up had readied the other kind, and a train or a building first seen while running
