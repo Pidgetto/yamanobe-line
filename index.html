@@ -8958,7 +8958,7 @@ for (const st of STATIONS){ const r = st.road; if (!r) continue;
   if (r.town){ const T = r.town, sx = bs + T.main, E = bs + T.end, od = -T.opp;
     LANDMARK_ZONES.push([ra - 2, E + 6, 22, 37, sd], [ra - 14, ra + 24, 22, 82, sd], [rb - 24, rb + 14, 22, 82, sd],
       ...(VERGE_N ? [[ra - 2, rb + 2, 58, 69, sd], [ra - 2, rb + 2, 95, 105, sd], [ra - 2, ra + 9, 66, 104, sd], [rb - 9, rb + 2, 66, 104, sd], [ra - 4, E + 6, 57, 67, -sd], [E - 5, E + 6, 0, 67, -sd]] : [[ra - 2, rb + 2, 71, 82, sd]]), [sx - 5, sx + 5, 30, 112, sd],
-      [ra - 12, E + 6, od - 6, od + 6, -sd], [bs + T.oppSt - 5, bs + T.oppSt + 5, od, 112, -sd], [E - 5, E + 6, 0, 37]); }
+      [ra - 12, E + 6, od - 6, od + 6, -sd], ...(VERGE_N ? [[ra - 12, ra - 1, od - 6, 68, -sd]] : []), [bs + T.oppSt - 5, bs + T.oppSt + 5, od, 112, -sd], [E - 5, E + 6, 0, 37]); }
 }
 // the lanes, their fence strip, and their legs (LANES)
 for (const L of LANES){ LANDMARK_ZONES.push([L.a - 1, L.b + 1, LANE_FENCE_D - 0.3, LANE_D1 + 1, L.side]);
@@ -13797,7 +13797,7 @@ function buildStations(g, s0, s1, o){
 
         run(rb, dc, E - 3.5, dc, null, yE); piece(E - 3.5, dc, E + 3.5, dc, yE, null, null, true);   // the road on past its end, to the corner
         run(E, dIn, E, od + sgn * 3.5, yE, yO); piece(E - 3.5, od, E + 3.5, od, yO, null, null, true);   // round the end of the line
-        if (VERGE_N){ const xo = s + T.oppSt, b1 = sq(xo, bD), b2 = sq(E, bD); run(ra + 2, bD, xo - 3.5, bD, null, b1); run(xo + 3.5, bD, E - 3.5, bD, b1, b2);   // (night) the far side's back street, from the lane round the end to past its street uphill
+        if (VERGE_N){ const xo = s + T.oppSt, b1 = sq(xo, bD), b2 = sq(E, bD), eW = ra - 6.5, b0 = sq(eW, bD), y0W = sq(eW, od); run(eW + 3.5, bD, xo - 3.5, bD, b0, b1); run(eW, od - sgn * 3.5, eW, bD + sgn * 3.5, y0W, b0); run(xo + 3.5, bD, E - 3.5, bD, b1, b2);   // (night) the far side's back street, from the lane round the end to past its street uphill
           run(E, od - sgn * 3.5, E, bD + sgn * 3.5, yO, b2); run(xo, od - sgn * 3.5, xo, bD + sgn * 3.5, yS, b1); run(xo, bD - sgn * 3.5, xo, -sgn * 86, b1, BROOK_ON ? gH(xo, -sgn * 86) : null);
           if (BROOK_ON && sgn > 0){ const c = mtnStreamD(xo), hw = 7.2, eN = c + 17, eF = c - 17, q = () => { brookFlat = true; const v = Math.max(groundH(xo, c - 9), groundH(xo, c + 9)); brookFlat = false; return v; }, yB = Math.max(q() + 0.45, gH(xo, eN), gH(xo, eF));
             const yR = d => Math.max(gH(xo, d), (gH(xo, d - 3) + gH(xo, d + 3)) / 2), road = (d1, d2) => { const n = Math.ceil(Math.abs(d2 - d1) / 5); for (let k = 0; k < n; k++){ const a = d1 + (d2 - d1) * k / n, b = d1 + (d2 - d1) * (k + 1) / n; piece(xo, a, xo, b, null, k ? yR(a) : gH(xo, a), k < n - 1 ? yR(b) : gH(xo, b)); } }; road(-86, eN + 4); const ramp = (d1, d2, y1, y2) => { const n = Math.ceil(Math.abs(d2 - d1) / 5); for (let k = 0; k < n; k++) piece(xo, d1 + (d2 - d1) * k / n, xo, d1 + (d2 - d1) * (k + 1) / n, null, y1 + (y2 - y1) * k / n, y1 + (y2 - y1) * (k + 1) / n); }; ramp(eN + 4, c + hw, gH(xo, eN + 4), yB); ramp(c + hw, c - hw, yB, yB); ramp(c - hw, eF - 4, yB, gH(xo, eF - 4)); road(eF - 4, -152);
@@ -13807,7 +13807,7 @@ function buildStations(g, s0, s1, o){
               for (const h of [0.55, 0.95]) bx(e * 3.8, 0, yB + h, 0.07, 0.07, hw * 2, '#8a9398'); for (let t = -hw + 1.5; t < hw - 1; t += 2) bx(e * 3.8, t, yB + 0.55, 0.07, 0.9, 0.07, '#8a9398'); }
             BB.instanceMatrix.needsUpdate = true; if (BB.instanceColor) BB.instanceColor.needsUpdate = true; BB.castShadow = BB.receiveShadow = true; BB.userData.extra = BB.userData.solo = true; g.add(BB); }
           for (const x of [ra + 40, s - 22, s + 24, s + 106]) lamp(x, bD - sgn * 4.7, sgn, 0, gH(x, bD - sgn * 4.7)); for (const x of [ra + 40, s - 60, s + 40]) lamp(x, oD + sgn * 4.7, -sgn, 0, gH(x, oD + sgn * 4.7)); lamp(sx + 4.4, sgn * 119, 0, -1, gH(sx + 4.4, sgn * 119)); }
-        run(ra - 10, od, s + T.oppSt - 3.5, od, null, yS); piece(s + T.oppSt - 3.5, od, s + T.oppSt + 3.5, od, yS, null, null, true);
+        run(VERGE_N ? ra - 3 : ra - 10, od, s + T.oppSt - 3.5, od, VERGE_N ? sq(ra - 6.5, od) : null, yS); piece(s + T.oppSt - 3.5, od, s + T.oppSt + 3.5, od, yS, null, null, true);
         run(s + T.oppSt + 3.5, od, E - 3.5, od, yS, yO);                                   // the lane on the far side
         if (!VERGE_N) run(s + T.oppSt, od - sgn * 3.5, s + T.oppSt, -sgn * 110, yS);                     // and its street up the hill
         for (const d of VERGE_N ? [41, 57, 80] : [41, 71, 101]) lamp(sx + 4.7, sgn * d, 0, -1, gH(sx + 4.7, sgn * d));
